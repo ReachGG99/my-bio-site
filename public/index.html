@@ -16,6 +16,8 @@
       --muted: #c2cde6;
       --accent: #38bdf8;
       --accent-2: #a855f7;
+      --cyan: #22d3ee;
+      --light-blue: #7dd3fc;
       --ok: #22c55e;
     }
     * { box-sizing: border-box; }
@@ -34,6 +36,69 @@
       overflow-x: hidden;
     }
 
+    /* Opening 1-by-1 pop animations */
+    @keyframes introCardPop {
+      0% {
+        opacity: 0;
+        transform: translate3d(0, 28px, 0) scale(0.92);
+        box-shadow: 0 0 0 rgba(34, 211, 238, 0);
+      }
+      65% {
+        opacity: 1;
+        transform: translate3d(0, -5px, 0) scale(1.015);
+        box-shadow: 0 0 36px rgba(34, 211, 238, 0.38), 0 24px 64px rgba(0, 0, 0, 0.45);
+      }
+      100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.42);
+      }
+    }
+    @keyframes introItemPop {
+      0% {
+        opacity: 0;
+        transform: translate3d(0, 16px, 0) scale(0.86);
+        filter: blur(4px);
+      }
+      70% {
+        opacity: 1;
+        transform: translate3d(0, -3px, 0) scale(1.03);
+        filter: blur(0);
+      }
+      100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+        filter: blur(0);
+      }
+    }
+    @keyframes introFabPop {
+      0% {
+        opacity: 0;
+        transform: scale(0.35) rotate(-28deg);
+      }
+      70% {
+        opacity: 1;
+        transform: scale(1.14) rotate(6deg);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) rotate(0deg);
+      }
+    }
+
+    .intro-ready .audio-fab {
+      animation: introFabPop 0.55s cubic-bezier(0.22, 1.35, 0.36, 1) both;
+    }
+    .intro-ready .card {
+      animation: introCardPop 0.65s cubic-bezier(0.22, 1.25, 0.36, 1) 0.06s both;
+    }
+    .intro-ready .intro-item {
+      animation: introItemPop 0.48s cubic-bezier(0.22, 1.3, 0.36, 1) calc(var(--i, 0) * 75ms + 140ms) both;
+    }
+    .panel-pop .intro-item {
+      animation: introItemPop 0.36s cubic-bezier(0.22, 1.25, 0.36, 1) calc(var(--i, 0) * 55ms) both;
+    }
+
     /* Interactive snow & wipe layer */
     #snowCanvas {
       position: fixed;
@@ -42,6 +107,91 @@
       height: 100vh;
       z-index: 30;
       pointer-events: none;
+    }
+
+    /* Shared button animation foundation */
+    button, .btn, .btn-ok, .open-pill {
+      position: relative;
+      overflow: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button::after, .btn::after, .btn-ok::after, .open-pill::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        115deg,
+        transparent 20%,
+        rgba(125, 211, 252, 0.38) 48%,
+        rgba(34, 211, 238, 0.65) 52%,
+        transparent 80%
+      );
+      transform: translateX(-140%);
+      opacity: 0;
+      pointer-events: none;
+    }
+    button:hover::after, .btn:hover::after, .btn-ok:hover::after, .open-pill:hover::after {
+      opacity: 1;
+      animation: btnSweepLTR 0.72s ease;
+    }
+    button:active, .btn:active, .btn-ok:active, .open-pill:active {
+      transform: scale(0.96);
+    }
+    @keyframes btnSweepLTR {
+      0%   { transform: translateX(-140%); }
+      100% { transform: translateX(140%); }
+    }
+    @keyframes waveBarLTR {
+      0%   { transform: translateX(-100%); opacity: 0.2; }
+      45%  { opacity: 1; }
+      100% { transform: translateX(100%); opacity: 0.2; }
+    }
+    @keyframes waveBarRTL {
+      0%   { transform: translateX(100%); opacity: 0.2; }
+      45%  { opacity: 1; }
+      100% { transform: translateX(-100%); opacity: 0.2; }
+    }
+    @keyframes tabOrbitCW {
+      0% {
+        box-shadow:
+          0 0 14px rgba(34, 211, 238, 0.85),
+          6px 0 22px rgba(125, 211, 252, 0.65),
+          -4px -3px 16px rgba(56, 189, 248, 0.45);
+      }
+      50% {
+        box-shadow:
+          0 0 22px rgba(125, 211, 252, 0.95),
+          -8px 0 26px rgba(34, 211, 238, 0.78),
+          4px 3px 18px rgba(56, 189, 248, 0.55);
+      }
+      100% {
+        box-shadow:
+          0 0 14px rgba(34, 211, 238, 0.85),
+          6px 0 22px rgba(125, 211, 252, 0.65),
+          -4px -3px 16px rgba(56, 189, 248, 0.45);
+      }
+    }
+    @keyframes tabOrbitCCW {
+      0% {
+        outline: 1.5px solid rgba(125, 211, 252, 0.9);
+        outline-offset: 0px;
+      }
+      50% {
+        outline: 1.5px solid rgba(34, 211, 238, 0.95);
+        outline-offset: 2px;
+      }
+      100% {
+        outline: 1.5px solid rgba(125, 211, 252, 0.9);
+        outline-offset: 0px;
+      }
+    }
+    @keyframes tabClickWaveLTR {
+      0%   { background-position: 0% 50%; }
+      100% { background-position: 200% 50%; }
+    }
+    @keyframes tabClickWaveRTL {
+      0%   { background-position: 200% 50%; }
+      100% { background-position: 0% 50%; }
     }
 
     /* Top-left compact audio mute/unmute button (draggable + wipe-friendly) */
@@ -64,12 +214,13 @@
       touch-action: none;
       user-select: none;
       box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35), 0 0 18px rgba(56, 189, 248, 0.25);
-      transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+      transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease, box-shadow 0.2s ease;
     }
     .audio-fab.dragging { cursor: grabbing; transform: scale(1.06); }
     .audio-fab:hover {
       background: rgba(255, 255, 255, 0.14);
-      border-color: rgba(56, 189, 248, 0.65);
+      border-color: rgba(34, 211, 238, 0.8);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35), 0 0 24px rgba(34, 211, 238, 0.55);
     }
     .audio-fab svg {
       width: 20px;
@@ -113,6 +264,11 @@
     .avatar-btn {
       padding: 0; border: 0; background: transparent;
       cursor: zoom-in; border-radius: 20px; flex-shrink: 0;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .avatar-btn:hover {
+      transform: scale(1.04);
+      box-shadow: 0 0 22px rgba(34, 211, 238, 0.55);
     }
     .avatar {
       width: 72px; height: 72px; border-radius: 20px; object-fit: cover;
@@ -122,36 +278,121 @@
     h1 { margin: 0; font-size: 1.3rem; letter-spacing: -0.02em; }
     .bio { margin: 4px 0 0; color: var(--muted); font-size: 0.9rem; line-height: 1.35; }
 
+    /* Tabs with dual-direction cyan/light-blue wave + orbiting glow */
     .tabs {
+      position: relative;
       display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
       margin-top: 18px; padding: 4px; border-radius: 14px;
-      background: rgba(0, 0, 0, 0.22); border: 1px solid var(--border);
+      background: rgba(0, 0, 0, 0.26);
+      border: 1px solid rgba(125, 211, 252, 0.35);
+      overflow: hidden;
+      box-shadow: 0 0 18px rgba(34, 211, 238, 0.22);
     }
+    .tabs::before,
+    .tabs::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2px;
+      pointer-events: none;
+      z-index: 3;
+      background: linear-gradient(
+        90deg,
+        transparent,
+        var(--cyan),
+        var(--light-blue),
+        #e0f2fe,
+        var(--cyan),
+        transparent
+      );
+    }
+    .tabs::before {
+      top: 0;
+      animation: waveBarLTR 2.4s linear infinite;
+    }
+    .tabs::after {
+      bottom: 0;
+      animation: waveBarRTL 2.4s linear infinite;
+    }
+    .tabs.wave-ltr::before { animation: waveBarLTR 0.65s ease-out 1, waveBarLTR 2.4s linear infinite 0.65s; }
+    .tabs.wave-rtl::after { animation: waveBarRTL 0.65s ease-out 1, waveBarRTL 2.4s linear infinite 0.65s; }
+
     .tab-btn {
-      border: 0; border-radius: 10px; padding: 9px 6px;
-      font-size: 0.86rem; font-weight: 600; color: var(--muted);
-      background: transparent; cursor: pointer; transition: 0.18s ease;
+      position: relative;
+      z-index: 2;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 9px 6px;
+      font-size: 0.86rem;
+      font-weight: 650;
+      color: var(--muted);
+      background: transparent;
+      cursor: pointer;
+      transition: transform 0.18s ease, color 0.2s ease, border-color 0.2s ease;
     }
-    .tab-btn.active { color: #071018; background: linear-gradient(135deg, var(--accent), #7dd3fc); }
+    .tab-btn:hover {
+      color: #e0f2fe;
+      border-color: rgba(125, 211, 252, 0.45);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
+    }
+    .tab-btn.active {
+      color: #05131d;
+      background: linear-gradient(
+        110deg,
+        var(--cyan) 0%,
+        var(--light-blue) 35%,
+        #e0f2fe 50%,
+        var(--light-blue) 65%,
+        var(--cyan) 100%
+      );
+      background-size: 200% 100%;
+      border-color: rgba(224, 242, 254, 0.9);
+      animation: tabOrbitCW 2.2s ease-in-out infinite, tabOrbitCCW 2.2s ease-in-out infinite;
+    }
+    .tab-btn.wave-burst-ltr {
+      animation:
+        tabClickWaveLTR 0.7s ease-out 1,
+        tabOrbitCW 2.2s ease-in-out infinite;
+    }
+    .tab-btn.wave-burst-rtl {
+      animation:
+        tabClickWaveRTL 0.7s ease-out 1,
+        tabOrbitCW 2.2s ease-in-out infinite;
+    }
+
     .panel { display: none; margin-top: 16px; }
     .panel.active { display: block; }
 
     .links { display: grid; gap: 10px; }
     .link-card {
+      position: relative;
+      overflow: hidden;
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
       text-decoration: none; color: var(--text); background: var(--surface);
       border: 1px solid var(--border); border-radius: 16px; padding: 13px 15px;
       transition: 0.18s ease;
       will-change: transform;
     }
-    .link-card:hover { background: var(--surface-hover); transform: translateY(-1px); }
+    .link-card:hover {
+      background: var(--surface-hover);
+      border-color: rgba(125, 211, 252, 0.65);
+      transform: translateY(-1px);
+      box-shadow: 0 0 18px rgba(34, 211, 238, 0.28);
+    }
     .link-left { display: flex; flex-direction: column; gap: 2px; }
     .link-title { font-size: 0.94rem; font-weight: 650; }
     .link-sub { font-size: 0.78rem; color: var(--muted); }
     .open-pill {
-      border: 1px solid var(--border); background: rgba(255, 255, 255, 0.08);
-      color: var(--text); border-radius: 9px; padding: 5px 10px;
-      font-size: 0.76rem; font-weight: 600; flex-shrink: 0;
+      border: 1px solid rgba(125, 211, 252, 0.45);
+      background: rgba(56, 189, 248, 0.14);
+      color: #e0f2fe; border-radius: 9px; padding: 5px 10px;
+      font-size: 0.76rem; font-weight: 650; flex-shrink: 0;
+      transition: transform 0.16s ease, box-shadow 0.18s ease, background 0.18s ease;
+    }
+    .link-card:hover .open-pill {
+      background: rgba(34, 211, 238, 0.28);
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.55);
     }
 
     .tiktok-wrap {
@@ -162,14 +403,28 @@
     .tiktok-wrap iframe { display: block; width: 100%; height: 540px; border: 0; }
 
     .btn {
-      border: 0; border-radius: 11px; padding: 8px 14px; font-weight: 650;
-      cursor: pointer; color: #071018; background: var(--accent);
+      border: 1px solid rgba(186, 230, 253, 0.7);
+      border-radius: 11px; padding: 8px 14px; font-weight: 700;
+      cursor: pointer; color: #05131d;
+      background: linear-gradient(135deg, var(--cyan), var(--light-blue));
       text-decoration: none; display: inline-block;
+      box-shadow: 0 0 16px rgba(34, 211, 238, 0.42);
+      transition: transform 0.16s ease, box-shadow 0.2s ease;
+    }
+    .btn:hover {
+      box-shadow: 0 0 24px rgba(125, 211, 252, 0.78);
     }
     .btn-ok {
-      border: 0; border-radius: 11px; padding: 10px 14px; font-weight: 700;
-      cursor: pointer; color: #052e16; background: #4ade80;
+      border: 1px solid rgba(134, 239, 172, 0.75);
+      border-radius: 11px; padding: 10px 14px; font-weight: 700;
+      cursor: pointer; color: #052e16;
+      background: linear-gradient(135deg, #4ade80, #86efac);
       width: 100%; margin-top: 10px;
+      box-shadow: 0 0 16px rgba(74, 222, 128, 0.35);
+      transition: transform 0.16s ease, box-shadow 0.2s ease;
+    }
+    .btn-ok:hover {
+      box-shadow: 0 0 24px rgba(74, 222, 128, 0.65);
     }
 
     .spotify-wrap {
@@ -182,10 +437,20 @@
     .presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
     .preset {
       border: 1px solid var(--border); border-radius: 11px; padding: 9px 4px;
-      font-size: 0.84rem; font-weight: 600; color: var(--text);
+      font-size: 0.84rem; font-weight: 650; color: var(--text);
       background: var(--surface); cursor: pointer;
+      transition: transform 0.16s ease, border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
     }
-    .preset.active { background: rgba(56, 189, 248, 0.22); border-color: var(--accent); }
+    .preset:hover {
+      border-color: rgba(125, 211, 252, 0.7);
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.35);
+    }
+    .preset.active {
+      background: rgba(34, 211, 238, 0.24);
+      border-color: var(--light-blue);
+      color: #e0f2fe;
+      box-shadow: 0 0 18px rgba(34, 211, 238, 0.55);
+    }
     .input-row {
       display: flex; align-items: center; gap: 8px;
       background: rgba(0, 0, 0, 0.22); border: 1px solid var(--border);
@@ -365,6 +630,13 @@
       max-width: min(92vw, 420px); max-height: 82vh; border-radius: 24px;
       border: 1px solid var(--border); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
     }
+
+    @media (prefers-reduced-motion: reduce) {
+      .tabs::before, .tabs::after, .tab-btn.active, .khqr-slip, button::after, .btn::after, .btn-ok::after, .open-pill::after,
+      .intro-ready .audio-fab, .intro-ready .card, .intro-ready .intro-item, .panel-pop .intro-item {
+        animation: none !important;
+      }
+    }
   </style>
 </head>
 <body>
@@ -390,16 +662,16 @@
 
   <main class="card" id="mainCard">
     <div class="header">
-      <button class="avatar-btn" id="avatarBtn" type="button" aria-label="View full profile picture">
+      <button class="avatar-btn intro-item" style="--i:0" id="avatarBtn" type="button" aria-label="View full profile picture">
         <img class="avatar" src="/avatar.jpg" alt="ReachDawg" />
       </button>
-      <div>
+      <div class="intro-item" style="--i:1">
         <h1>ReachDawg</h1>
         <p class="bio">ហូបបាយនៅ? · Check socials, Spotify (សុំម្នាក់ ១០$ មក).</p>
       </div>
     </div>
 
-    <div class="tabs">
+    <div class="tabs intro-item" style="--i:2" id="tabsBar">
       <button class="tab-btn active" data-tab="links" type="button">Links</button>
       <button class="tab-btn" data-tab="music" type="button">Spotify</button>
       <button class="tab-btn" data-tab="somluy" type="button">Som Luy</button>
@@ -407,35 +679,35 @@
 
     <section class="panel active" id="tab-links">
       <div class="links">
-        <a class="link-card" href="https://www.tiktok.com/@reachdawg?_r=1&_t=ZS-9CPPzi444NI" target="_blank" rel="noopener">
+        <a class="link-card intro-item" style="--i:3" href="https://www.tiktok.com/@reachdawg?_r=1&_t=ZS-9CPPzi444NI" target="_blank" rel="noopener">
           <div class="link-left">
             <span class="link-title">TikTok</span>
             <span class="link-sub">@reachdawg</span>
           </div>
           <span class="open-pill">Open ↗</span>
         </a>
-        <a class="link-card" href="https://open.spotify.com/playlist/3ZWsvWogzRpuNRxJa8JTK2?si=VFw2L-3vQvec4XHsUtGarQ&utm_source=copy-link&pi=0Tzas8PDS9GWS" target="_blank" rel="noopener">
+        <a class="link-card intro-item" style="--i:4" href="https://open.spotify.com/playlist/3ZWsvWogzRpuNRxJa8JTK2?si=VFw2L-3vQvec4XHsUtGarQ&utm_source=copy-link&pi=0Tzas8PDS9GWS" target="_blank" rel="noopener">
           <div class="link-left">
             <span class="link-title">Spotify Playlist</span>
             <span class="link-sub">Embedded in Spotify tab</span>
           </div>
           <span class="open-pill">Open ↗</span>
         </a>
-        <a class="link-card" href="https://open.spotify.com/user/315gqh36kwm2lptts2atkyf4xexq?si=ffwpPCgUTDaTsS2LbPxU5A&utm_source=copy-link" target="_blank" rel="noopener">
+        <a class="link-card intro-item" style="--i:5" href="https://open.spotify.com/user/315gqh36kwm2lptts2atkyf4xexq?si=ffwpPCgUTDaTsS2LbPxU5A&utm_source=copy-link" target="_blank" rel="noopener">
           <div class="link-left">
             <span class="link-title">Spotify Profile</span>
             <span class="link-sub">Account &amp; saved playlists</span>
           </div>
           <span class="open-pill">Open ↗</span>
         </a>
-        <a class="link-card" href="https://www.facebook.com/share/1BiE3HK18m/?mibextid=wwXIfr" target="_blank" rel="noopener">
+        <a class="link-card intro-item" style="--i:6" href="https://www.facebook.com/share/1BiE3HK18m/?mibextid=wwXIfr" target="_blank" rel="noopener">
           <div class="link-left">
             <span class="link-title">Facebook</span>
             <span class="link-sub">Profile</span>
           </div>
           <span class="open-pill">Open ↗</span>
         </a>
-        <a class="link-card" href="https://www.roblox.com/users/7534677673/profile" target="_blank" rel="noopener">
+        <a class="link-card intro-item" style="--i:7" href="https://www.roblox.com/users/7534677673/profile" target="_blank" rel="noopener">
           <div class="link-left">
             <span class="link-title">Roblox</span>
             <span class="link-sub">ID 7534677673</span>
@@ -450,7 +722,7 @@
     </section>
 
     <section class="panel" id="tab-music">
-      <div class="spotify-wrap">
+      <div class="spotify-wrap intro-item" style="--i:0">
         <iframe
           style="border-radius:12px"
           src="https://open.spotify.com/embed/playlist/3ZWsvWogzRpuNRxJa8JTK2?utm_source=generator&theme=0"
@@ -459,7 +731,7 @@
           loading="lazy"
         ></iframe>
       </div>
-      <div class="spotify-profile-row">
+      <div class="spotify-profile-row intro-item" style="--i:1">
         <a class="btn" href="https://open.spotify.com/user/315gqh36kwm2lptts2atkyf4xexq?si=ffwpPCgUTDaTsS2LbPxU5A&utm_source=copy-link" target="_blank" rel="noopener">
           Open Spotify Profile ↗
         </a>
@@ -467,26 +739,26 @@
     </section>
 
     <section class="panel" id="tab-somluy">
-      <div class="label">Som Luy 🥺 —  KHQR (USD, min $0.01)</div>
-      <div class="presets">
+      <div class="label intro-item" style="--i:0">Som Luy 🥺 —  KHQR (USD, min $0.01)</div>
+      <div class="presets intro-item" style="--i:1">
         <button class="preset" data-amt="0.01" type="button">$0.01</button>
         <button class="preset" data-amt="0.10" type="button">$0.10</button>
         <button class="preset active" data-amt="1" type="button">$1</button>
         <button class="preset" data-amt="5" type="button">$5</button>
       </div>
 
-      <div class="input-row">
+      <div class="input-row intro-item" style="--i:2">
         <span>$</span>
         <input id="amountInput" type="number" inputmode="decimal" min="0.01" step="0.01" value="1" placeholder="0.01 or higher" />
       </div>
 
-      <div class="note-box" id="preNoteBox">
+      <div class="note-box intro-item" style="--i:3" id="preNoteBox">
         <div class="label" style="margin-bottom:6px;">Note for Reach (saved now, sent after paid)</div>
         <input class="note-input" id="noteInput" type="text" maxlength="140" placeholder="Optional message for ReachDawg..." />
         <div class="note-status" id="preNoteStatus"></div>
       </div>
 
-      <button class="btn gen" id="genBtn" type="button">Generate KHQR</button>
+      <button class="btn gen intro-item" style="--i:4" id="genBtn" type="button">Generate KHQR</button>
 
       <div class="qr-box" id="qrBox">
         <div class="qr-topbar">
@@ -528,6 +800,11 @@
   </div>
 
   <script>
+    // Trigger 1-by-1 opening pop choreography on load
+    requestAnimationFrame(() => {
+      document.documentElement.classList.add("intro-ready");
+    });
+
     const TIKTOK_VIDEO_ID = "";
     const tiktokWrap = document.getElementById("tiktokEmbedWrap");
     const tiktokIframe = document.getElementById("tiktokIframe");
@@ -579,13 +856,35 @@
       el.addEventListener("click", () => playPopSound(620));
     });
 
-    document.querySelectorAll(".tab-btn").forEach((btn) => {
+    const tabsBar = document.getElementById("tabsBar");
+    const tabButtons = Array.from(document.querySelectorAll(".tab-btn"));
+    let prevTabIndex = Math.max(0, tabButtons.findIndex((b) => b.classList.contains("active")));
+
+    tabButtons.forEach((btn, idx) => {
       btn.addEventListener("click", () => {
         playPopSound(490);
-        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-        document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+        const goingRight = idx >= prevTabIndex;
+        prevTabIndex = idx;
+
+        tabButtons.forEach((b) => {
+          b.classList.remove("active", "wave-burst-ltr", "wave-burst-rtl");
+        });
+        document.querySelectorAll(".panel").forEach((p) => {
+          p.classList.remove("active", "panel-pop");
+        });
+
         btn.classList.add("active");
-        document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
+        void btn.offsetWidth;
+        btn.classList.add(goingRight ? "wave-burst-ltr" : "wave-burst-rtl");
+
+        tabsBar.classList.remove("wave-ltr", "wave-rtl");
+        void tabsBar.offsetWidth;
+        tabsBar.classList.add(goingRight ? "wave-ltr" : "wave-rtl");
+
+        const targetPanel = document.getElementById(`tab-${btn.dataset.tab}`);
+        targetPanel.classList.add("active");
+        void targetPanel.offsetWidth;
+        targetPanel.classList.add("panel-pop");
       });
     });
 
