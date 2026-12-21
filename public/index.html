@@ -334,7 +334,7 @@
 
       <div class="qr-box" id="qrBox">
         <div class="qr-topbar">
-          <div class="link-sub" id="qrMeta">Waiting for payment...</div>
+          <div class="link-sub" id="qrMeta">Checking Bakong...</div>
           <span class="timer-pill" id="qrTimer">15:00 left</span>
         </div>
         <img id="qrImg" alt="Som Luy KHQR" />
@@ -380,7 +380,6 @@
       lightbox.setAttribute("aria-hidden", "true");
     });
 
-    // Little pop sound via Web Audio API for tabs and social links
     let popCtx = null;
     function unlockPopCtx() {
       try {
@@ -477,7 +476,6 @@
       else { bgm.pause(); playBtn.textContent = "Play"; audioStatus.textContent = "Paused"; }
     });
 
-    // Play /thanks.mp3 when available, with Web Audio chime fallback
     const thanksAudio = new Audio("/thanks.mp3");
     thanksAudio.preload = "auto";
 
@@ -485,7 +483,7 @@
       try {
         unlockPopCtx();
         if (!popCtx) return;
-        const notes = [587.33, 880]; // D5 -> A5
+        const notes = [587.33, 880];
         notes.forEach((freq, i) => {
           const osc = popCtx.createOscillator();
           const gain = popCtx.createGain();
@@ -528,7 +526,6 @@
       clearInterval(countdownTimer);
       const timerEl = document.getElementById("qrTimer");
       const qrBox = document.getElementById("qrBox");
-
       qrBox.classList.remove("is-expired");
 
       const tick = () => {
@@ -669,7 +666,7 @@
         };
 
         document.getElementById("qrImg").src = data.qrDataUrl;
-        document.getElementById("qrMeta").textContent = `Som Luy · $${Number(data.amount).toFixed(2)} · ref ${data.md5.slice(0, 8)}`;
+        document.getElementById("qrMeta").textContent = `Checking Bakong · $${Number(data.amount).toFixed(2)} · ref ${data.md5.slice(0, 8)}`;
         document.getElementById("qrBox").style.display = "block";
         startCountdown(expiresAt);
 
