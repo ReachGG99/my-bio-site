@@ -8,12 +8,12 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/favicon.png" />
   <style>
     :root {
-      --card: rgba(12, 16, 26, 0.72);
-      --surface: rgba(255, 255, 255, 0.07);
+      --card: rgba(10, 14, 24, 0.44);
+      --surface: rgba(255, 255, 255, 0.06);
       --surface-hover: rgba(255, 255, 255, 0.13);
-      --border: rgba(255, 255, 255, 0.15);
+      --border: rgba(255, 255, 255, 0.16);
       --text: #f3f6ff;
-      --muted: #a9b5d1;
+      --muted: #c2cde6;
       --accent: #38bdf8;
       --accent-2: #a855f7;
       --ok: #22c55e;
@@ -28,20 +28,66 @@
       font-family: system-ui, -apple-system, sans-serif;
       color: var(--text);
       background:
-        linear-gradient(180deg, rgba(6, 9, 16, 0.55), rgba(6, 9, 16, 0.78)),
+        linear-gradient(180deg, rgba(6, 9, 16, 0.34), rgba(6, 9, 16, 0.56)),
         url("/bg.gif") center / cover no-repeat fixed,
         #090c12;
     }
+
+    /* Top-left compact audio mute/unmute button */
+    .audio-fab {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top));
+      left: max(14px, env(safe-area-inset-left));
+      z-index: 40;
+      width: 42px;
+      height: 42px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(12, 16, 26, 0.52);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+      transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+    }
+    .audio-fab:hover {
+      transform: translateY(-1px) scale(1.03);
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(56, 189, 248, 0.55);
+    }
+    .audio-fab svg {
+      width: 20px;
+      height: 20px;
+      display: block;
+    }
+    .audio-fab .eq-bar {
+      transform-origin: center bottom;
+      transition: opacity 0.2s ease;
+    }
+    .audio-fab.playing .eq-1 { animation: eqBounce 0.9s ease-in-out infinite; }
+    .audio-fab.playing .eq-2 { animation: eqBounce 0.72s ease-in-out infinite 0.18s; }
+    .audio-fab.playing .eq-3 { animation: eqBounce 0.85s ease-in-out infinite 0.35s; }
+    .audio-fab.muted .eq-bar { opacity: 0.25; animation: none; }
+    .audio-fab:not(.muted) .mute-slash { opacity: 0; }
+    .audio-fab.muted .mute-slash { opacity: 1; }
+    @keyframes eqBounce {
+      0%, 100% { transform: scaleY(0.35); }
+      50% { transform: scaleY(1); }
+    }
+
     .card {
       width: 100%;
       max-width: 440px;
       background: var(--card);
-      backdrop-filter: blur(22px);
-      -webkit-backdrop-filter: blur(22px);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       border: 1px solid var(--border);
       border-radius: 26px;
       padding: 22px;
-      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.42);
     }
     @media (min-width: 900px) {
       .card { max-width: 520px; padding: 28px; }
@@ -54,7 +100,7 @@
     .avatar {
       width: 72px; height: 72px; border-radius: 20px; object-fit: cover;
       display: block; border: 1px solid var(--border);
-      box-shadow: 0 10px 24px rgba(56, 189, 248, 0.3);
+      box-shadow: 0 10px 24px rgba(56, 189, 248, 0.28);
     }
     h1 { margin: 0; font-size: 1.3rem; letter-spacing: -0.02em; }
     .bio { margin: 4px 0 0; color: var(--muted); font-size: 0.9rem; line-height: 1.35; }
@@ -62,7 +108,7 @@
     .tabs {
       display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
       margin-top: 18px; padding: 4px; border-radius: 14px;
-      background: rgba(0, 0, 0, 0.28); border: 1px solid var(--border);
+      background: rgba(0, 0, 0, 0.22); border: 1px solid var(--border);
     }
     .tab-btn {
       border: 0; border-radius: 10px; padding: 9px 6px;
@@ -84,44 +130,40 @@
     .link-left { display: flex; flex-direction: column; gap: 2px; }
     .link-title { font-size: 0.94rem; font-weight: 650; }
     .link-sub { font-size: 0.78rem; color: var(--muted); }
-    .actions { display: flex; align-items: center; gap: 6px; }
-    .mini-btn {
+    .open-pill {
       border: 1px solid var(--border); background: rgba(255, 255, 255, 0.08);
-      color: var(--text); border-radius: 9px; padding: 5px 9px;
-      font-size: 0.75rem; cursor: pointer; text-decoration: none;
+      color: var(--text); border-radius: 9px; padding: 5px 10px;
+      font-size: 0.76rem; font-weight: 600; flex-shrink: 0;
     }
 
     .tiktok-wrap {
       margin-top: 12px; border-radius: 16px; overflow: hidden;
-      border: 1px solid var(--border); background: rgba(0, 0, 0, 0.28); display: none;
+      border: 1px solid var(--border); background: rgba(0, 0, 0, 0.22); display: none;
     }
     .tiktok-wrap.active { display: block; }
     .tiktok-wrap iframe { display: block; width: 100%; height: 540px; border: 0; }
 
-    .player {
-      margin-top: 14px; padding: 11px 13px; border-radius: 14px;
-      background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border);
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    }
     .btn {
       border: 0; border-radius: 11px; padding: 8px 14px; font-weight: 650;
       cursor: pointer; color: #071018; background: var(--accent);
       text-decoration: none; display: inline-block;
     }
-    .btn-ghost {
-      border: 1px solid var(--border); border-radius: 11px; padding: 9px 12px;
-      font-weight: 600; cursor: pointer; color: var(--text); background: var(--surface);
-      width: 100%; margin-top: 8px;
-    }
     .btn-ok {
       border: 0; border-radius: 11px; padding: 10px 14px; font-weight: 700;
       cursor: pointer; color: #052e16; background: #4ade80;
-      width: 100%; margin-top: 12px;
+      width: 100%; margin-top: 10px;
     }
+    .btn-note {
+      border: 1px solid rgba(56, 189, 248, 0.45); border-radius: 11px;
+      padding: 10px 14px; font-weight: 700; cursor: pointer;
+      color: #e0f2fe; background: rgba(56, 189, 248, 0.2);
+      width: 100%; margin-top: 8px;
+    }
+    .btn-note:disabled { opacity: 0.55; cursor: not-allowed; }
 
     .spotify-wrap {
       border-radius: 16px; overflow: hidden; border: 1px solid var(--border);
-      background: rgba(0, 0, 0, 0.25);
+      background: rgba(0, 0, 0, 0.2);
     }
     .spotify-profile-row { margin-top: 10px; display: flex; justify-content: center; }
 
@@ -135,13 +177,37 @@
     .preset.active { background: rgba(56, 189, 248, 0.22); border-color: var(--accent); }
     .input-row {
       display: flex; align-items: center; gap: 8px;
-      background: rgba(0, 0, 0, 0.28); border: 1px solid var(--border);
+      background: rgba(0, 0, 0, 0.22); border: 1px solid var(--border);
       border-radius: 13px; padding: 4px 12px; margin-bottom: 10px;
     }
     .input-row span { color: var(--muted); font-weight: 700; }
     .input-row input {
       width: 100%; border: 0; outline: 0; background: transparent;
       color: var(--text); font-size: 1rem; font-weight: 600; padding: 9px 0;
+    }
+    .note-box {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 14px;
+      background: rgba(8, 12, 20, 0.42);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      text-align: left;
+    }
+    .note-input {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.26);
+      color: var(--text);
+      padding: 9px 11px;
+      font-size: 0.88rem;
+      outline: none;
+    }
+    .note-status {
+      margin-top: 6px;
+      font-size: 0.78rem;
+      color: #86efac;
+      min-height: 16px;
     }
     .gen { width: 100%; padding: 12px; font-size: 0.95rem; border-radius: 13px; }
     .qr-box {
@@ -186,7 +252,7 @@
       margin-top: 12px;
       padding: 12px 14px;
       border-radius: 14px;
-      background: rgba(8, 12, 20, 0.55);
+      background: rgba(8, 12, 20, 0.42);
       border: 1px dashed rgba(134, 239, 172, 0.45);
       font-size: 0.84rem;
       text-align: left;
@@ -215,6 +281,24 @@
   </style>
 </head>
 <body>
+  <button
+    class="audio-fab muted"
+    id="audioFab"
+    type="button"
+    aria-label="Toggle background music"
+    aria-pressed="false"
+    title="Mute / Unmute background song"
+  >
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M9 18V5l12-2v13" />
+      <circle cx="6" cy="18" r="3" />
+      <circle cx="18" cy="16" r="3" />
+      <line class="eq-bar eq-1" x1="3" y1="9" x2="3" y2="5" />
+      <line class="eq-bar eq-2" x1="12" y1="4" x2="12" y2="1.5" />
+      <line class="mute-slash" x1="3" y1="3" x2="21" y2="21" stroke="#f87171" stroke-width="2.4" />
+    </svg>
+  </button>
+
   <main class="card">
     <div class="header">
       <button class="avatar-btn" id="avatarBtn" type="button" aria-label="View full profile picture">
@@ -234,68 +318,45 @@
 
     <section class="panel active" id="tab-links">
       <div class="links">
-        <div class="link-card">
+        <a class="link-card" href="https://www.tiktok.com/@reachdawg?_r=1&_t=ZS-9CPPzi444NI" target="_blank" rel="noopener">
           <div class="link-left">
             <span class="link-title">TikTok</span>
-            <span class="link-sub">@reachdawg · </span>
+            <span class="link-sub">@reachdawg</span>
           </div>
-          <div class="actions">
-            <button class="mini-btn" type="button" data-copy="https://www.tiktok.com/@reachdawg?_r=1&_t=ZS-9CPPzi444NI">Copy</button>
-            <a class="mini-btn" href="https://www.tiktok.com/@reachdawg?_r=1&_t=ZS-9CPPzi444NI" target="_blank" rel="noopener">Open ↗</a>
-          </div>
-        </div>
-        <div class="link-card">
+          <span class="open-pill">Open ↗</span>
+        </a>
+        <a class="link-card" href="https://open.spotify.com/playlist/3ZWsvWogzRpuNRxJa8JTK2?si=VFw2L-3vQvec4XHsUtGarQ&utm_source=copy-link&pi=0Tzas8PDS9GWS" target="_blank" rel="noopener">
           <div class="link-left">
             <span class="link-title">Spotify Playlist</span>
             <span class="link-sub">Embedded in Spotify tab</span>
           </div>
-          <div class="actions">
-            <button class="mini-btn" type="button" data-copy="https://open.spotify.com/playlist/3ZWsvWogzRpuNRxJa8JTK2?si=VFw2L-3vQvec4XHsUtGarQ&utm_source=copy-link&pi=0Tzas8PDS9GWS">Copy</button>
-            <a class="mini-btn" href="https://open.spotify.com/playlist/3ZWsvWogzRpuNRxJa8JTK2?si=VFw2L-3vQvec4XHsUtGarQ&utm_source=copy-link&pi=0Tzas8PDS9GWS" target="_blank" rel="noopener">Open ↗</a>
-          </div>
-        </div>
-        <div class="link-card">
+          <span class="open-pill">Open ↗</span>
+        </a>
+        <a class="link-card" href="https://open.spotify.com/user/315gqh36kwm2lptts2atkyf4xexq?si=ffwpPCgUTDaTsS2LbPxU5A&utm_source=copy-link" target="_blank" rel="noopener">
           <div class="link-left">
             <span class="link-title">Spotify Profile</span>
-            <span class="link-sub">Account & saved playlists</span>
+            <span class="link-sub">Account &amp; saved playlists</span>
           </div>
-          <div class="actions">
-            <button class="mini-btn" type="button" data-copy="https://open.spotify.com/user/315gqh36kwm2lptts2atkyf4xexq?si=ffwpPCgUTDaTsS2LbPxU5A&utm_source=copy-link">Copy</button>
-            <a class="mini-btn" href="https://open.spotify.com/user/315gqh36kwm2lptts2atkyf4xexq?si=ffwpPCgUTDaTsS2LbPxU5A&utm_source=copy-link" target="_blank" rel="noopener">Open ↗</a>
-          </div>
-        </div>
-        <div class="link-card">
+          <span class="open-pill">Open ↗</span>
+        </a>
+        <a class="link-card" href="https://www.facebook.com/share/1BiE3HK18m/?mibextid=wwXIfr" target="_blank" rel="noopener">
           <div class="link-left">
             <span class="link-title">Facebook</span>
             <span class="link-sub">Profile</span>
           </div>
-          <div class="actions">
-            <button class="mini-btn" type="button" data-copy="https://www.facebook.com/share/1BiE3HK18m/?mibextid=wwXIfr">Copy</button>
-            <a class="mini-btn" href="https://www.facebook.com/share/1BiE3HK18m/?mibextid=wwXIfr" target="_blank" rel="noopener">Open ↗</a>
-          </div>
-        </div>
-        <div class="link-card">
+          <span class="open-pill">Open ↗</span>
+        </a>
+        <a class="link-card" href="https://www.roblox.com/users/7534677673/profile" target="_blank" rel="noopener">
           <div class="link-left">
             <span class="link-title">Roblox</span>
-            <span class="link-sub">ID 7534677673 · </span>
+            <span class="link-sub">ID 7534677673</span>
           </div>
-          <div class="actions">
-            <button class="mini-btn" type="button" data-copy="https://www.roblox.com/users/7534677673/profile">Copy</button>
-            <a class="mini-btn" href="https://www.roblox.com/users/7534677673/profile" target="_blank" rel="noopener">Open ↗</a>
-          </div>
-        </div>
+          <span class="open-pill">Open ↗</span>
+        </a>
       </div>
 
       <div class="tiktok-wrap" id="tiktokEmbedWrap">
         <iframe id="tiktokIframe" title="Featured TikTok video" allow="fullscreen; encrypted-media" allowfullscreen loading="lazy"></iframe>
-      </div>
-
-      <div class="player">
-        <div>
-          <div class="link-title" style="font-size:0.86rem;">Background Song</div>
-          <div class="link-sub" id="audioStatus">Starting audio...</div>
-        </div>
-        <button class="btn" id="playBtn" type="button">Pause</button>
       </div>
     </section>
 
@@ -350,6 +411,14 @@
           <div class="receipt-row"><span class="receipt-key">Reference</span><span class="receipt-val" id="rcptRef">-</span></div>
           <div class="receipt-row"><span class="receipt-key">Paid At</span><span class="receipt-val" id="rcptTime">-</span></div>
         </div>
+
+        <div class="note-box">
+          <div class="label" style="margin-bottom:6px;">Leave a note for Discord (unlocked after payment)</div>
+          <input class="note-input" id="paidNoteInput" type="text" maxlength="140" placeholder="Write a short message..." />
+          <button class="btn-note" id="sendNoteBtn" type="button">Send Note to Discord</button>
+          <div class="note-status" id="noteStatus"></div>
+        </div>
+
         <button class="btn-ok" id="downloadReceiptBtn" type="button">Download Receipt (.txt)</button>
       </div>
     </section>
@@ -409,23 +478,8 @@
       } catch {}
     }
 
-    document.querySelectorAll("[data-copy]").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        playPopSound(620);
-        try {
-          await navigator.clipboard.writeText(btn.dataset.copy);
-          const prev = btn.textContent;
-          btn.textContent = "Copied";
-          setTimeout(() => { btn.textContent = prev; }, 1200);
-        } catch { alert("Copy failed"); }
-      });
-    });
-
-    document.querySelectorAll("#tab-links .link-card a, #tab-links .link-card").forEach((el) => {
-      el.addEventListener("click", (e) => {
-        if (e.target.closest("[data-copy]")) return;
-        playPopSound(620);
-      });
+    document.querySelectorAll("#tab-links .link-card").forEach((el) => {
+      el.addEventListener("click", () => playPopSound(620));
     });
 
     document.querySelectorAll(".tab-btn").forEach((btn) => {
@@ -439,18 +493,24 @@
     });
 
     const bgm = document.getElementById("bgm");
-    const playBtn = document.getElementById("playBtn");
-    const audioStatus = document.getElementById("audioStatus");
+    const audioFab = document.getElementById("audioFab");
+
+    function syncAudioUi() {
+      const isPlaying = !bgm.paused && !bgm.muted;
+      audioFab.classList.toggle("playing", isPlaying);
+      audioFab.classList.toggle("muted", !isPlaying);
+      audioFab.setAttribute("aria-pressed", String(isPlaying));
+      audioFab.title = isPlaying ? "Mute background song" : "Unmute background song";
+    }
 
     async function tryPlay() {
       try {
+        bgm.muted = false;
         await bgm.play();
-        playBtn.textContent = "Pause";
-        audioStatus.textContent = "Playing";
+        syncAudioUi();
         return true;
       } catch {
-        playBtn.textContent = "Play";
-        audioStatus.textContent = "Tap anywhere to play";
+        syncAudioUi();
         return false;
       }
     }
@@ -469,11 +529,16 @@
       }
     });
 
-    playBtn.addEventListener("click", async (e) => {
+    audioFab.addEventListener("click", async (e) => {
       e.stopPropagation();
       unlockPopCtx();
-      if (bgm.paused) { await tryPlay(); }
-      else { bgm.pause(); playBtn.textContent = "Play"; audioStatus.textContent = "Paused"; }
+      if (bgm.paused) {
+        await tryPlay();
+      } else {
+        bgm.muted = !bgm.muted;
+        if (!bgm.muted && bgm.paused) await bgm.play().catch(() => {});
+        syncAudioUi();
+      }
     });
 
     const thanksAudio = new Audio("/thanks.mp3");
@@ -514,6 +579,7 @@
     let pollTimer = null;
     let countdownTimer = null;
     let thanked = false;
+    let noteSent = false;
 
     function formatTimeLeft(ms) {
       const totalSec = Math.max(0, Math.floor(ms / 1000));
@@ -568,6 +634,7 @@
     function showThanks(amount, info = {}) {
       if (thanked) return;
       thanked = true;
+      noteSent = false;
       clearInterval(pollTimer);
       clearInterval(countdownTimer);
 
@@ -594,9 +661,54 @@
       document.getElementById("rcptRef").textContent = merged.md5;
       document.getElementById("rcptTime").textContent = new Date(merged.paidAt).toLocaleString();
 
+      const noteInput = document.getElementById("paidNoteInput");
+      const sendNoteBtn = document.getElementById("sendNoteBtn");
+      const noteStatus = document.getElementById("noteStatus");
+      noteInput.value = "";
+      noteInput.disabled = false;
+      sendNoteBtn.disabled = false;
+      noteStatus.textContent = "";
+
       document.getElementById("thanksBox").classList.add("active");
       playThanksSound();
     }
+
+    document.getElementById("sendNoteBtn").addEventListener("click", async () => {
+      if (!thanked || !currentDonation?.md5 || noteSent) return;
+      const noteInput = document.getElementById("paidNoteInput");
+      const sendNoteBtn = document.getElementById("sendNoteBtn");
+      const noteStatus = document.getElementById("noteStatus");
+      const note = noteInput.value.trim();
+
+      if (!note) {
+        noteStatus.textContent = "Type a short note first.";
+        return;
+      }
+
+      playPopSound(640);
+      sendNoteBtn.disabled = true;
+      noteStatus.textContent = "Sending to Discord...";
+
+      try {
+        const res = await fetch("/api/donate/note", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ md5: currentDonation.md5, note })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          sendNoteBtn.disabled = false;
+          noteStatus.textContent = data.error || "Could not send note.";
+          return;
+        }
+        noteSent = true;
+        noteInput.disabled = true;
+        noteStatus.textContent = "Sent to Discord!";
+      } catch {
+        sendNoteBtn.disabled = false;
+        noteStatus.textContent = "Network error sending note.";
+      }
+    });
 
     document.getElementById("downloadReceiptBtn").addEventListener("click", () => {
       if (!currentDonation) return;
@@ -642,6 +754,7 @@
       btn.textContent = "Generating...";
       btn.disabled = true;
       thanked = false;
+      noteSent = false;
       clearInterval(pollTimer);
       clearInterval(countdownTimer);
       document.getElementById("thanksBox").classList.remove("active");
