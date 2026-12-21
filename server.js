@@ -1,136 +1,142 @@
 import express from "express";
+import crypto from "crypto";
 import QRCode from "qrcode";
 import { BakongKHQR, khqrData, IndividualInfo } from "bakong-khqr";
 
 const app = express();
-const PORT = process.env.PORT || 3000;
-
 app.use(express.json());
 app.use(express.static("public"));
 
-// In-memory donation tracker (replace with DB/Redis in production)
+const PORT = process.env.PORT || 3000;
+const BAKONG_ACCOUNT_ID = process.env.BAKONG_ACCOUNT_ID || "";
+const BAKONG_MERCHANT_NAME = process.env.BAKONG_MERCHANT_NAME || "ReachDawg";
+const BAKONG_API_TOKEN = process.env.BAKONG_API_TOKEN || "";
+const BAKONG_API_URL = (process.env.BAKONG_API_URL || "https://api-bakong.nbc.gov.kh").replace(/\/+$/, "");
+
 const donations = new Map();
 
 app.post("/api/donate", async (req, res) => {
   try {
-    const rawAmount = Number(req.body?.amount);
-    const currencyCode = req.body?.currency === "KHR" ? "KHR" : "USD";
-    const currency =
-      currencyCode === "KHR" ? khqrData.currency.khr : khqrData.currency.usd;
+    const amount = Number(req.body?.amount);
+    const currency = req.body?.currency === "KHR" ? "KHR" : "USD";
 
-    if (!Number.isFinite(rawAmount)) {
-      return res.status(400).json({ error: "Enter a valid number" });
+    if (!BAKONG_ACCOUNT_ID) {
+      return res.status(500).json({ error: "BAKONG_ACCOUNT_ID is not set in Railway variables." });
     }
-
-    const minAmount = currencyCode === "KHR" ? 100 : 0.01;
-    if (rawAmount < minAmount) {
-      return res.status(400).json({
-        error: `Minimum amount is ${currencyCode === "KHR" ? "100 KHR" : "$0.01"}`
-      });
-    }
-
-    const amount =
-      currencyCode === "KHR"
-        ? Math.round(rawAmount)
-        : Math.round(rawAmount * 100) / 100;
-
-    const accountId = process.env.BAKONG_ACCOUNT_ID;
-    const merchantName = process.env.BAKONG_MERCHANT_NAME || "ReachDawg";
-
-    if (!accountId) {
-      return res
-        .status(400)
-        .json({ error: "Missing BAKONG_ACCOUNT_ID in Railway Variables" });
+    if (!Number.isFinite(amount) || amount < 0.01) {
+      return res.status(400).json({ error: "Minimum amount is $0.01." });
     }
 
     const ttlMs = 15 * 60 * 1000;
-    const expirationTimestamp = Date.now() + ttlMs;
+    const expiresAt = Date.now() + ttlMs;
 
-    const individualInfo = new IndividualInfo(
-      accountId,
-      merchantName,
+    const info = new IndividualInfo(
+      BAKONG_ACCOUNT_ID,
+      BAKONG_MERCHANT_NAME,
       "Phnom Penh",
       {
-        currency,
+        currency: currency === "KHR" ? khqrData.currency.khr : khqrData.currency.usd,
         amount,
-        expirationTimestamp
+        expirationTimestamp: expiresAt
       }
     );
 
-    const khqr = new BakongKHQR();
-    const response = khqr.generateIndividual(individualInfo);
-
-    if (response.status.code !== 0 || !response.data?.qr) {
-      return res
-        .status(400)
-        .json({ error: response.status.message || "KHQR generation failed" });
+    const khqr = BakongKHQR.generateIndividual(info);
+    const qrString = khqr?.data?.qr;
+    if (!qrString) {
+      return res.status(500).json({ error: khqr?.status?.message || "Failed to generate KHQR." });
     }
 
-    const qrDataUrl = await QRCode.toDataURL(response.data.qr, {
-      margin: 1,
-      width: 260,
-      color: { dark: "#0b0f17", light: "#ffffff" }
-    });
+    const md5 = khqr?.data?.md5 || crypto.createHash("md5").update(qrString).digest("hex");
+    const qrDataUrl = await QRCode.toDataURL(qrString, { margin: 2, width: 320 });
 
-    donations.set(response.data.md5, {
+    const record = {
+      md5,
       amount,
-      currency: currencyCode,
-      merchantName,
+      currency,
+      merchantName: BAKONG_MERCHANT_NAME,
       status: "pending",
       createdAt: Date.now(),
-      expiresAt: expirationTimestamp,
+      expiresAt,
       paidAt: null
-    });
+    };
+    donations.set(md5, record);
 
-    res.json({
-      currency: currencyCode,
+    return res.json({
+      md5,
       amount,
-      merchantName,
-      md5: response.data.md5,
-      expiresAt: expirationTimestamp,
+      currency,
+      merchantName: BAKONG_MERCHANT_NAME,
+      expiresAt,
       qrDataUrl
     });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Failed to generate KHQR" });
+    return res.status(500).json({ error: err?.message || "KHQR generation error." });
   }
 });
 
-// Poll payment status by md5
-app.get("/api/donate/status/:md5", (req, res) => {
-  const record = donations.get(req.params.md5);
-  if (!record) {
-    return res.status(404).json({ status: "unknown" });
+app.get("/api/donate/status/:md5", async (req, res) => {
+  const { md5 } = req.params;
+  const donation = donations.get(md5);
+
+  if (!donation) {
+    return res.status(404).json({ error: "Donation not found." });
   }
-  res.json({
-    status: record.status,
-    amount: record.amount,
-    currency: record.currency,
-    merchantName: record.merchantName,
-    expiresAt: record.expiresAt,
-    paidAt: record.paidAt
-  });
+  if (donation.status === "paid") {
+    return res.json(donation);
+  }
+  if (Date.now() >= donation.expiresAt) {
+    donation.status = "expired";
+    return res.json(donation);
+  }
+  if (!BAKONG_API_TOKEN) {
+    return res.json({
+      status: "pending",
+      amount: donation.amount,
+      currency: donation.currency,
+      merchantName: donation.merchantName,
+      warning: "BAKONG_API_TOKEN missing"
+    });
+  }
+
+  try {
+    const resp = await fetch(`${BAKONG_API_URL}/v1/check_transaction_by_md5`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${BAKONG_API_TOKEN}`
+      },
+      body: JSON.stringify({ md5 })
+    });
+
+    const data = await resp.json().catch(() => ({}));
+    const isPaid =
+      resp.ok &&
+      (data?.responseCode === 0 || data?.responseCode === "0") &&
+      Boolean(data?.data);
+
+    if (isPaid) {
+      donation.status = "paid";
+      donation.paidAt = Date.now();
+      return res.json(donation);
+    }
+
+    return res.json({
+      status: "pending",
+      amount: donation.amount,
+      currency: donation.currency,
+      merchantName: donation.merchantName
+    });
+  } catch {
+    return res.json({
+      status: "pending",
+      amount: donation.amount,
+      currency: donation.currency,
+      merchantName: donation.merchantName
+    });
+  }
 });
 
-// Optional test/webhook endpoint to mark a donation completed
-app.post("/api/donate/confirm", (req, res) => {
-  const { md5 } = req.body || {};
-  const record = donations.get(md5);
-  if (!record) {
-    return res.status(404).json({ error: "Donation not found" });
-  }
-  record.status = "paid";
-  record.paidAt = record.paidAt || Date.now();
-  res.json({
-    ok: true,
-    status: "paid",
-    amount: record.amount,
-    currency: record.currency,
-    merchantName: record.merchantName,
-    paidAt: record.paidAt
-  });
-});
-
-app.listen(PORT, "0.0.0.0", () => {
-  console.log(`Server running on port ${PORT}`);
+app.listen(PORT, () => {
+  console.log(`ReachDawg server running on port ${PORT}`);
 });
