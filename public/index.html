@@ -8,12 +8,12 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/favicon.png" />
   <style>
     :root {
-      --card: rgba(8, 12, 22, 0.72);
-      --surface: rgba(255, 255, 255, 0.05);
-      --surface-hover: rgba(255, 255, 255, 0.11);
-      --border: rgba(255, 255, 255, 0.14);
-      --text: #e6eefc;
-      --muted: #9eb0cf;
+      --card: rgba(8, 12, 22, 0.44);
+      --surface: rgba(255, 255, 255, 0.06);
+      --surface-hover: rgba(255, 255, 255, 0.13);
+      --border: rgba(255, 255, 255, 0.16);
+      --text: #eef4ff;
+      --muted: #b4c3df;
       --accent: #0284c7;
       --accent-2: #7e22ce;
       --cyan: #0891b2;
@@ -31,7 +31,7 @@
       font-family: system-ui, -apple-system, sans-serif;
       color: var(--text);
       background:
-        linear-gradient(180deg, rgba(5, 8, 15, 0.44), rgba(5, 8, 15, 0.68)),
+        linear-gradient(180deg, rgba(5, 8, 15, 0.18), rgba(5, 8, 15, 0.34)),
         url("/bg.gif") center / cover no-repeat fixed,
         #070a10;
       overflow-x: hidden;
@@ -252,23 +252,23 @@
       height: 44px;
       border-radius: 999px;
       border: 1px solid var(--border);
-      background: rgba(10, 14, 24, 0.74);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+      background: rgba(10, 14, 24, 0.52);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       color: var(--text);
       display: grid;
       place-items: center;
       cursor: grab;
       touch-action: none;
       user-select: none;
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45), 0 0 14px rgba(2, 132, 199, 0.25);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35), 0 0 14px rgba(2, 132, 199, 0.25);
       transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease, box-shadow 0.2s ease;
     }
     .audio-fab.dragging { cursor: grabbing; transform: scale(1.06); }
     .audio-fab:hover {
-      background: rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.14);
       border-color: rgba(8, 145, 178, 0.75);
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45), 0 0 18px rgba(8, 145, 178, 0.45);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38), 0 0 18px rgba(8, 145, 178, 0.45);
     }
     .audio-fab svg {
       width: 20px;
@@ -297,16 +297,16 @@
       width: 100%;
       max-width: 440px;
       background: var(--card);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1.5px solid rgba(56, 189, 248, 0.34);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1.5px solid rgba(56, 189, 248, 0.38);
       border-radius: 26px;
       padding: 22px;
       overflow: hidden;
       box-shadow:
         0 0 18px rgba(8, 145, 178, 0.28),
         0 0 42px rgba(29, 78, 216, 0.22),
-        0 24px 64px rgba(0, 0, 0, 0.62),
+        0 24px 64px rgba(0, 0, 0, 0.45),
         inset 0 0 16px rgba(2, 132, 199, 0.14);
       will-change: transform;
     }
@@ -359,14 +359,14 @@
       position: relative;
       padding: 3px;
       border: 0;
-      background: rgba(8, 12, 22, 0.85);
+      background: rgba(8, 12, 22, 0.65);
       cursor: zoom-in;
       border-radius: 22px;
       flex-shrink: 0;
       overflow: hidden;
       box-shadow:
         0 0 14px rgba(8, 145, 178, 0.35),
-        0 10px 24px rgba(0, 0, 0, 0.45);
+        0 10px 24px rgba(0, 0, 0, 0.38);
       transition: transform 0.2s ease, box-shadow 0.2s ease;
     }
     .avatar-btn::before {
@@ -405,7 +405,7 @@
       border-radius: 19px;
       object-fit: cover;
       display: block;
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.16);
     }
     h1 { margin: 0; font-size: 1.3rem; letter-spacing: -0.02em; }
     .bio { margin: 4px 0 0; color: var(--muted); font-size: 0.9rem; line-height: 1.35; }
@@ -415,8 +415,8 @@
       position: relative;
       display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
       margin-top: 18px; padding: 4px; border-radius: 14px;
-      background: rgba(0, 0, 0, 0.36);
-      border: 1px solid rgba(56, 189, 248, 0.24);
+      background: rgba(0, 0, 0, 0.24);
+      border: 1px solid rgba(56, 189, 248, 0.26);
       overflow: hidden;
       box-shadow: 0 0 12px rgba(8, 145, 178, 0.16);
     }
@@ -517,7 +517,7 @@
     .link-sub { font-size: 0.78rem; color: var(--muted); }
     .open-pill {
       border: 1px solid rgba(56, 189, 248, 0.35);
-      background: rgba(2, 132, 199, 0.16);
+      background: rgba(2, 132, 199, 0.18);
       color: #bae6fd; border-radius: 9px; padding: 5px 10px;
       font-size: 0.76rem; font-weight: 650; flex-shrink: 0;
       transition: transform 0.16s ease, box-shadow 0.18s ease, background 0.18s ease;
@@ -529,7 +529,7 @@
 
     .tiktok-wrap {
       margin-top: 12px; border-radius: 16px; overflow: hidden;
-      border: 1px solid var(--border); background: rgba(0, 0, 0, 0.28); display: none;
+      border: 1px solid var(--border); background: rgba(0, 0, 0, 0.22); display: none;
     }
     .tiktok-wrap.active { display: block; }
     .tiktok-wrap iframe { display: block; width: 100%; height: 540px; border: 0; }
@@ -561,7 +561,7 @@
 
     .spotify-wrap {
       border-radius: 16px; overflow: hidden; border: 1px solid var(--border);
-      background: rgba(0, 0, 0, 0.28);
+      background: rgba(0, 0, 0, 0.2);
     }
     .spotify-profile-row { margin-top: 10px; display: flex; justify-content: center; }
 
@@ -585,7 +585,7 @@
     }
     .input-row {
       display: flex; align-items: center; gap: 8px;
-      background: rgba(0, 0, 0, 0.3); border: 1px solid var(--border);
+      background: rgba(0, 0, 0, 0.22); border: 1px solid var(--border);
       border-radius: 13px; padding: 4px 12px; margin-bottom: 10px;
     }
     .input-row span { color: var(--muted); font-weight: 700; }
@@ -597,15 +597,15 @@
       margin-top: 10px;
       padding: 12px;
       border-radius: 14px;
-      background: rgba(8, 12, 20, 0.52);
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(8, 12, 20, 0.36);
+      border: 1px solid rgba(255, 255, 255, 0.14);
       text-align: left;
     }
     .note-input {
       width: 100%;
       border: 1px solid var(--border);
       border-radius: 10px;
-      background: rgba(0, 0, 0, 0.32);
+      background: rgba(0, 0, 0, 0.24);
       color: var(--text);
       padding: 9px 11px;
       font-size: 0.88rem;
@@ -736,7 +736,7 @@
       margin-top: 12px;
       padding: 12px 14px;
       border-radius: 14px;
-      background: rgba(8, 12, 20, 0.52);
+      background: rgba(8, 12, 20, 0.42);
       border: 1px dashed rgba(134, 239, 172, 0.45);
       font-size: 0.84rem;
       text-align: left;
@@ -1639,3 +1639,4 @@
   </script>
 </body>
 </html>
+
