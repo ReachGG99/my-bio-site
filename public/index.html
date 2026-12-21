@@ -136,13 +136,13 @@
       animation: introFadeUp 0.65s cubic-bezier(0.22, 1.25, 0.36, 1) calc(var(--i, 0) * 120ms) both;
     }
 
-    /* Smooth dual-side chasing cyan / blue / light-blue glow around #mainCard */
+    /* High-visibility dual-side chasing cyan / blue / light-blue glow around #mainCard */
     @keyframes chaseOrbit {
       0%   { transform: translate3d(-50%, -50%, 0) rotate(0deg); }
       100% { transform: translate3d(-50%, -50%, 0) rotate(360deg); }
     }
     @keyframes chasePulse {
-      0%, 100% { opacity: 0.72; }
+      0%, 100% { opacity: 0.85; }
       50%      { opacity: 1; }
     }
 
@@ -298,41 +298,47 @@
       background: var(--card);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(125, 211, 252, 0.34);
+      border: 1.5px solid rgba(125, 211, 252, 0.55);
       border-radius: 26px;
       padding: 22px;
       overflow: hidden;
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45), 0 0 32px rgba(34, 211, 238, 0.26);
+      box-shadow:
+        0 0 28px rgba(34, 211, 238, 0.45),
+        0 0 64px rgba(37, 99, 235, 0.32),
+        0 24px 64px rgba(0, 0, 0, 0.55),
+        inset 0 0 22px rgba(34, 211, 238, 0.18);
       will-change: transform;
     }
 
-    /* Rotating dual-side blue / cyan / light-blue chase border */
+    /* Rotating dual-side blue / cyan / light-blue chase border (thicker + brighter) */
     .card::before {
       content: "";
       position: absolute;
       top: 50%;
       left: 50%;
-      width: 240%;
-      height: 240%;
+      width: 260%;
+      height: 260%;
       background: conic-gradient(
         from 0deg,
-        transparent 0deg 22deg,
-        rgba(37, 99, 235, 0.85) 38deg,
+        transparent 0deg 14deg,
+        rgba(37, 99, 235, 1) 30deg,
         rgba(34, 211, 238, 1) 58deg,
-        rgba(125, 211, 252, 1) 76deg,
-        transparent 112deg 180deg,
-        rgba(56, 189, 248, 0.9) 202deg,
-        rgba(34, 211, 238, 1) 226deg,
-        rgba(224, 242, 254, 1) 248deg,
-        transparent 292deg 360deg
+        rgba(224, 242, 254, 1) 82deg,
+        rgba(125, 211, 252, 0.9) 104deg,
+        transparent 134deg 180deg,
+        rgba(56, 189, 248, 1) 200deg,
+        rgba(34, 211, 238, 1) 232deg,
+        rgba(224, 242, 254, 1) 258deg,
+        rgba(37, 99, 235, 0.95) 280deg,
+        transparent 314deg 360deg
       );
       -webkit-mask:
-        radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 2.5px));
+        radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 4px));
       mask:
-        radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 2.5px));
+        radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 4px));
       pointer-events: none;
       z-index: 2;
-      animation: chaseOrbit 5.8s linear infinite, chasePulse 3.4s ease-in-out infinite;
+      animation: chaseOrbit 6.8s linear infinite, chasePulse 2.8s ease-in-out infinite;
     }
     .card > * {
       position: relative;
@@ -1058,7 +1064,7 @@
       audioFab.addEventListener("pointercancel", finishDrag);
     })();
 
-    // Timed combat tremor cues every ~4.5s (starts after 6.4s intro settles)
+    // Stronger timed combat tremor cues every ~4.5s (starts after 6.4s intro settles)
     (() => {
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       const card = document.getElementById("mainCard");
@@ -1067,30 +1073,32 @@
       const INTRO_SETTLE_MS = 6400;
       const LOOP_MS = 4500;
       const CUES = [
-        [0, 550, 1.0],
-        [1800, 2250, 1.25],
-        [3300, 3750, 0.85]
+        [0, 620, 1.45],
+        [1800, 2350, 1.85],
+        [3300, 3850, 1.25]
       ];
 
       const style = document.createElement("style");
       style.textContent = `
         @keyframes reachCardShake {
           0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
-          20%  { transform: translate3d(calc(var(--jolt, 1) * -6px), calc(var(--jolt, 1) * 2px), 0) rotate(calc(var(--jolt, 1) * -0.7deg)); }
-          40%  { transform: translate3d(calc(var(--jolt, 1) * 6px), calc(var(--jolt, 1) * -2px), 0) rotate(calc(var(--jolt, 1) * 0.7deg)); }
-          60%  { transform: translate3d(calc(var(--jolt, 1) * -4px), calc(var(--jolt, 1) * -1.5px), 0) rotate(calc(var(--jolt, 1) * -0.45deg)); }
-          80%  { transform: translate3d(calc(var(--jolt, 1) * 3px), calc(var(--jolt, 1) * 1.5px), 0) rotate(calc(var(--jolt, 1) * 0.35deg)); }
+          18%  { transform: translate3d(calc(var(--jolt, 1) * -7.5px), calc(var(--jolt, 1) * 3.5px), 0) rotate(calc(var(--jolt, 1) * -1.05deg)); }
+          36%  { transform: translate3d(calc(var(--jolt, 1) * 8px), calc(var(--jolt, 1) * -3.5px), 0) rotate(calc(var(--jolt, 1) * 1.05deg)); }
+          54%  { transform: translate3d(calc(var(--jolt, 1) * -6px), calc(var(--jolt, 1) * -2.5px), 0) rotate(calc(var(--jolt, 1) * -0.75deg)); }
+          72%  { transform: translate3d(calc(var(--jolt, 1) * 5.5px), calc(var(--jolt, 1) * 2.5px), 0) rotate(calc(var(--jolt, 1) * 0.65deg)); }
+          88%  { transform: translate3d(calc(var(--jolt, 1) * -3px), calc(var(--jolt, 1) * 1px), 0) rotate(calc(var(--jolt, 1) * -0.35deg)); }
         }
         @keyframes reachLinkShake {
           0%, 100% { transform: translate3d(0, 0, 0); }
-          30%  { transform: translate3d(calc(var(--jolt, 1) * -3px), 0, 0); }
-          65%  { transform: translate3d(calc(var(--jolt, 1) * 3px), 0, 0); }
+          25%  { transform: translate3d(calc(var(--jolt, 1) * -4.5px), calc(var(--jolt, 1) * 1px), 0); }
+          55%  { transform: translate3d(calc(var(--jolt, 1) * 4.5px), calc(var(--jolt, 1) * -1px), 0); }
+          80%  { transform: translate3d(calc(var(--jolt, 1) * -2.5px), 0, 0); }
         }
         #mainCard.is-jolting {
-          animation: reachCardShake 120ms linear infinite !important;
+          animation: reachCardShake 95ms linear infinite !important;
         }
         #mainCard.is-jolting .link-card {
-          animation: reachLinkShake 120ms linear infinite !important;
+          animation: reachLinkShake 95ms linear infinite !important;
         }
       `;
       document.head.appendChild(style);
@@ -1113,7 +1121,7 @@
           const strength = String(activeCue[2]);
           card.style.setProperty("--jolt", strength);
           links.forEach((el, i) => {
-            el.style.setProperty("--jolt", String(activeCue[2] * (0.7 + (i % 3) * 0.15)));
+            el.style.setProperty("--jolt", String(activeCue[2] * (0.75 + (i % 3) * 0.16)));
           });
           if (!jolting) {
             jolting = true;
