@@ -3,14 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ReachDawg — Bio & KHQR</title>
+  <title>ReachDawg — Bio, Music & Som Luy</title>
   <style>
     :root {
-      --bg: #090c12;
-      --card: rgba(18, 24, 38, 0.78);
-      --border: rgba(255, 255, 255, 0.12);
-      --text: #eef2ff;
-      --muted: #9aa6c2;
+      --card: rgba(12, 16, 26, 0.72);
+      --surface: rgba(255, 255, 255, 0.07);
+      --surface-hover: rgba(255, 255, 255, 0.13);
+      --border: rgba(255, 255, 255, 0.15);
+      --text: #f3f6ff;
+      --muted: #a9b5d1;
       --accent: #38bdf8;
       --accent-2: #a855f7;
     }
@@ -20,87 +21,179 @@
       min-height: 100vh;
       display: grid;
       place-items: center;
-      padding: 24px;
+      padding: 20px;
       font-family: system-ui, -apple-system, sans-serif;
       color: var(--text);
       background:
-        radial-gradient(circle at 20% 15%, rgba(56, 189, 248, 0.22), transparent 45%),
-        radial-gradient(circle at 85% 80%, rgba(168, 85, 247, 0.2), transparent 45%),
-        var(--bg);
+        linear-gradient(180deg, rgba(6, 9, 16, 0.55), rgba(6, 9, 16, 0.78)),
+        url("/bg.gif") center / cover no-repeat fixed,
+        #090c12;
     }
     .card {
       width: 100%;
-      max-width: 430px;
+      max-width: 440px;
       background: var(--card);
-      backdrop-filter: blur(18px);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
       border: 1px solid var(--border);
-      border-radius: 24px;
-      padding: 24px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      border-radius: 26px;
+      padding: 22px;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
     }
-    .top {
+    .header {
       display: flex;
       align-items: center;
       gap: 14px;
     }
     .avatar {
-      width: 60px;
-      height: 60px;
-      border-radius: 18px;
+      width: 64px;
+      height: 64px;
+      border-radius: 20px;
       display: grid;
       place-items: center;
       font-weight: 800;
-      font-size: 20px;
+      font-size: 22px;
       background: linear-gradient(135deg, var(--accent), var(--accent-2));
       color: #071018;
       flex-shrink: 0;
+      box-shadow: 0 10px 24px rgba(56, 189, 248, 0.3);
     }
-    h1 { margin: 0; font-size: 1.25rem; }
-    .bio { margin: 4px 0 0; color: var(--muted); font-size: 0.92rem; }
-    .player {
+    h1 { margin: 0; font-size: 1.3rem; letter-spacing: -0.02em; }
+    .bio { margin: 4px 0 0; color: var(--muted); font-size: 0.9rem; line-height: 1.35; }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
       margin-top: 18px;
-      padding: 12px 14px;
+      padding: 4px;
+      border-radius: 14px;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid var(--border);
+    }
+    .tab-btn {
+      border: 0;
+      border-radius: 10px;
+      padding: 9px 6px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--muted);
+      background: transparent;
+      cursor: pointer;
+      transition: 0.18s ease;
+    }
+    .tab-btn.active {
+      color: #071018;
+      background: linear-gradient(135deg, var(--accent), #7dd3fc);
+    }
+    .panel { display: none; margin-top: 16px; }
+    .panel.active { display: block; }
+
+    .links { display: grid; gap: 10px; }
+    .link-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      text-decoration: none;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
       border-radius: 16px;
+      padding: 13px 15px;
+      transition: 0.18s ease;
+    }
+    .link-card:hover {
+      background: var(--surface-hover);
+      transform: translateY(-1px);
+    }
+    .link-left { display: flex; flex-direction: column; gap: 2px; }
+    .link-title { font-size: 0.94rem; font-weight: 650; }
+    .link-sub { font-size: 0.78rem; color: var(--muted); }
+    .link-arrow { color: var(--muted); font-size: 0.9rem; }
+
+    .player {
+      margin-top: 14px;
+      padding: 11px 13px;
+      border-radius: 14px;
       background: rgba(255, 255, 255, 0.05);
       border: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
     }
-    .track-title { font-size: 0.88rem; font-weight: 600; }
-    .track-sub { font-size: 0.76rem; color: var(--muted); }
-    button {
+    .btn {
       border: 0;
-      border-radius: 12px;
-      padding: 9px 14px;
-      font-weight: 600;
+      border-radius: 11px;
+      padding: 8px 14px;
+      font-weight: 650;
       cursor: pointer;
       color: #071018;
       background: var(--accent);
     }
-    .section { margin-top: 20px; }
-    .label { font-size: 0.82rem; color: var(--muted); margin-bottom: 8px; }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; }
-    .amt {
-      flex: 1;
-      min-width: 68px;
-      background: rgba(255, 255, 255, 0.07);
-      color: var(--text);
+
+    .spotify-wrap {
+      border-radius: 16px;
+      overflow: hidden;
       border: 1px solid var(--border);
+      background: rgba(0, 0, 0, 0.25);
     }
-    .amt.active {
+
+    .label { font-size: 0.82rem; color: var(--muted); margin-bottom: 8px; }
+    .presets {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .preset {
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 9px 4px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text);
+      background: var(--surface);
+      cursor: pointer;
+    }
+    .preset.active {
       background: rgba(56, 189, 248, 0.22);
       border-color: var(--accent);
     }
-    .gen { width: 100%; margin-top: 10px; padding: 12px; }
+    .input-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 4px 12px;
+      margin-bottom: 10px;
+    }
+    .input-row span { color: var(--muted); font-weight: 700; }
+    .input-row input {
+      width: 100%;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: var(--text);
+      font-size: 1rem;
+      font-weight: 600;
+      padding: 9px 0;
+    }
+    .gen {
+      width: 100%;
+      padding: 12px;
+      font-size: 0.95rem;
+      border-radius: 13px;
+    }
     .qr-box {
-      margin-top: 16px;
+      margin-top: 14px;
       text-align: center;
       display: none;
       padding: 14px;
       border-radius: 16px;
-      background: rgba(255, 255, 255, 0.04);
+      background: rgba(255, 255, 255, 0.05);
       border: 1px solid var(--border);
     }
     .qr-box img { border-radius: 12px; background: #fff; max-width: 100%; }
@@ -108,42 +201,112 @@
 </head>
 <body>
   <main class="card">
-    <div class="top">
+    <div class="header">
       <div class="avatar">RD</div>
       <div>
         <h1>ReachDawg</h1>
-        <p class="bio">Tinkerer, gamer, builder. Drop a KHQR tip if you like the stuff.</p>
+        <p class="bio">Tinkerer, gamer, builder. Check my socials, playlist, or drop a tip in Som Luy.</p>
       </div>
     </div>
 
-    <div class="player">
-      <div>
-        <div class="track-title">Night Drive Loop</div>
-        <div class="track-sub" id="audioStatus">Starting audio...</div>
-      </div>
-      <button id="playBtn" type="button">Pause</button>
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="links" type="button">Links</button>
+      <button class="tab-btn" data-tab="music" type="button">Spotify</button>
+      <button class="tab-btn" data-tab="somluy" type="button">Som Luy</button>
     </div>
-    <!-- Upload an mp3 named song.mp3 inside public/ -->
+
+    <section class="panel active" id="tab-links">
+      <div class="links">
+        <a class="link-card" href="https://www.tiktok.com/@YOUR_TIKTOK" target="_blank" rel="noopener">
+          <div class="link-left">
+            <span class="link-title">TikTok</span>
+            <span class="link-sub">@YOUR_TIKTOK · Clips & edits</span>
+          </div>
+          <span class="link-arrow">↗</span>
+        </a>
+        <a class="link-card" href="https://www.facebook.com/YOUR_FACEBOOK" target="_blank" rel="noopener">
+          <div class="link-left">
+            <span class="link-title">Facebook</span>
+            <span class="link-sub">Connect & message</span>
+          </div>
+          <span class="link-arrow">↗</span>
+        </a>
+        <a class="link-card" href="https://open.spotify.com/playlist/YOUR_SPOTIFY_PLAYLIST_ID" target="_blank" rel="noopener">
+          <div class="link-left">
+            <span class="link-title">Spotify Playlist</span>
+            <span class="link-sub">Listen to my rotation</span>
+          </div>
+          <span class="link-arrow">↗</span>
+        </a>
+      </div>
+
+      <div class="player">
+        <div>
+          <div class="link-title" style="font-size:0.86rem;">Background Song</div>
+          <div class="link-sub" id="audioStatus">Starting audio...</div>
+        </div>
+        <button class="btn" id="playBtn" type="button">Pause</button>
+      </div>
+    </section>
+
+    <section class="panel" id="tab-music">
+      <div class="spotify-wrap">
+        <iframe
+          style="border-radius:12px"
+          src="https://open.spotify.com/embed/playlist/YOUR_SPOTIFY_PLAYLIST_ID?utm_source=generator&theme=0"
+          width="100%"
+          height="352"
+          frameborder="0"
+          allowfullscreen=""
+          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+          loading="lazy"
+        ></iframe>
+      </div>
+    </section>
+
+    <section class="panel" id="tab-somluy">
+      <div class="label">Som Luy — Bakong KHQR (USD, min $0.01)</div>
+      <div class="presets">
+        <button class="preset" data-amt="0.01" type="button">$0.01</button>
+        <button class="preset" data-amt="0.10" type="button">$0.10</button>
+        <button class="preset active" data-amt="1" type="button">$1</button>
+        <button class="preset" data-amt="5" type="button">$5</button>
+      </div>
+
+      <div class="input-row">
+        <span>$</span>
+        <input
+          id="amountInput"
+          type="number"
+          inputmode="decimal"
+          min="0.01"
+          step="0.01"
+          value="1"
+          placeholder="0.01 or higher"
+        />
+      </div>
+
+      <button class="btn gen" id="genBtn" type="button">Generate KHQR</button>
+
+      <div class="qr-box" id="qrBox">
+        <img id="qrImg" alt="Som Luy KHQR" />
+        <div class="link-sub" id="qrMeta" style="margin-top:8px;"></div>
+      </div>
+    </section>
+
     <audio id="bgm" src="/song.mp3" autoplay loop playsinline preload="auto"></audio>
-
-    <div class="section">
-      <div class="label">Donate via Bakong KHQR (USD)</div>
-      <div class="row" id="amounts">
-        <button class="amt active" data-amt="1" type="button">$1</button>
-        <button class="amt" data-amt="2" type="button">$2</button>
-        <button class="amt" data-amt="5" type="button">$5</button>
-        <button class="amt" data-amt="10" type="button">$10</button>
-      </div>
-      <button class="gen" id="genBtn" type="button">Generate KHQR</button>
-    </div>
-
-    <div class="qr-box" id="qrBox">
-      <img id="qrImg" alt="KHQR code" />
-      <div class="track-sub" id="qrMeta" style="margin-top:8px;"></div>
-    </div>
   </main>
 
   <script>
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
+      });
+    });
+
     const bgm = document.getElementById("bgm");
     const playBtn = document.getElementById("playBtn");
     const audioStatus = document.getElementById("audioStatus");
@@ -161,11 +324,9 @@
       }
     }
 
-    // Try autoplaying immediately on page load
     window.addEventListener("load", async () => {
       const started = await tryPlay();
       if (!started) {
-        // Fallback: start playing on the user's very first tap/click anywhere
         const unlock = async () => {
           await tryPlay();
           document.removeEventListener("click", unlock);
@@ -187,16 +348,26 @@
       }
     });
 
-    let selectedAmt = 1;
-    document.querySelectorAll(".amt").forEach((btn) => {
+    const amountInput = document.getElementById("amountInput");
+    document.querySelectorAll(".preset").forEach((btn) => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll(".amt").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".preset").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
-        selectedAmt = Number(btn.dataset.amt);
+        amountInput.value = btn.dataset.amt;
       });
     });
 
+    amountInput.addEventListener("input", () => {
+      document.querySelectorAll(".preset").forEach((b) => b.classList.remove("active"));
+    });
+
     document.getElementById("genBtn").addEventListener("click", async () => {
+      const amount = Number(amountInput.value);
+      if (!Number.isFinite(amount) || amount < 0.01) {
+        alert("Minimum amount is $0.01");
+        return;
+      }
+
       const btn = document.getElementById("genBtn");
       btn.textContent = "Generating...";
       btn.disabled = true;
@@ -205,7 +376,7 @@
         const res = await fetch("/api/donate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ amount: selectedAmt, currency: "USD" })
+          body: JSON.stringify({ amount, currency: "USD" })
         });
         const data = await res.json();
         if (!res.ok) {
@@ -214,7 +385,7 @@
         }
 
         document.getElementById("qrImg").src = data.qrDataUrl;
-        document.getElementById("qrMeta").textContent = `$${data.amount} · ref ${data.md5.slice(0, 8)}`;
+        document.getElementById("qrMeta").textContent = `Som Luy · $${Number(data.amount).toFixed(2)} · ref ${data.md5.slice(0, 8)}`;
         document.getElementById("qrBox").style.display = "block";
       } catch {
         alert("Network error. Check if Railway is running.");
