@@ -31,37 +31,51 @@
         linear-gradient(180deg, rgba(6, 9, 16, 0.34), rgba(6, 9, 16, 0.56)),
         url("/bg.gif") center / cover no-repeat fixed,
         #090c12;
+      overflow-x: hidden;
     }
 
-    /* Top-left compact audio mute/unmute button */
+    /* Interactive snow & wipe layer */
+    #snowCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 30;
+      pointer-events: none;
+    }
+
+    /* Top-left compact audio mute/unmute button (draggable + wipe-friendly) */
     .audio-fab {
       position: fixed;
       top: max(14px, env(safe-area-inset-top));
       left: max(14px, env(safe-area-inset-left));
-      z-index: 40;
-      width: 42px;
-      height: 42px;
+      z-index: 45;
+      width: 44px;
+      height: 44px;
       border-radius: 999px;
       border: 1px solid var(--border);
-      background: rgba(12, 16, 26, 0.52);
+      background: rgba(12, 16, 26, 0.56);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       color: var(--text);
       display: grid;
       place-items: center;
-      cursor: pointer;
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35), 0 0 18px rgba(56, 189, 248, 0.25);
       transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease;
     }
+    .audio-fab.dragging { cursor: grabbing; transform: scale(1.06); }
     .audio-fab:hover {
-      transform: translateY(-1px) scale(1.03);
       background: rgba(255, 255, 255, 0.14);
-      border-color: rgba(56, 189, 248, 0.55);
+      border-color: rgba(56, 189, 248, 0.65);
     }
     .audio-fab svg {
       width: 20px;
       height: 20px;
       display: block;
+      pointer-events: none;
     }
     .audio-fab .eq-bar {
       transform-origin: center bottom;
@@ -79,6 +93,8 @@
     }
 
     .card {
+      position: relative;
+      z-index: 20;
       width: 100%;
       max-width: 440px;
       background: var(--card);
@@ -210,13 +226,14 @@
       min-height: 16px;
     }
     .gen { width: 100%; padding: 12px; font-size: 0.95rem; border-radius: 13px; }
+
     .qr-box {
       margin-top: 14px; text-align: center; display: none; padding: 14px;
-      border-radius: 16px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border);
+      border-radius: 18px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border);
     }
     .qr-topbar {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      margin-bottom: 10px; text-align: left;
+      margin-bottom: 12px; text-align: left;
     }
     .timer-pill {
       display: inline-flex; align-items: center; gap: 6px;
@@ -233,8 +250,83 @@
       background: rgba(239, 68, 68, 0.2); border-color: rgba(239, 68, 68, 0.55);
       color: #fca5a5;
     }
-    .qr-box img { border-radius: 12px; background: #fff; max-width: 100%; }
-    .qr-box.is-expired img { opacity: 0.35; filter: grayscale(1); }
+
+    /* KHQR slip with cyan glow */
+    .khqr-slip {
+      margin: 0 auto;
+      max-width: 290px;
+      border-radius: 20px;
+      overflow: hidden;
+      background: #ffffff;
+      color: #111827;
+      border: 1px solid rgba(103, 232, 249, 0.85);
+      box-shadow:
+        0 0 18px rgba(34, 211, 238, 0.65),
+        0 0 42px rgba(6, 182, 212, 0.42),
+        0 18px 36px rgba(0, 0, 0, 0.35);
+      animation: cyanPulse 2.6s ease-in-out infinite;
+    }
+    @keyframes cyanPulse {
+      0%, 100% {
+        box-shadow:
+          0 0 16px rgba(34, 211, 238, 0.62),
+          0 0 38px rgba(6, 182, 212, 0.38),
+          0 18px 36px rgba(0, 0, 0, 0.35);
+      }
+      50% {
+        box-shadow:
+          0 0 26px rgba(103, 232, 249, 0.9),
+          0 0 58px rgba(34, 211, 238, 0.58),
+          0 18px 36px rgba(0, 0, 0, 0.35);
+      }
+    }
+    .khqr-header {
+      background: #e11d2e;
+      color: #fff;
+      padding: 10px 14px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      font-size: 0.95rem;
+      text-align: center;
+      clip-path: polygon(0 0, 100% 0, 100% 74%, 87% 100%, 0 100%);
+    }
+    .khqr-meta {
+      padding: 12px 16px 10px;
+      text-align: left;
+      border-bottom: 1.5px dashed #cbd5e1;
+    }
+    .khqr-merchant {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #64748b;
+    }
+    .khqr-amount {
+      margin-top: 2px;
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: #0f172a;
+    }
+    .khqr-body {
+      padding: 14px 16px 16px;
+      display: grid;
+      place-items: center;
+      background: #fff;
+    }
+    .khqr-body img {
+      width: 220px;
+      height: 220px;
+      border-radius: 10px;
+      display: block;
+      max-width: 100%;
+    }
+    .qr-box.is-expired .khqr-slip {
+      opacity: 0.45;
+      filter: grayscale(1);
+      animation: none;
+      box-shadow: none;
+    }
 
     .thanks-box {
       margin-top: 14px;
@@ -281,13 +373,15 @@
   </style>
 </head>
 <body>
+  <canvas id="snowCanvas" aria-hidden="true"></canvas>
+
   <button
     class="audio-fab muted"
     id="audioFab"
     type="button"
     aria-label="Toggle background music"
     aria-pressed="false"
-    title="Mute / Unmute background song"
+    title="Drag to move · Tap to mute/unmute"
   >
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M9 18V5l12-2v13" />
@@ -299,7 +393,7 @@
     </svg>
   </button>
 
-  <main class="card">
+  <main class="card" id="mainCard">
     <div class="header">
       <button class="avatar-btn" id="avatarBtn" type="button" aria-label="View full profile picture">
         <img class="avatar" src="/avatar.jpg" alt="ReachDawg" />
@@ -398,7 +492,16 @@
           <div class="link-sub" id="qrMeta">Checking Bakong...</div>
           <span class="timer-pill" id="qrTimer">15:00 left</span>
         </div>
-        <img id="qrImg" alt="Som Luy KHQR" />
+        <div class="khqr-slip">
+          <div class="khqr-header">KHQR</div>
+          <div class="khqr-meta">
+            <div class="khqr-merchant" id="khqrName">REACHDAWG</div>
+            <div class="khqr-amount" id="khqrAmount">$1.00 USD</div>
+          </div>
+          <div class="khqr-body">
+            <img id="qrImg" alt="Som Luy KHQR" />
+          </div>
+        </div>
       </div>
 
       <div class="thanks-box" id="thanksBox">
@@ -500,7 +603,6 @@
       audioFab.classList.toggle("playing", isPlaying);
       audioFab.classList.toggle("muted", !isPlaying);
       audioFab.setAttribute("aria-pressed", String(isPlaying));
-      audioFab.title = isPlaying ? "Mute background song" : "Unmute background song";
     }
 
     async function tryPlay() {
@@ -529,17 +631,168 @@
       }
     });
 
-    audioFab.addEventListener("click", async (e) => {
-      e.stopPropagation();
-      unlockPopCtx();
-      if (bgm.paused) {
-        await tryPlay();
-      } else {
-        bgm.muted = !bgm.muted;
-        if (!bgm.muted && bgm.paused) await bgm.play().catch(() => {});
-        syncAudioUi();
+    // Drag/swipeable top-left audio button + tap mute/unmute
+    (() => {
+      let dragging = false;
+      let moved = false;
+      let startX = 0, startY = 0, origX = 14, origY = 14;
+
+      audioFab.addEventListener("pointerdown", (e) => {
+        dragging = true;
+        moved = false;
+        audioFab.classList.add("dragging");
+        const rect = audioFab.getBoundingClientRect();
+        origX = rect.left;
+        origY = rect.top;
+        startX = e.clientX;
+        startY = e.clientY;
+        audioFab.setPointerCapture(e.pointerId);
+      });
+
+      audioFab.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        if (Math.hypot(dx, dy) > 6) moved = true;
+        const maxX = window.innerWidth - audioFab.offsetWidth - 8;
+        const maxY = window.innerHeight - audioFab.offsetHeight - 8;
+        const nextX = Math.max(8, Math.min(maxX, origX + dx));
+        const nextY = Math.max(8, Math.min(maxY, origY + dy));
+        audioFab.style.left = `${nextX}px`;
+        audioFab.style.top = `${nextY}px`;
+      });
+
+      const finishDrag = async () => {
+        if (!dragging) return;
+        dragging = false;
+        audioFab.classList.remove("dragging");
+        if (moved) return;
+        unlockPopCtx();
+        if (bgm.paused) {
+          await tryPlay();
+        } else {
+          bgm.muted = !bgm.muted;
+          if (!bgm.muted && bgm.paused) await bgm.play().catch(() => {});
+          syncAudioUi();
+        }
+      };
+
+      audioFab.addEventListener("pointerup", finishDrag);
+      audioFab.addEventListener("pointercancel", finishDrag);
+    })();
+
+    // Snowfall that piles onto buttons/card + wipes with mouse or touch
+    (() => {
+      const canvas = document.getElementById("snowCanvas");
+      const ctx = canvas.getContext("2d");
+      const flakes = [];
+      const piles = [];
+      let w = 0, h = 0;
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        w = window.innerWidth;
+        h = window.innerHeight;
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
-    });
+      resize();
+      window.addEventListener("resize", resize);
+
+      for (let i = 0; i < 65; i++) {
+        flakes.push({
+          x: Math.random() * window.innerWidth,
+          y: Math.random() * window.innerHeight,
+          r: 1.4 + Math.random() * 2.4,
+          vy: 0.65 + Math.random() * 1.15,
+          vx: (Math.random() - 0.5) * 0.45,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+
+      function getSurfaceTargets() {
+        return Array.from(document.querySelectorAll("button, .tab-btn, .link-card, .card"))
+          .filter((el) => {
+            const style = getComputedStyle(el);
+            return style.display !== "none" && el.offsetParent !== null;
+          })
+          .map((el) => el.getBoundingClientRect());
+      }
+
+      function wipeAt(clientX, clientY) {
+        const radius = 34;
+        for (let i = piles.length - 1; i >= 0; i--) {
+          if (Math.hypot(piles[i].x - clientX, piles[i].y - clientY) < radius) {
+            piles.splice(i, 1);
+          }
+        }
+      }
+
+      window.addEventListener("pointermove", (e) => {
+        if (e.buttons || e.pointerType === "touch") {
+          wipeAt(e.clientX, e.clientY);
+        }
+      }, { passive: true });
+
+      window.addEventListener("pointerdown", (e) => {
+        wipeAt(e.clientX, e.clientY);
+      }, { passive: true });
+
+      function tick() {
+        ctx.clearRect(0, 0, w, h);
+        const targets = getSurfaceTargets();
+
+        for (const f of flakes) {
+          f.phase += 0.02;
+          f.x += f.vx + Math.sin(f.phase) * 0.28;
+          f.y += f.vy;
+
+          if (f.x < 0) f.x = w;
+          if (f.x > w) f.x = 0;
+
+          let landed = false;
+          if (Math.random() < 0.035) {
+            for (const rect of targets) {
+              if (
+                f.x >= rect.left + 4 &&
+                f.x <= rect.right - 4 &&
+                Math.abs(f.y - rect.top) <= 3.5 &&
+                piles.length < 260
+              ) {
+                piles.push({
+                  x: f.x,
+                  y: rect.top + 1,
+                  r: Math.min(3.6, f.r + 0.6)
+                });
+                landed = true;
+                break;
+              }
+            }
+          }
+
+          if (landed || f.y > h) {
+            f.y = -6;
+            f.x = Math.random() * w;
+          }
+
+          ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        for (const p of piles) {
+          ctx.fillStyle = "rgba(240, 249, 255, 0.9)";
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        requestAnimationFrame(tick);
+      }
+      tick();
+    })();
 
     const thanksAudio = new Audio("/thanks.mp3");
     thanksAudio.preload = "auto";
@@ -770,16 +1023,19 @@
 
         currentMd5 = data.md5;
         const expiresAt = data.expiresAt || (Date.now() + 15 * 60 * 1000);
+        const merchantName = data.merchantName || "ReachDawg";
         currentDonation = {
           md5: data.md5,
           amount: data.amount,
           currency: data.currency || "USD",
-          merchantName: data.merchantName || "ReachDawg",
+          merchantName,
           expiresAt
         };
 
+        document.getElementById("khqrName").textContent = merchantName.toUpperCase();
+        document.getElementById("khqrAmount").textContent = `$${Number(data.amount).toFixed(2)} ${currentDonation.currency}`;
         document.getElementById("qrImg").src = data.qrDataUrl;
-        document.getElementById("qrMeta").textContent = `Checking Bakong · $${Number(data.amount).toFixed(2)} · ref ${data.md5.slice(0, 8)}`;
+        document.getElementById("qrMeta").textContent = `Checking Bakong · ref ${data.md5.slice(0, 8)}`;
         document.getElementById("qrBox").style.display = "block";
         startCountdown(expiresAt);
 
