@@ -10,14 +10,26 @@ app.use(express.static("public"));
 
 app.post("/api/donate", async (req, res) => {
   try {
-    const amount = Number(req.body?.amount);
+    const rawAmount = Number(req.body?.amount);
     const currencyCode = req.body?.currency === "KHR" ? "KHR" : "USD";
     const currency =
       currencyCode === "KHR" ? khqrData.currency.khr : khqrData.currency.usd;
 
-    if (!Number.isFinite(amount) || amount <= 0) {
-      return res.status(400).json({ error: "Invalid amount" });
+    if (!Number.isFinite(rawAmount)) {
+      return res.status(400).json({ error: "Enter a valid number" });
     }
+
+    const minAmount = currencyCode === "KHR" ? 100 : 0.01;
+    if (rawAmount < minAmount) {
+      return res.status(400).json({
+        error: `Minimum amount is ${currencyCode === "KHR" ? "100 KHR" : "$0.01"}`
+      });
+    }
+
+    const amount =
+      currencyCode === "KHR"
+        ? Math.round(rawAmount)
+        : Math.round(rawAmount * 100) / 100;
 
     const accountId = process.env.BAKONG_ACCOUNT_ID;
     const merchantName = process.env.BAKONG_MERCHANT_NAME || "ReachDawg";
