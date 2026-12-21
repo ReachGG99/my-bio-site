@@ -31,6 +31,36 @@ const MAX_DONATIONS = 2000;
 const donations = new Map();
 let logQueue = Promise.resolve();
 
+// Bakong quota & cache guards (100/day free tier protection)
+const CHECK_CACHE_MS = 10_000;
+const MAX_DAILY_BAKONG_CHECKS = 95;
+let dailyCheckCount = 0;
+let dailyCheckDay = new Date().toISOString().slice(0, 10);
+let bakongQuotaBlockedUntil = 0;
+let quotaWarnLoggedDay = "";
+const inflightChecks = new Map();
+
+function syncQuotaDay() {
+  const today = new Date().toISOString().slice(0, 10);
+  if (today !== dailyCheckDay) {
+    dailyCheckDay = today;
+    dailyCheckCount = 0;
+    bakongQuotaBlockedUntil = 0;
+    quotaWarnLoggedDay = "";
+  }
+}
+
+function canCallBakong() {
+  syncQuotaDay();
+  if (Date.now() < bakongQuotaBlockedUntil) return false;
+  return dailyCheckCount < MAX_DAILY_BAKONG_CHECKS;
+}
+
+function blockBakongUntilNextUtcMidnight() {
+  const now = new Date();
+  bakongQuotaBlockedUntil = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+}
+
 function cleanupDonations() {
   const now = Date.now();
   for (const [key, rec] of donations.entries()) {
@@ -61,16 +91,8 @@ function enqueueWebhook(url, payload) {
 }
 
 function sendRailwayLog(level, title, details = {}) {
-  const colorMap = {
-    info: 0x38bdf8,
-    warn: 0xf59e0b,
-    error: 0xef4444
-  };
-  const iconMap = {
-    info: "🛰️",
-    warn: "⚠️",
-    error: "🛑"
-  };
+  const colorMap = { info: 0x38bdf8, warn: 0xf59e0b, error: 0xef4444 };
+  const iconMap = { info: "🛰️", warn: "⚠️", error: "🛑" };
 
   const formatted = Object.entries(details)
     .filter(([, v]) => v !== undefined && v !== null && v !== "")
@@ -98,32 +120,20 @@ function extractPaymentMeta(txData, donation) {
   const code = fromId.includes("@") ? fromId.split("@")[1].toLowerCase() : "";
 
   const senderName =
-    d.senderName ||
-    d.fromName ||
-    d.payerName ||
-    d.accountHolder ||
-    handle ||
-    "Bakong Supporter";
-
+    d.senderName || d.fromName || d.payerName || d.accountHolder || handle || "Bakong Supporter";
   const bankName =
-    d.bankName ||
-    d.sourceBank ||
-    d.institution ||
-    BANK_CODES[code] ||
-    (code ? code.toUpperCase() : "Bakong / Partner Bank");
-
+    d.bankName || d.sourceBank || d.institution || BANK_CODES[code] || (code ? code.toUpperCase() : "Bakong / Partner Bank");
   const txId =
-    d.hash ||
-    d.txHash ||
-    d.transactionId ||
-    d.referenceId ||
-    d.externalRef ||
-    donation.md5.slice(0, 12);
+    d.hash || d.txHash || d.transactionId || d.referenceId || d.externalRef || donation.md5.slice(0, 12);
 
-  const amountVal = d.amount ?? donation.amount;
-  const currencyVal = d.currency || donation.currency;
-
-  return { senderName, bankName, fromId, txId, amountVal, currencyVal };
+  return {
+    senderName,
+    bankName,
+    fromId,
+    txId,
+    amountVal: d.amount ?? donation.amount,
+    currencyVal: d.currency || donation.currency
+  };
 }
 
 function sendPaidAlert(donation, txData) {
@@ -137,7 +147,6 @@ function sendPaidAlert(donation, txData) {
       : `$${Number(amountVal).toFixed(2)} USD`;
 
   const paidUnix = Math.floor((donation.paidAt || Date.now()) / 1000);
-
   const fields = [
     { name: "👤 Sender", value: `\`${senderName}\``, inline: true },
     { name: "🏦 Bank", value: `\`${bankName}\``, inline: true },
@@ -157,7 +166,7 @@ function sendPaidAlert(donation, txData) {
       {
         author: { name: "KHQR Payment Confirmed" },
         title: `💸 +${formattedAmount} received`,
-        description: `✨ New tip landed on **reachdawg.devs.surf**`,
+        description: "✨ New tip landed on **reachdawg.devs.surf**",
         color: 0x10b981,
         fields,
         timestamp: new Date(donation.paidAt || Date.now()).toISOString(),
@@ -171,19 +180,11 @@ function generateKhqrPayload(info) {
   if (typeof BakongKHQR?.generateIndividual === "function") {
     return BakongKHQR.generateIndividual(info);
   }
-
   try {
     const client = new BakongKHQR();
-    if (typeof client?.generateIndividual === "function") {
-      return client.generateIndividual(info);
-    }
-    if (typeof client?.generate === "function") {
-      return client.generate(info);
-    }
-  } catch {
-    // Fall through
-  }
-
+    if (typeof client?.generateIndividual === "function") return client.generateIndividual(info);
+    if (typeof client?.generate === "function") return client.generate(info);
+  } catch {}
   return null;
 }
 
@@ -201,33 +202,15 @@ app.post("/api/donate", async (req, res) => {
       return res.status(400).json({ error: "Minimum amount is $0.01." });
     }
 
-    const ttlMs = 15 * 60 * 1000;
-    const expiresAt = Date.now() + ttlMs;
-
-    const currencyCode =
-      currency === "KHR"
-        ? khqrData?.currency?.khr || "KHR"
-        : khqrData?.currency?.usd || "USD";
-
-    const info = new IndividualInfo(
-      BAKONG_ACCOUNT_ID,
-      BAKONG_MERCHANT_NAME,
-      "Phnom Penh",
-      {
-        currency: currencyCode,
-        amount,
-        expirationTimestamp: expiresAt
-      }
-    );
+    const expiresAt = Date.now() + 15 * 60 * 1000;
+    const currencyCode = currency === "KHR" ? khqrData?.currency?.khr || "KHR" : khqrData?.currency?.usd || "USD";
+    const info = new IndividualInfo(BAKONG_ACCOUNT_ID, BAKONG_MERCHANT_NAME, "Phnom Penh", {
+      currency: currencyCode,
+      amount,
+      expirationTimestamp: expiresAt
+    });
 
     const khqr = generateKhqrPayload(info);
-    if (!khqr) {
-      sendRailwayLog("error", "KHQR Library Mismatch", { route: "/api/donate" });
-      return res.status(500).json({
-        error: "Incompatible bakong-khqr export in this build. Check package.json version."
-      });
-    }
-
     const qrString = khqr?.data?.qr || khqr?.qr;
     if (!qrString) {
       return res.status(500).json({ error: khqr?.status?.message || "Failed to generate KHQR." });
@@ -245,19 +228,13 @@ app.post("/api/donate", async (req, res) => {
       createdAt: Date.now(),
       expiresAt,
       paidAt: null,
+      lastCheckedAt: 0,
       discordSent: false,
       noteSent: false
     };
     donations.set(md5, record);
 
-    return res.json({
-      md5,
-      amount,
-      currency,
-      merchantName: BAKONG_MERCHANT_NAME,
-      expiresAt,
-      qrDataUrl
-    });
+    return res.json({ md5, amount, currency, merchantName: BAKONG_MERCHANT_NAME, expiresAt, qrDataUrl });
   } catch (err) {
     sendRailwayLog("error", "KHQR Generation Failed", { message: err?.message || err });
     return res.status(500).json({ error: err?.message || "KHQR generation error." });
@@ -268,22 +245,13 @@ app.get("/api/donate/status/:md5", async (req, res) => {
   const { md5 } = req.params;
   const donation = donations.get(md5);
 
-  if (!donation) {
-    return res.status(404).json({ error: "Donation not found." });
-  }
-  if (donation.status === "paid") {
-    return res.json(donation);
-  }
+  if (!donation) return res.status(404).json({ error: "Donation not found." });
+  if (donation.status === "paid") return res.json(donation);
   if (Date.now() >= donation.expiresAt) {
     donation.status = "expired";
     return res.json(donation);
   }
   if (!BAKONG_API_TOKEN) {
-    if (!donation.missingTokenLogged) {
-      donation.missingTokenLogged = true;
-      console.warn("[bakong-check] BAKONG_API_TOKEN is missing");
-      sendRailwayLog("warn", "Bakong Token Missing", { md5: md5.slice(0, 8) });
-    }
     return res.json({
       status: "pending",
       amount: donation.amount,
@@ -293,7 +261,43 @@ app.get("/api/donate/status/:md5", async (req, res) => {
     });
   }
 
-  try {
+  if (donation.lastCheckedAt && Date.now() - donation.lastCheckedAt < CHECK_CACHE_MS) {
+    return res.json({
+      status: donation.status,
+      amount: donation.amount,
+      currency: donation.currency,
+      merchantName: donation.merchantName,
+      cached: true
+    });
+  }
+
+  if (!canCallBakong()) {
+    if (quotaWarnLoggedDay !== dailyCheckDay) {
+      quotaWarnLoggedDay = dailyCheckDay;
+      sendRailwayLog("warn", "Bakong Daily Quota Guard Active", {
+        day: dailyCheckDay,
+        checksUsed: dailyCheckCount,
+        blockedUntil: new Date(bakongQuotaBlockedUntil || Date.now()).toISOString()
+      });
+    }
+    return res.json({
+      status: "pending",
+      amount: donation.amount,
+      currency: donation.currency,
+      merchantName: donation.merchantName,
+      quotaExceeded: true,
+      error: "Daily Bakong check limit reached. Try again after reset."
+    });
+  }
+
+  if (inflightChecks.has(md5)) {
+    return res.json(await inflightChecks.get(md5));
+  }
+
+  const checkPromise = (async () => {
+    donation.lastCheckedAt = Date.now();
+    dailyCheckCount += 1;
+
     const resp = await fetch(`${BAKONG_API_URL}/v1/check_transaction_by_md5`, {
       method: "POST",
       headers: {
@@ -306,20 +310,24 @@ app.get("/api/donate/status/:md5", async (req, res) => {
     const data = await resp.json().catch(() => ({}));
     console.log("[bakong-check]", {
       md5: md5.slice(0, 8),
+      dailyCheckCount,
       httpStatus: resp.status,
       responseCode: data?.responseCode,
       responseMessage: data?.responseMessage,
       hasData: Boolean(data?.data)
     });
 
-    if (!resp.ok && !donation.httpErrorLogged) {
-      donation.httpErrorLogged = true;
-      sendRailwayLog("warn", "Bakong API Non-200", {
-        md5: md5.slice(0, 8),
-        httpStatus: resp.status,
-        code: data?.responseCode,
-        message: data?.responseMessage
-      });
+    const msg = String(data?.responseMessage || "").toLowerCase();
+    if (msg.includes("daily request limit") || msg.includes("limit exceeded")) {
+      blockBakongUntilNextUtcMidnight();
+      return {
+        status: "pending",
+        amount: donation.amount,
+        currency: donation.currency,
+        merchantName: donation.merchantName,
+        quotaExceeded: true,
+        error: data?.responseMessage || "Daily request limit exceeded."
+      };
     }
 
     const isPaid =
@@ -331,50 +339,46 @@ app.get("/api/donate/status/:md5", async (req, res) => {
       donation.status = "paid";
       donation.paidAt = Date.now();
       sendPaidAlert(donation, data.data);
-      return res.json(donation);
+      return donation;
     }
 
-    return res.json({
+    return {
       status: "pending",
       amount: donation.amount,
       currency: donation.currency,
       merchantName: donation.merchantName,
       bakongCode: data?.responseCode ?? null
+    };
+  })()
+    .catch((err) => {
+      console.error("[bakong-check] fetch failed:", err?.message || err);
+      return {
+        status: "pending",
+        amount: donation.amount,
+        currency: donation.currency,
+        merchantName: donation.merchantName,
+        debug: "fetch_error"
+      };
+    })
+    .finally(() => {
+      inflightChecks.delete(md5);
     });
-  } catch (err) {
-    console.error("[bakong-check] fetch failed:", err?.message || err);
-    if (!donation.fetchErrorLogged) {
-      donation.fetchErrorLogged = true;
-      sendRailwayLog("error", "Bakong Fetch Error", {
-        md5: md5.slice(0, 8),
-        error: err?.message || err
-      });
-    }
-    return res.json({
-      status: "pending",
-      amount: donation.amount,
-      currency: donation.currency,
-      merchantName: donation.merchantName,
-      debug: "fetch_error"
-    });
-  }
+
+  inflightChecks.set(md5, checkPromise);
+  return res.json(await checkPromise);
 });
 
 app.post("/api/donate/note", (req, res) => {
   const md5 = String(req.body?.md5 || "").trim();
   const note = String(req.body?.note || "").replace(/\s+/g, " ").trim().slice(0, 140);
 
-  if (!md5 || !note) {
-    return res.status(400).json({ error: "Note is required." });
-  }
+  if (!md5 || !note) return res.status(400).json({ error: "Note is required." });
 
   const donation = donations.get(md5);
   if (!donation || donation.status !== "paid") {
     return res.status(403).json({ error: "Payment not confirmed yet." });
   }
-  if (donation.noteSent) {
-    return res.json({ ok: true, duplicate: true });
-  }
+  if (donation.noteSent) return res.json({ ok: true, duplicate: true });
 
   donation.noteSent = true;
   enqueueWebhook(DISCORD_PAID_WEBHOOK_URL, {
