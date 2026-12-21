@@ -12,6 +12,7 @@ const BAKONG_ACCOUNT_ID = (process.env.BAKONG_ACCOUNT_ID || "").trim();
 const BAKONG_MERCHANT_NAME = (process.env.BAKONG_MERCHANT_NAME || "ReachDawg").trim();
 const BAKONG_API_TOKEN = (process.env.BAKONG_API_TOKEN || process.env.BAKONG_AIP || "").trim();
 const BAKONG_API_URL = (process.env.BAKONG_API_URL || "https://api-bakong.nbc.gov.kh").replace(/\/+$/, "");
+const ADMIN_CONFIRM_SECRET = (process.env.ADMIN_CONFIRM_SECRET || "").trim();
 
 const DISCORD_PAID_WEBHOOK_URL = (process.env.DISCORD_PAID_WEBHOOK_URL || "").trim();
 const DISCORD_LOG_WEBHOOK_URL = (process.env.DISCORD_LOG_WEBHOOK_URL || "").trim();
@@ -32,12 +33,14 @@ const donations = new Map();
 let logQueue = Promise.resolve();
 
 // Bakong quota & cache guards (100/day free tier protection)
-const CHECK_CACHE_MS = 10_000;
+const BAKONG_DAILY_LIMIT = 100;
 const MAX_DAILY_BAKONG_CHECKS = 95;
+const CHECK_CACHE_MS = 15_000;
+
 let dailyCheckCount = 0;
 let dailyCheckDay = new Date().toISOString().slice(0, 10);
 let bakongQuotaBlockedUntil = 0;
-let quotaWarnLoggedDay = "";
+let lastQuotaWebhookAt = 0;
 const inflightChecks = new Map();
 
 function syncQuotaDay() {
@@ -46,7 +49,7 @@ function syncQuotaDay() {
     dailyCheckDay = today;
     dailyCheckCount = 0;
     bakongQuotaBlockedUntil = 0;
-    quotaWarnLoggedDay = "";
+    lastQuotaWebhookAt = 0;
   }
 }
 
@@ -108,6 +111,53 @@ function sendRailwayLog(level, title, details = {}) {
         color: colorMap[level] || 0x64748b,
         timestamp: new Date().toISOString(),
         footer: { text: "reachdawg.devs.surf • Railway" }
+      }
+    ]
+  });
+}
+
+function sendBakongQuotaReport(reason, extra = {}) {
+  syncQuotaDay();
+  const used = Math.min(BAKONG_DAILY_LIMIT, dailyCheckCount);
+  const remaining = Math.max(0, BAKONG_DAILY_LIMIT - used);
+  const now = Date.now();
+
+  if ((reason === "quota_guard" || reason === "missing_verify_flag") && now - lastQuotaWebhookAt < 10 * 60 * 1000) {
+    return;
+  }
+  if (reason === "quota_guard" || reason === "missing_verify_flag") {
+    lastQuotaWebhookAt = now;
+  }
+
+  const reasonMap = {
+    manual_verify: "User tapped verify after claiming payment (1 Bakong check spent)",
+    cache_hit: "Returned cached pending/status response (0 Bakong checks spent)",
+    dedupe_hit: "Joined in-flight Bakong check (0 Bakong checks spent)",
+    missing_verify_flag: "Blocked status check because ?verify=1 was not sent (0 Bakong checks spent)",
+    quota_guard: "Blocked by local daily quota guard (0 Bakong checks spent)",
+    bakong_502: "Bakong API returned non-200 / gateway error",
+    daily_limit_hit: "Bakong returned responseCode 1 (100/day quota exhausted)"
+  };
+
+  enqueueWebhook(DISCORD_LOG_WEBHOOK_URL, {
+    username: "Railway Telemetry",
+    embeds: [
+      {
+        title: remaining === 0 ? "🛑 Bakong Quota Exhausted" : "📊 Bakong Quota Report",
+        description: reasonMap[reason] || reason,
+        color: remaining === 0 ? 0xef4444 : 0x38bdf8,
+        fields: [
+          { name: "📉 Est. Left", value: `**${remaining} / ${BAKONG_DAILY_LIMIT}**`, inline: true },
+          { name: "🔢 Used (est.)", value: `\`${used}\``, inline: true },
+          { name: "🏷️ Reason", value: `\`${reason}\``, inline: true },
+          ...(extra.md5 ? [{ name: "🔑 MD5", value: `\`${String(extra.md5).slice(0, 8)}\``, inline: true }] : []),
+          ...(extra.httpStatus ? [{ name: "🌐 HTTP", value: `\`${extra.httpStatus}\``, inline: true }] : []),
+          ...(bakongQuotaBlockedUntil
+            ? [{ name: "⏳ Reset", value: `<t:${Math.floor(bakongQuotaBlockedUntil / 1000)}:R>`, inline: true }]
+            : [])
+        ],
+        timestamp: new Date().toISOString(),
+        footer: { text: "Server estimate (resets on redeploy) • reachdawg.devs.surf" }
       }
     ]
   });
@@ -251,6 +301,21 @@ app.get("/api/donate/status/:md5", async (req, res) => {
     donation.status = "expired";
     return res.json(donation);
   }
+
+  const verifyRequested =
+    req.query?.verify === "1" || req.get("x-verify-paid") === "1";
+
+  if (!verifyRequested) {
+    sendBakongQuotaReport("missing_verify_flag", { md5 });
+    return res.json({
+      status: "pending",
+      amount: donation.amount,
+      currency: donation.currency,
+      merchantName: donation.merchantName,
+      verifyRequired: true
+    });
+  }
+
   if (!BAKONG_API_TOKEN) {
     return res.json({
       status: "pending",
@@ -262,6 +327,7 @@ app.get("/api/donate/status/:md5", async (req, res) => {
   }
 
   if (donation.lastCheckedAt && Date.now() - donation.lastCheckedAt < CHECK_CACHE_MS) {
+    sendBakongQuotaReport("cache_hit", { md5 });
     return res.json({
       status: donation.status,
       amount: donation.amount,
@@ -272,14 +338,7 @@ app.get("/api/donate/status/:md5", async (req, res) => {
   }
 
   if (!canCallBakong()) {
-    if (quotaWarnLoggedDay !== dailyCheckDay) {
-      quotaWarnLoggedDay = dailyCheckDay;
-      sendRailwayLog("warn", "Bakong Daily Quota Guard Active", {
-        day: dailyCheckDay,
-        checksUsed: dailyCheckCount,
-        blockedUntil: new Date(bakongQuotaBlockedUntil || Date.now()).toISOString()
-      });
-    }
+    sendBakongQuotaReport("quota_guard", { md5 });
     return res.json({
       status: "pending",
       amount: donation.amount,
@@ -291,6 +350,7 @@ app.get("/api/donate/status/:md5", async (req, res) => {
   }
 
   if (inflightChecks.has(md5)) {
+    sendBakongQuotaReport("dedupe_hit", { md5 });
     return res.json(await inflightChecks.get(md5));
   }
 
@@ -319,7 +379,9 @@ app.get("/api/donate/status/:md5", async (req, res) => {
 
     const msg = String(data?.responseMessage || "").toLowerCase();
     if (msg.includes("daily request limit") || msg.includes("limit exceeded")) {
+      dailyCheckCount = BAKONG_DAILY_LIMIT;
       blockBakongUntilNextUtcMidnight();
+      sendBakongQuotaReport("daily_limit_hit", { md5, httpStatus: resp.status });
       return {
         status: "pending",
         amount: donation.amount,
@@ -328,6 +390,12 @@ app.get("/api/donate/status/:md5", async (req, res) => {
         quotaExceeded: true,
         error: data?.responseMessage || "Daily request limit exceeded."
       };
+    }
+
+    if (!resp.ok) {
+      sendBakongQuotaReport("bakong_502", { md5, httpStatus: resp.status });
+    } else if (dailyCheckCount % 5 === 0 || (data?.responseCode === 0 || data?.responseCode === "0")) {
+      sendBakongQuotaReport("manual_verify", { md5, httpStatus: resp.status });
     }
 
     const isPaid =
@@ -352,6 +420,7 @@ app.get("/api/donate/status/:md5", async (req, res) => {
   })()
     .catch((err) => {
       console.error("[bakong-check] fetch failed:", err?.message || err);
+      sendBakongQuotaReport("bakong_502", { md5, httpStatus: "ERR" });
       return {
         status: "pending",
         amount: donation.amount,
@@ -366,6 +435,24 @@ app.get("/api/donate/status/:md5", async (req, res) => {
 
   inflightChecks.set(md5, checkPromise);
   return res.json(await checkPromise);
+});
+
+app.post("/api/donate/confirm", (req, res) => {
+  if (!ADMIN_CONFIRM_SECRET || req.get("x-admin-secret") !== ADMIN_CONFIRM_SECRET) {
+    return res.status(401).json({ error: "Unauthorized." });
+  }
+  const md5 = String(req.body?.md5 || "").trim();
+  const donation = donations.get(md5);
+  if (!donation) return res.status(404).json({ error: "Donation not found." });
+
+  donation.status = "paid";
+  donation.paidAt = Date.now();
+  sendPaidAlert(donation, {
+    senderName: req.body?.senderName || "Manual Admin Confirm",
+    bankName: req.body?.bankName || "Bakong",
+    hash: req.body?.txId || `MANUAL-${md5.slice(0, 8)}`
+  });
+  return res.json({ ok: true, donation });
 });
 
 app.post("/api/donate/note", (req, res) => {
