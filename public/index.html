@@ -49,13 +49,9 @@
       width: 64px;
       height: 64px;
       border-radius: 20px;
-      display: grid;
-      place-items: center;
-      font-weight: 800;
-      font-size: 22px;
-      background: linear-gradient(135deg, var(--accent), var(--accent-2));
-      color: #071018;
+      object-fit: cover;
       flex-shrink: 0;
+      border: 1px solid var(--border);
       box-shadow: 0 10px 24px rgba(56, 189, 248, 0.3);
     }
     h1 { margin: 0; font-size: 1.3rem; letter-spacing: -0.02em; }
@@ -202,7 +198,7 @@
 <body>
   <main class="card">
     <div class="header">
-      <div class="avatar">RD</div>
+      <img class="avatar" src="/avatar.jpg" alt="ReachDawg" />
       <div>
         <h1>ReachDawg</h1>
         <p class="bio">Tinkerer, gamer, builder. Check my socials, playlist, or drop a tip in Som Luy.</p>
