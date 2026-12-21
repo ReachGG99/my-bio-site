@@ -113,6 +113,11 @@
       font-weight: 600; cursor: pointer; color: var(--text); background: var(--surface);
       width: 100%; margin-top: 8px;
     }
+    .btn-ok {
+      border: 0; border-radius: 11px; padding: 10px 14px; font-weight: 700;
+      cursor: pointer; color: #052e16; background: #4ade80;
+      width: 100%; margin-top: 12px;
+    }
 
     .spotify-wrap {
       border-radius: 16px; overflow: hidden; border: 1px solid var(--border);
@@ -143,7 +148,27 @@
       margin-top: 14px; text-align: center; display: none; padding: 14px;
       border-radius: 16px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border);
     }
+    .qr-topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 10px; text-align: left;
+    }
+    .timer-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 999px; flex-shrink: 0;
+      font-size: 0.78rem; font-weight: 700; font-variant-numeric: tabular-nums;
+      background: rgba(56, 189, 248, 0.16); border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
+    }
+    .timer-pill.expiring {
+      background: rgba(245, 158, 11, 0.18); border-color: rgba(245, 158, 11, 0.55);
+      color: #fde68a;
+    }
+    .timer-pill.expired {
+      background: rgba(239, 68, 68, 0.2); border-color: rgba(239, 68, 68, 0.55);
+      color: #fca5a5;
+    }
     .qr-box img { border-radius: 12px; background: #fff; max-width: 100%; }
+    .qr-box.is-expired img { opacity: 0.35; filter: grayscale(1); }
 
     .thanks-box {
       margin-top: 14px;
@@ -157,6 +182,22 @@
     }
     .thanks-box.active { display: block; }
     .thanks-title { font-size: 1.2rem; font-weight: 800; color: #86efac; }
+    .receipt-card {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(8, 12, 20, 0.55);
+      border: 1px dashed rgba(134, 239, 172, 0.45);
+      font-size: 0.84rem;
+      text-align: left;
+    }
+    .receipt-row {
+      display: flex; justify-content: space-between; gap: 10px;
+      padding: 5px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .receipt-row:last-child { border-bottom: 0; }
+    .receipt-key { color: var(--muted); }
+    .receipt-val { font-weight: 650; text-align: right; word-break: break-all; }
     @keyframes popIn {
       from { opacity: 0; transform: scale(0.95); }
       to { opacity: 1; transform: scale(1); }
@@ -292,14 +333,25 @@
       <button class="btn gen" id="genBtn" type="button">Generate KHQR</button>
 
       <div class="qr-box" id="qrBox">
+        <div class="qr-topbar">
+          <div class="link-sub" id="qrMeta">Waiting for payment...</div>
+          <span class="timer-pill" id="qrTimer">15:00 left</span>
+        </div>
         <img id="qrImg" alt="Som Luy KHQR" />
-        <div class="link-sub" id="qrMeta" style="margin-top:8px;">Waiting for payment...</div>
         <button class="btn-ghost" id="simulatePaidBtn" type="button">Mark as Paid (Test)</button>
       </div>
 
       <div class="thanks-box" id="thanksBox">
         <div class="thanks-title">Thanks for the Som Luy!</div>
         <div class="link-sub" id="thanksDetail" style="margin-top:6px;">Donation received.</div>
+        <div class="receipt-card">
+          <div class="receipt-row"><span class="receipt-key">Recipient</span><span class="receipt-val" id="rcptMerchant">ReachDawg</span></div>
+          <div class="receipt-row"><span class="receipt-key">Amount</span><span class="receipt-val" id="rcptAmount">$1.00 USD</span></div>
+          <div class="receipt-row"><span class="receipt-key">Status</span><span class="receipt-val" id="rcptStatus">PAID</span></div>
+          <div class="receipt-row"><span class="receipt-key">Reference</span><span class="receipt-val" id="rcptRef">-</span></div>
+          <div class="receipt-row"><span class="receipt-key">Paid At</span><span class="receipt-val" id="rcptTime">-</span></div>
+        </div>
+        <button class="btn-ok" id="downloadReceiptBtn" type="button">Download Receipt (.txt)</button>
       </div>
     </section>
 
@@ -409,17 +461,111 @@
     }
 
     let currentMd5 = null;
+    let currentDonation = null;
     let pollTimer = null;
+    let countdownTimer = null;
     let thanked = false;
 
-    function showThanks(amount) {
+    function formatTimeLeft(ms) {
+      const totalSec = Math.max(0, Math.floor(ms / 1000));
+      const mins = Math.floor(totalSec / 60);
+      const secs = totalSec % 60;
+      return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+    }
+
+    function startCountdown(expiresAt) {
+      clearInterval(countdownTimer);
+      const timerEl = document.getElementById("qrTimer");
+      const qrBox = document.getElementById("qrBox");
+      const simBtn = document.getElementById("simulatePaidBtn");
+
+      qrBox.classList.remove("is-expired");
+      simBtn.disabled = false;
+
+      const tick = () => {
+        const left = expiresAt - Date.now();
+        timerEl.classList.remove("expiring", "expired");
+
+        if (left <= 0) {
+          timerEl.textContent = "Expired";
+          timerEl.classList.add("expired");
+          qrBox.classList.add("is-expired");
+          document.getElementById("qrMeta").textContent = "QR expired · generate a new one";
+          simBtn.disabled = true;
+          clearInterval(pollTimer);
+          clearInterval(countdownTimer);
+          return;
+        }
+
+        timerEl.textContent = `${formatTimeLeft(left)} left`;
+        if (left <= 60_000) timerEl.classList.add("expiring");
+      };
+
+      tick();
+      countdownTimer = setInterval(tick, 1000);
+    }
+
+    function buildReceiptText(d) {
+      return [
+        "========================================",
+        "         REACHDAWG — SOM LUY RECEIPT     ",
+        "========================================",
+        "Thank you for the Som Luy!",
+        `Recipient : ${d.merchantName || "ReachDawg"}`,
+        `Amount    : $${Number(d.amount).toFixed(2)} ${d.currency || "USD"}`,
+        `Status    : PAID`,
+        `Reference : ${d.md5 || "-"}`,
+        `Paid At   : ${new Date(d.paidAt || Date.now()).toLocaleString()}`,
+        "========================================"
+      ].join("\n");
+    }
+
+    function showThanks(amount, info = {}) {
       if (thanked) return;
       thanked = true;
       clearInterval(pollTimer);
-      document.getElementById("thanksDetail").textContent = `Received $${Number(amount).toFixed(2)} · Som Luy complete.`;
+      clearInterval(countdownTimer);
+
+      const merged = {
+        ...(currentDonation || {}),
+        ...info,
+        amount: amount ?? info.amount ?? currentDonation?.amount ?? amountInput.value,
+        currency: info.currency ?? currentDonation?.currency ?? "USD",
+        merchantName: info.merchantName ?? currentDonation?.merchantName ?? "ReachDawg",
+        md5: info.md5 ?? currentDonation?.md5 ?? currentMd5 ?? "-",
+        paidAt: info.paidAt || Date.now()
+      };
+      currentDonation = merged;
+
+      document.getElementById("qrTimer").textContent = "Paid";
+      document.getElementById("qrTimer").classList.remove("expiring", "expired");
+      document.getElementById("simulatePaidBtn").disabled = true;
+
+      document.getElementById("thanksDetail").textContent = `Received $${Number(merged.amount).toFixed(2)} · Som Luy complete.`;
+      document.getElementById("rcptMerchant").textContent = merged.merchantName;
+      document.getElementById("rcptAmount").textContent = `$${Number(merged.amount).toFixed(2)} ${merged.currency}`;
+      document.getElementById("rcptStatus").textContent = "PAID";
+      document.getElementById("rcptRef").textContent = merged.md5;
+      document.getElementById("rcptTime").textContent = new Date(merged.paidAt).toLocaleString();
+
       document.getElementById("thanksBox").classList.add("active");
       playThanksSound();
     }
+
+    document.getElementById("downloadReceiptBtn").addEventListener("click", () => {
+      if (!currentDonation) return;
+      const text = buildReceiptText(currentDonation);
+      const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const shortRef = String(currentDonation.md5 || "receipt").slice(0, 8);
+      a.href = url;
+      a.download = `som-luy-receipt-${shortRef}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
 
     const amountInput = document.getElementById("amountInput");
     document.querySelectorAll(".preset").forEach((btn) => {
@@ -446,6 +592,7 @@
       btn.disabled = true;
       thanked = false;
       clearInterval(pollTimer);
+      clearInterval(countdownTimer);
       document.getElementById("thanksBox").classList.remove("active");
 
       try {
@@ -458,15 +605,25 @@
         if (!res.ok) { alert(data.error || "Error generating KHQR"); return; }
 
         currentMd5 = data.md5;
+        const expiresAt = data.expiresAt || (Date.now() + 15 * 60 * 1000);
+        currentDonation = {
+          md5: data.md5,
+          amount: data.amount,
+          currency: data.currency || "USD",
+          merchantName: data.merchantName || "ReachDawg",
+          expiresAt
+        };
+
         document.getElementById("qrImg").src = data.qrDataUrl;
         document.getElementById("qrMeta").textContent = `Som Luy · $${Number(data.amount).toFixed(2)} · ref ${data.md5.slice(0, 8)}`;
         document.getElementById("qrBox").style.display = "block";
+        startCountdown(expiresAt);
 
         pollTimer = setInterval(async () => {
           try {
             const st = await fetch(`/api/donate/status/${currentMd5}`);
             const info = await st.json();
-            if (info.status === "paid") showThanks(info.amount);
+            if (info.status === "paid") showThanks(info.amount ?? data.amount, { ...info, md5: currentMd5 });
           } catch {}
         }, 2500);
       } catch {
@@ -485,7 +642,9 @@
         body: JSON.stringify({ md5: currentMd5 })
       });
       if (res.ok) {
-        showThanks(amountInput.value);
+        let info = {};
+        try { info = await res.json(); } catch {}
+        showThanks(info.amount ?? amountInput.value, { ...info, md5: currentMd5 });
       }
     });
   </script>
