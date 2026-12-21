@@ -40,6 +40,12 @@
       padding: 22px;
       box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
     }
+    @media (min-width: 900px) {
+      .card {
+        max-width: 520px;
+        padding: 28px;
+      }
+    }
     .header {
       display: flex;
       align-items: center;
@@ -126,6 +132,8 @@
       cursor: pointer;
       color: #071018;
       background: var(--accent);
+      text-decoration: none;
+      display: inline-block;
     }
 
     .spotify-wrap {
@@ -133,6 +141,11 @@
       overflow: hidden;
       border: 1px solid var(--border);
       background: rgba(0, 0, 0, 0.25);
+    }
+    .spotify-profile-row {
+      margin-top: 10px;
+      display: flex;
+      justify-content: center;
     }
 
     .label { font-size: 0.82rem; color: var(--muted); margin-bottom: 8px; }
@@ -201,7 +214,7 @@
       <img class="avatar" src="/avatar.jpg" alt="ReachDawg" />
       <div>
         <h1>ReachDawg</h1>
-        <p class="bio">Tinkerer, gamer, builder. Check my socials, playlist, or drop a tip in Som Luy.</p>
+        <p class="bio">Tinkerer, gamer, builder. Check my socials, Thai playlist, or drop a tip in Som Luy.</p>
       </div>
     </div>
 
@@ -213,24 +226,38 @@
 
     <section class="panel active" id="tab-links">
       <div class="links">
-        <a class="link-card" href="https://www.tiktok.com/@YOUR_TIKTOK" target="_blank" rel="noopener">
+        <a class="link-card" href="https://www.tiktok.com/@reachdawg?_r=1&_t=ZS-9CPPzi444NI" target="_blank" rel="noopener">
           <div class="link-left">
             <span class="link-title">TikTok</span>
-            <span class="link-sub">@YOUR_TIKTOK · Clips & edits</span>
+            <span class="link-sub">@reachdawg · Clips & edits</span>
           </div>
           <span class="link-arrow">↗</span>
         </a>
-        <a class="link-card" href="https://www.facebook.com/YOUR_FACEBOOK" target="_blank" rel="noopener">
+        <a class="link-card" href="https://open.spotify.com/playlist/3ZWsvWogzRpuNRxJa8JTK2?si=VFw2L-3vQvec4XHsUtGarQ&utm_source=copy-link&pi=0Tzas8PDS9GWS" target="_blank" rel="noopener">
+          <div class="link-left">
+            <span class="link-title">Thai Spotify Playlist</span>
+            <span class="link-sub">Listen to my Thai rotation</span>
+          </div>
+          <span class="link-arrow">↗</span>
+        </a>
+        <a class="link-card" href="https://open.spotify.com/user/315gqh36kwm2lptts2atkyf4xexq?si=ffwpPCgUTDaTsS2LbPxU5A&utm_source=copy-link" target="_blank" rel="noopener">
+          <div class="link-left">
+            <span class="link-title">Spotify Profile</span>
+            <span class="link-sub">Account & saved playlists</span>
+          </div>
+          <span class="link-arrow">↗</span>
+        </a>
+        <a class="link-card" href="https://www.facebook.com/share/1BiE3HK18m/?mibextid=wwXIfr" target="_blank" rel="noopener">
           <div class="link-left">
             <span class="link-title">Facebook</span>
             <span class="link-sub">Connect & message</span>
           </div>
           <span class="link-arrow">↗</span>
         </a>
-        <a class="link-card" href="https://open.spotify.com/playlist/YOUR_SPOTIFY_PLAYLIST_ID" target="_blank" rel="noopener">
+        <a class="link-card" href="https://www.roblox.com/users/7534677673/profile" target="_blank" rel="noopener">
           <div class="link-left">
-            <span class="link-title">Spotify Playlist</span>
-            <span class="link-sub">Listen to my rotation</span>
+            <span class="link-title">Roblox</span>
+            <span class="link-sub">User 7534677673 · Profile</span>
           </div>
           <span class="link-arrow">↗</span>
         </a>
@@ -249,7 +276,7 @@
       <div class="spotify-wrap">
         <iframe
           style="border-radius:12px"
-          src="https://open.spotify.com/embed/playlist/YOUR_SPOTIFY_PLAYLIST_ID?utm_source=generator&theme=0"
+          src="https://open.spotify.com/embed/playlist/3ZWsvWogzRpuNRxJa8JTK2?utm_source=generator&theme=0"
           width="100%"
           height="352"
           frameborder="0"
@@ -257,6 +284,16 @@
           allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
           loading="lazy"
         ></iframe>
+      </div>
+      <div class="spotify-profile-row">
+        <a
+          class="btn"
+          href="https://open.spotify.com/user/315gqh36kwm2lptts2atkyf4xexq?si=ffwpPCgUTDaTsS2LbPxU5A&utm_source=copy-link"
+          target="_blank"
+          rel="noopener"
+        >
+          Open Spotify Profile ↗
+        </a>
       </div>
     </section>
 
