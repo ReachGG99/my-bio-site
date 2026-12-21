@@ -381,8 +381,32 @@
       lightbox.setAttribute("aria-hidden", "true");
     });
 
+    // Little pop sound via Web Audio API for tabs and social links
+    let popCtx = null;
+    function playPopSound(pitch = 520) {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!popCtx) popCtx = new AudioCtx();
+        if (popCtx.state === "suspended") popCtx.resume();
+        const t = popCtx.currentTime;
+        const osc = popCtx.createOscillator();
+        const gain = popCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(pitch * 0.72, t);
+        osc.frequency.exponentialRampToValueAtTime(pitch * 1.45, t + 0.055);
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.exponentialRampToValueAtTime(0.14, t + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.085);
+        osc.connect(gain);
+        gain.connect(popCtx.destination);
+        osc.start(t);
+        osc.stop(t + 0.09);
+      } catch {}
+    }
+
     document.querySelectorAll("[data-copy]").forEach((btn) => {
       btn.addEventListener("click", async () => {
+        playPopSound(620);
         try {
           await navigator.clipboard.writeText(btn.dataset.copy);
           const prev = btn.textContent;
@@ -392,8 +416,16 @@
       });
     });
 
+    document.querySelectorAll("#tab-links .link-card a, #tab-links .link-card").forEach((el) => {
+      el.addEventListener("click", (e) => {
+        if (e.target.closest("[data-copy]")) return;
+        playPopSound(620);
+      });
+    });
+
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
+        playPopSound(490);
         document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
         document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
         btn.classList.add("active");
