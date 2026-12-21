@@ -43,11 +43,17 @@ app.post("/api/donate", async (req, res) => {
         .json({ error: "Missing BAKONG_ACCOUNT_ID in Railway Variables" });
     }
 
+    const expirationTimestamp = Date.now() + 15 * 60 * 1000;
+
     const individualInfo = new IndividualInfo(
       accountId,
       merchantName,
       "Phnom Penh",
-      { currency, amount }
+      {
+        currency,
+        amount,
+        expirationTimestamp
+      }
     );
 
     const khqr = new BakongKHQR();
@@ -90,7 +96,11 @@ app.get("/api/donate/status/:md5", (req, res) => {
   if (!record) {
     return res.status(404).json({ status: "unknown" });
   }
-  res.json({ status: record.status, amount: record.amount, currency: record.currency });
+  res.json({
+    status: record.status,
+    amount: record.amount,
+    currency: record.currency
+  });
 });
 
 // Optional test/webhook endpoint to mark a donation completed
