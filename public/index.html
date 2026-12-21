@@ -169,13 +169,6 @@
       cursor: pointer; color: #052e16; background: #4ade80;
       width: 100%; margin-top: 10px;
     }
-    .btn-note {
-      border: 1px solid rgba(56, 189, 248, 0.45); border-radius: 11px;
-      padding: 10px 14px; font-weight: 700; cursor: pointer;
-      color: #e0f2fe; background: rgba(56, 189, 248, 0.2);
-      width: 100%; margin-top: 8px;
-    }
-    .btn-note:disabled { opacity: 0.55; cursor: not-allowed; }
 
     .spotify-wrap {
       border-radius: 16px; overflow: hidden; border: 1px solid var(--border);
@@ -202,7 +195,7 @@
       color: var(--text); font-size: 1rem; font-weight: 600; padding: 9px 0;
     }
     .note-box {
-      margin-top: 12px;
+      margin-top: 10px;
       padding: 12px;
       border-radius: 14px;
       background: rgba(8, 12, 20, 0.42);
@@ -485,6 +478,12 @@
         <input id="amountInput" type="number" inputmode="decimal" min="0.01" step="0.01" value="1" placeholder="0.01 or higher" />
       </div>
 
+      <div class="note-box" id="preNoteBox">
+        <div class="label" style="margin-bottom:6px;">Note for Discord (saved now, sent after paid)</div>
+        <input class="note-input" id="noteInput" type="text" maxlength="140" placeholder="Optional message for ReachDawg..." />
+        <div class="note-status" id="preNoteStatus"></div>
+      </div>
+
       <button class="btn gen" id="genBtn" type="button">Generate KHQR</button>
 
       <div class="qr-box" id="qrBox">
@@ -514,14 +513,7 @@
           <div class="receipt-row"><span class="receipt-key">Reference</span><span class="receipt-val" id="rcptRef">-</span></div>
           <div class="receipt-row"><span class="receipt-key">Paid At</span><span class="receipt-val" id="rcptTime">-</span></div>
         </div>
-
-        <div class="note-box">
-          <div class="label" style="margin-bottom:6px;">Leave a note for Discord (unlocked after payment)</div>
-          <input class="note-input" id="paidNoteInput" type="text" maxlength="140" placeholder="Write a short message..." />
-          <button class="btn-note" id="sendNoteBtn" type="button">Send Note to Discord</button>
-          <div class="note-status" id="noteStatus"></div>
-        </div>
-
+        <div class="note-status" id="noteStatus" style="margin-top:8px; text-align:center;"></div>
         <button class="btn-ok" id="downloadReceiptBtn" type="button">Download Receipt (.txt)</button>
       </div>
     </section>
@@ -681,7 +673,7 @@
       audioFab.addEventListener("pointercancel", finishDrag);
     })();
 
-    // Snowfall that piles onto buttons/card + wipes with mouse or touch
+    // Snowfall that piles onto buttons/card + wipes with mouse or touch, masked off KHQR slip
     (() => {
       const canvas = document.getElementById("snowCanvas");
       const ctx = canvas.getContext("2d");
@@ -742,6 +734,25 @@
       function tick() {
         ctx.clearRect(0, 0, w, h);
         const targets = getSurfaceTargets();
+        const khqrSlip = document.querySelector(".khqr-slip");
+        const khqrRect =
+          khqrSlip && khqrSlip.offsetParent !== null
+            ? khqrSlip.getBoundingClientRect()
+            : null;
+        const pad = 6;
+
+        for (let i = piles.length - 1; i >= 0; i--) {
+          const p = piles[i];
+          if (
+            khqrRect &&
+            p.x >= khqrRect.left - pad &&
+            p.x <= khqrRect.right + pad &&
+            p.y >= khqrRect.top - pad &&
+            p.y <= khqrRect.bottom + pad
+          ) {
+            piles.splice(i, 1);
+          }
+        }
 
         for (const f of flakes) {
           f.phase += 0.02;
@@ -751,8 +762,15 @@
           if (f.x < 0) f.x = w;
           if (f.x > w) f.x = 0;
 
+          const overKhqr =
+            khqrRect &&
+            f.x >= khqrRect.left - pad &&
+            f.x <= khqrRect.right + pad &&
+            f.y >= khqrRect.top - pad &&
+            f.y <= khqrRect.bottom + pad;
+
           let landed = false;
-          if (Math.random() < 0.035) {
+          if (!overKhqr && Math.random() < 0.035) {
             for (const rect of targets) {
               if (
                 f.x >= rect.left + 4 &&
@@ -774,12 +792,15 @@
           if (landed || f.y > h) {
             f.y = -6;
             f.x = Math.random() * w;
+            continue;
           }
 
-          ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
-          ctx.beginPath();
-          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-          ctx.fill();
+          if (!overKhqr) {
+            ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
+            ctx.beginPath();
+            ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
 
         for (const p of piles) {
@@ -787,6 +808,15 @@
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
           ctx.fill();
+        }
+
+        if (khqrRect) {
+          ctx.clearRect(
+            khqrRect.left - pad,
+            khqrRect.top - pad,
+            khqrRect.width + pad * 2,
+            khqrRect.height + pad * 2
+          );
         }
 
         requestAnimationFrame(tick);
@@ -832,7 +862,45 @@
     let pollTimer = null;
     let countdownTimer = null;
     let thanked = false;
-    let noteSent = false;
+    let noteAutoSent = false;
+
+    const noteInput = document.getElementById("noteInput");
+    const preNoteStatus = document.getElementById("preNoteStatus");
+
+    noteInput.addEventListener("input", () => {
+      if (noteAutoSent) return;
+      const trimmed = noteInput.value.replace(/\s+/g, " ").trim();
+      preNoteStatus.textContent = trimmed
+        ? "Saved locally · will send to Discord after payment"
+        : "";
+    });
+
+    async function flushPendingNote(md5) {
+      const thanksStatus = document.getElementById("noteStatus");
+      const note = noteInput.value.replace(/\s+/g, " ").trim().slice(0, 140);
+      if (!note || !md5 || noteAutoSent) return;
+
+      thanksStatus.textContent = "Sending your note to Discord...";
+
+      try {
+        const res = await fetch("/api/donate/note", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ md5, note })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          thanksStatus.textContent = data.error || "Note couldn't send yet.";
+          return;
+        }
+        noteAutoSent = true;
+        noteInput.disabled = true;
+        preNoteStatus.textContent = "Sent to Discord after payment!";
+        thanksStatus.textContent = "Note sent to Discord!";
+      } catch {
+        thanksStatus.textContent = "Network error sending note.";
+      }
+    }
 
     function formatTimeLeft(ms) {
       const totalSec = Math.max(0, Math.floor(ms / 1000));
@@ -887,7 +955,6 @@
     function showThanks(amount, info = {}) {
       if (thanked) return;
       thanked = true;
-      noteSent = false;
       clearInterval(pollTimer);
       clearInterval(countdownTimer);
 
@@ -913,55 +980,12 @@
       document.getElementById("rcptStatus").textContent = "PAID";
       document.getElementById("rcptRef").textContent = merged.md5;
       document.getElementById("rcptTime").textContent = new Date(merged.paidAt).toLocaleString();
-
-      const noteInput = document.getElementById("paidNoteInput");
-      const sendNoteBtn = document.getElementById("sendNoteBtn");
-      const noteStatus = document.getElementById("noteStatus");
-      noteInput.value = "";
-      noteInput.disabled = false;
-      sendNoteBtn.disabled = false;
-      noteStatus.textContent = "";
+      document.getElementById("noteStatus").textContent = "";
 
       document.getElementById("thanksBox").classList.add("active");
       playThanksSound();
+      flushPendingNote(merged.md5);
     }
-
-    document.getElementById("sendNoteBtn").addEventListener("click", async () => {
-      if (!thanked || !currentDonation?.md5 || noteSent) return;
-      const noteInput = document.getElementById("paidNoteInput");
-      const sendNoteBtn = document.getElementById("sendNoteBtn");
-      const noteStatus = document.getElementById("noteStatus");
-      const note = noteInput.value.trim();
-
-      if (!note) {
-        noteStatus.textContent = "Type a short note first.";
-        return;
-      }
-
-      playPopSound(640);
-      sendNoteBtn.disabled = true;
-      noteStatus.textContent = "Sending to Discord...";
-
-      try {
-        const res = await fetch("/api/donate/note", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ md5: currentDonation.md5, note })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          sendNoteBtn.disabled = false;
-          noteStatus.textContent = data.error || "Could not send note.";
-          return;
-        }
-        noteSent = true;
-        noteInput.disabled = true;
-        noteStatus.textContent = "Sent to Discord!";
-      } catch {
-        sendNoteBtn.disabled = false;
-        noteStatus.textContent = "Network error sending note.";
-      }
-    });
 
     document.getElementById("downloadReceiptBtn").addEventListener("click", () => {
       if (!currentDonation) return;
@@ -1007,7 +1031,8 @@
       btn.textContent = "Generating...";
       btn.disabled = true;
       thanked = false;
-      noteSent = false;
+      noteAutoSent = false;
+      noteInput.disabled = false;
       clearInterval(pollTimer);
       clearInterval(countdownTimer);
       document.getElementById("thanksBox").classList.remove("active");
