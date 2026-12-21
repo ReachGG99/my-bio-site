@@ -104,7 +104,7 @@
       border-radius: 26px;
       padding: 22px;
       box-shadow: 0 24px 64px rgba(0, 0, 0, 0.42);
-      will-change: transform;
+      will-change: translate, rotate;
     }
     @media (min-width: 900px) {
       .card { max-width: 520px; padding: 28px; }
@@ -142,6 +142,7 @@
       text-decoration: none; color: var(--text); background: var(--surface);
       border: 1px solid var(--border); border-radius: 16px; padding: 13px 15px;
       transition: 0.18s ease;
+      will-change: translate;
     }
     .link-card:hover { background: var(--surface-hover); transform: translateY(-1px); }
     .link-left { display: flex; flex-direction: column; gap: 2px; }
@@ -674,44 +675,54 @@
       audioFab.addEventListener("pointercancel", finishDrag);
     })();
 
-    // Timed tremor cues for #mainCard (adjust loopMs & windows to match your /bg.gif)
+    // Timed tremor cues for #mainCard + subtle link-card micro-jolt
     (() => {
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       const card = document.getElementById("mainCard");
       if (!card) return;
 
-      const LOOP_MS = 2400; // Set to your GIF's actual loop length in ms
-      // [startMs, endMs, strength] inside each loop
+      const LOOP_MS = 2400; // Match your /bg.gif total loop duration in ms
       const CUES = [
-        [180, 420, 0.7],
-        [1150, 1480, 1.0],
-        [1920, 2140, 0.55]
+        [180, 420, 1.0],
+        [1150, 1480, 1.35],
+        [1920, 2140, 0.8]
       ];
-
-      const origin = performance.now();
-      let shaking = false;
 
       const style = document.createElement("style");
       style.textContent = `
-        @keyframes cardJolt {
-          0%   { transform: translate3d(0, 0, 0) rotate(0deg); }
-          25%  { transform: translate3d(calc(var(--jolt, 1) * -2.5px), calc(var(--jolt, 1) * 1.2px), 0) rotate(calc(var(--jolt, 1) * -0.35deg)); }
-          50%  { transform: translate3d(calc(var(--jolt, 1) * 2.4px), calc(var(--jolt, 1) * -1.4px), 0) rotate(calc(var(--jolt, 1) * 0.35deg)); }
-          75%  { transform: translate3d(calc(var(--jolt, 1) * -1.4px), calc(var(--jolt, 1) * -0.8px), 0) rotate(calc(var(--jolt, 1) * -0.18deg)); }
-          100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+        @keyframes reachCardShake {
+          0%, 100% { translate: 0 0; rotate: 0deg; }
+          20%  { translate: calc(var(--jolt, 1) * -4.5px) calc(var(--jolt, 1) * 2px); rotate: calc(var(--jolt, 1) * -0.55deg); }
+          40%  { translate: calc(var(--jolt, 1) * 4.5px) calc(var(--jolt, 1) * -2px); rotate: calc(var(--jolt, 1) * 0.55deg); }
+          60%  { translate: calc(var(--jolt, 1) * -3px) calc(var(--jolt, 1) * -1.5px); rotate: calc(var(--jolt, 1) * -0.35deg); }
+          80%  { translate: calc(var(--jolt, 1) * 2.5px) calc(var(--jolt, 1) * 1.2px); rotate: calc(var(--jolt, 1) * 0.25deg); }
         }
-        .card.is-jolting {
-          animation: cardJolt 110ms linear infinite;
+        @keyframes reachLinkShake {
+          0%, 100% { translate: 0 0; }
+          30%  { translate: calc(var(--jolt, 1) * -2px) 0; }
+          65%  { translate: calc(var(--jolt, 1) * 2px) 0; }
+        }
+        #mainCard.is-jolting {
+          animation: reachCardShake 140ms linear infinite;
+        }
+        #mainCard.is-jolting .link-card {
+          animation: reachLinkShake 140ms linear infinite;
         }
       `;
       document.head.appendChild(style);
 
+      const origin = performance.now();
+      let jolting = false;
+
       function tick(now) {
+        const links = card.querySelectorAll(".link-card");
+
         if (document.hidden) {
-          if (shaking) {
-            shaking = false;
+          if (jolting) {
+            jolting = false;
             card.classList.remove("is-jolting");
             card.style.removeProperty("--jolt");
+            links.forEach((el) => el.style.removeProperty("--jolt"));
           }
           requestAnimationFrame(tick);
           return;
@@ -721,15 +732,20 @@
         const activeCue = CUES.find(([start, end]) => t >= start && t <= end);
 
         if (activeCue) {
-          card.style.setProperty("--jolt", String(activeCue[2]));
-          if (!shaking) {
-            shaking = true;
+          const strength = String(activeCue[2]);
+          card.style.setProperty("--jolt", strength);
+          links.forEach((el, i) => {
+            el.style.setProperty("--jolt", String(activeCue[2] * (0.7 + (i % 3) * 0.15)));
+          });
+          if (!jolting) {
+            jolting = true;
             card.classList.add("is-jolting");
           }
-        } else if (shaking) {
-          shaking = false;
+        } else if (jolting) {
+          jolting = false;
           card.classList.remove("is-jolting");
           card.style.removeProperty("--jolt");
+          links.forEach((el) => el.style.removeProperty("--jolt"));
         }
 
         requestAnimationFrame(tick);
