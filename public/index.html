@@ -34,7 +34,7 @@
       overflow-x: hidden;
     }
 
-    /* Full-screen looping MP4 background + light overlay */
+    /* Full-screen GIF background + light overlay */
     .bg-video-wrap {
       position: fixed;
       inset: 0;
@@ -42,7 +42,7 @@
       overflow: hidden;
       pointer-events: none;
     }
-    .bg-video-wrap video {
+    .bg-video-wrap img {
       width: 100%;
       height: 100%;
       object-fit: cover;
@@ -789,7 +789,7 @@
 </head>
 <body>
   <div class="bg-video-wrap" aria-hidden="true">
-    <video id="bgVideo" src="/bg.mp4" autoplay loop muted playsinline preload="auto"></video>
+    <img src="/bg.gif" alt="" />
   </div>
 
   <canvas id="snowCanvas" aria-hidden="true"></canvas>
@@ -960,12 +960,6 @@
     });
     setTimeout(enableIntro, 800);
 
-    const bgVideo = document.getElementById("bgVideo");
-    if (bgVideo) {
-      bgVideo.muted = true;
-      bgVideo.play().catch(() => {});
-    }
-
     const TIKTOK_VIDEO_ID = "";
     const tiktokWrap = document.getElementById("tiktokEmbedWrap");
     const tiktokIframe = document.getElementById("tiktokIframe");
@@ -1073,12 +1067,10 @@
 
     window.addEventListener("load", async () => {
       enableIntro();
-      if (bgVideo) bgVideo.play().catch(() => {});
       const started = await tryPlay();
       if (!started) {
         const unlock = async () => {
           unlockPopCtx();
-          if (bgVideo) bgVideo.play().catch(() => {});
           await tryPlay();
           document.removeEventListener("click", unlock);
           document.removeEventListener("touchstart", unlock);
