@@ -338,7 +338,6 @@
           <span class="timer-pill" id="qrTimer">15:00 left</span>
         </div>
         <img id="qrImg" alt="Som Luy KHQR" />
-        <button class="btn-ghost" id="simulatePaidBtn" type="button">Mark as Paid (Test)</button>
       </div>
 
       <div class="thanks-box" id="thanksBox">
@@ -529,10 +528,8 @@
       clearInterval(countdownTimer);
       const timerEl = document.getElementById("qrTimer");
       const qrBox = document.getElementById("qrBox");
-      const simBtn = document.getElementById("simulatePaidBtn");
 
       qrBox.classList.remove("is-expired");
-      simBtn.disabled = false;
 
       const tick = () => {
         const left = expiresAt - Date.now();
@@ -543,7 +540,6 @@
           timerEl.classList.add("expired");
           qrBox.classList.add("is-expired");
           document.getElementById("qrMeta").textContent = "QR expired · generate a new one";
-          simBtn.disabled = true;
           clearInterval(pollTimer);
           clearInterval(countdownTimer);
           return;
@@ -591,7 +587,6 @@
 
       document.getElementById("qrTimer").textContent = "Paid";
       document.getElementById("qrTimer").classList.remove("expiring", "expired");
-      document.getElementById("simulatePaidBtn").disabled = true;
 
       document.getElementById("thanksDetail").textContent = `Received $${Number(merged.amount).toFixed(2)} · Som Luy complete.`;
       document.getElementById("rcptMerchant").textContent = merged.merchantName;
@@ -636,6 +631,7 @@
 
     document.getElementById("genBtn").addEventListener("click", async () => {
       unlockPopCtx();
+      thanksAudio.load();
       playPopSound(580);
       const amount = Number(amountInput.value);
       if (!Number.isFinite(amount) || amount < 0.01) {
@@ -687,22 +683,6 @@
       } finally {
         btn.textContent = "Generate KHQR";
         btn.disabled = false;
-      }
-    });
-
-    document.getElementById("simulatePaidBtn").addEventListener("click", async () => {
-      if (!currentMd5) return;
-      unlockPopCtx();
-      thanksAudio.load();
-      const res = await fetch("/api/donate/confirm", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ md5: currentMd5 })
-      });
-      if (res.ok) {
-        let info = {};
-        try { info = await res.json(); } catch {}
-        showThanks(info.amount ?? amountInput.value, { ...info, md5: currentMd5 });
       }
     });
   </script>
