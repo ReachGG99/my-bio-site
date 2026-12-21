@@ -558,6 +558,10 @@
     .btn:hover {
       box-shadow: 0 0 18px rgba(2, 132, 199, 0.52);
     }
+    .btn:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
     .btn-ok {
       border: 1px solid rgba(74, 222, 128, 0.55);
       border-radius: 11px; padding: 10px 14px; font-weight: 700;
@@ -1399,11 +1403,15 @@
     let pollTimer = null;
     let pollStartedAt = 0;
     let countdownTimer = null;
+    let cooldownTimer = null;
     let thanked = false;
     let noteAutoSent = false;
 
     const POLL_INTERVAL_MS = 25_000;
     const MAX_AUTO_POLL_MS = 5 * 60 * 1000;
+    const KHQR_COOLDOWN_MS = 30_000;
+    const COOLDOWN_STORAGE_KEY = "reachdawg_khqr_cooldown_until";
+    const LAST_QR_STORAGE_KEY = "reachdawg_last_khqr";
 
     function stopPolling() {
       clearInterval(pollTimer);
@@ -1608,7 +1616,69 @@
       document.querySelectorAll(".preset").forEach((b) => b.classList.remove("active"));
     });
 
+    function renderActiveQr(data) {
+      currentMd5 = data.md5;
+      const expiresAt = data.expiresAt || (Date.now() + 15 * 60 * 1000);
+      const merchantName = data.merchantName || "ReachDawg";
+      currentDonation = {
+        md5: data.md5,
+        amount: data.amount,
+        currency: data.currency || "USD",
+        merchantName,
+        expiresAt
+      };
+
+      document.getElementById("khqrName").textContent = merchantName.toUpperCase();
+      document.getElementById("khqrAmount").textContent = `$${Number(data.amount).toFixed(2)} ${currentDonation.currency}`;
+      document.getElementById("qrImg").src = data.qrDataUrl;
+      document.getElementById("qrMeta").textContent = `Auto-checking Bakong · ref ${data.md5.slice(0, 8)}`;
+      document.getElementById("qrBox").style.display = "block";
+      startCountdown(expiresAt);
+      startAutoPolling(currentMd5, expiresAt);
+    }
+
+    function updateGenCooldownUi() {
+      const btn = document.getElementById("genBtn");
+      const until = Number(localStorage.getItem(COOLDOWN_STORAGE_KEY) || 0);
+      const leftMs = until - Date.now();
+
+      if (leftMs > 0) {
+        btn.disabled = true;
+        btn.textContent = `Wait ${Math.ceil(leftMs / 1000)}s to regenerate`;
+        return true;
+      }
+
+      btn.disabled = false;
+      btn.textContent = "Generate KHQR";
+      clearInterval(cooldownTimer);
+      cooldownTimer = null;
+      return false;
+    }
+
+    function startGenCooldown(ms = KHQR_COOLDOWN_MS) {
+      const until = Date.now() + ms;
+      localStorage.setItem(COOLDOWN_STORAGE_KEY, String(until));
+      updateGenCooldownUi();
+      clearInterval(cooldownTimer);
+      cooldownTimer = setInterval(updateGenCooldownUi, 250);
+    }
+
+    updateGenCooldownUi();
+    if (Number(localStorage.getItem(COOLDOWN_STORAGE_KEY) || 0) > Date.now()) {
+      cooldownTimer = setInterval(updateGenCooldownUi, 250);
+    }
+
     document.getElementById("genBtn").addEventListener("click", async () => {
+      if (updateGenCooldownUi()) {
+        try {
+          const cached = JSON.parse(sessionStorage.getItem(LAST_QR_STORAGE_KEY) || "null");
+          if (cached && cached.expiresAt > Date.now() && !thanked) {
+            renderActiveQr(cached);
+          }
+        } catch {}
+        return;
+      }
+
       unlockPopCtx();
       thanksAudio.load();
       playPopSound(580);
@@ -1635,31 +1705,37 @@
           body: JSON.stringify({ amount, currency: "USD" })
         });
         const data = await res.json();
-        if (!res.ok) { alert(data.error || "Error generating KHQR"); return; }
 
-        currentMd5 = data.md5;
+        if (res.status === 429) {
+          const retryMs = (data.retryAfterSec || 30) * 1000;
+          startGenCooldown(retryMs);
+          if (data.reused && data.md5) {
+            const payload = { ...data, expiresAt: data.expiresAt || (Date.now() + 15 * 60 * 1000) };
+            try { sessionStorage.setItem(LAST_QR_STORAGE_KEY, JSON.stringify(payload)); } catch {}
+            renderActiveQr(payload);
+          } else {
+            alert(data.error || "Please wait before generating another KHQR.");
+          }
+          return;
+        }
+        if (!res.ok) {
+          alert(data.error || "Error generating KHQR");
+          return;
+        }
+
         const expiresAt = data.expiresAt || (Date.now() + 15 * 60 * 1000);
-        const merchantName = data.merchantName || "ReachDawg";
-        currentDonation = {
-          md5: data.md5,
-          amount: data.amount,
-          currency: data.currency || "USD",
-          merchantName,
-          expiresAt
-        };
+        const payload = { ...data, expiresAt };
+        try { sessionStorage.setItem(LAST_QR_STORAGE_KEY, JSON.stringify(payload)); } catch {}
 
-        document.getElementById("khqrName").textContent = merchantName.toUpperCase();
-        document.getElementById("khqrAmount").textContent = `$${Number(data.amount).toFixed(2)} ${currentDonation.currency}`;
-        document.getElementById("qrImg").src = data.qrDataUrl;
-        document.getElementById("qrMeta").textContent = `Auto-checking Bakong · ref ${data.md5.slice(0, 8)}`;
-        document.getElementById("qrBox").style.display = "block";
-        startCountdown(expiresAt);
-        startAutoPolling(currentMd5, expiresAt);
+        renderActiveQr(payload);
+        startGenCooldown(KHQR_COOLDOWN_MS);
       } catch {
         alert("Network error. Check if Railway is running.");
       } finally {
-        btn.textContent = "Generate KHQR";
-        btn.disabled = false;
+        if (!updateGenCooldownUi()) {
+          btn.textContent = "Generate KHQR";
+          btn.disabled = false;
+        }
       }
     });
   </script>
