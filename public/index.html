@@ -350,19 +350,62 @@
       .card { max-width: 520px; padding: 28px; }
     }
     .header { display: flex; align-items: center; gap: 14px; }
+
+    @keyframes pfpChaseSpin {
+      0%   { transform: translate3d(-50%, -50%, 0) rotate(0deg); }
+      100% { transform: translate3d(-50%, -50%, 0) rotate(360deg); }
+    }
     .avatar-btn {
-      padding: 0; border: 0; background: transparent;
-      cursor: zoom-in; border-radius: 20px; flex-shrink: 0;
+      position: relative;
+      padding: 3px;
+      border: 0;
+      background: rgba(8, 12, 22, 0.85);
+      cursor: zoom-in;
+      border-radius: 22px;
+      flex-shrink: 0;
+      overflow: hidden;
+      box-shadow:
+        0 0 14px rgba(8, 145, 178, 0.35),
+        0 10px 24px rgba(0, 0, 0, 0.45);
       transition: transform 0.2s ease, box-shadow 0.2s ease;
     }
+    .avatar-btn::before {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 240%;
+      height: 240%;
+      background: conic-gradient(
+        from 0deg,
+        transparent 0deg 28deg,
+        rgba(30, 58, 138, 0.95) 56deg,
+        rgba(8, 145, 178, 1) 92deg,
+        rgba(3, 105, 161, 0.9) 128deg,
+        transparent 168deg 210deg,
+        rgba(15, 118, 110, 0.95) 242deg,
+        rgba(29, 78, 216, 0.95) 282deg,
+        transparent 325deg 360deg
+      );
+      animation: pfpChaseSpin 4.2s linear infinite;
+      pointer-events: none;
+      z-index: 0;
+    }
     .avatar-btn:hover {
-      transform: scale(1.04);
-      box-shadow: 0 0 16px rgba(8, 145, 178, 0.45);
+      transform: scale(1.05);
+      box-shadow:
+        0 0 22px rgba(8, 145, 178, 0.62),
+        0 0 34px rgba(29, 78, 216, 0.35);
     }
     .avatar {
-      width: 72px; height: 72px; border-radius: 20px; object-fit: cover;
-      display: block; border: 1px solid var(--border);
-      box-shadow: 0 10px 24px rgba(2, 132, 199, 0.22);
+      position: relative;
+      z-index: 1;
+      width: 72px;
+      height: 72px;
+      border-radius: 19px;
+      object-fit: cover;
+      display: block;
+      border: 1px solid rgba(255, 255, 255, 0.14);
     }
     h1 { margin: 0; font-size: 1.3rem; letter-spacing: -0.02em; }
     .bio { margin: 4px 0 0; color: var(--muted); font-size: 0.9rem; line-height: 1.35; }
@@ -722,7 +765,7 @@
 
     @media (prefers-reduced-motion: reduce) {
       .tabs::before, .tabs::after, .tab-btn.active, .khqr-slip, button::after, .btn::after, .btn-ok::after, .open-pill::after,
-      .card::before, html.intro-ready .audio-fab, html.intro-ready .card, html.intro-ready .intro-item, .panel-pop .intro-item {
+      .card::before, .avatar-btn::before, html.intro-ready .audio-fab, html.intro-ready .card, html.intro-ready .intro-item, .panel-pop .intro-item {
         animation: none !important;
       }
     }
