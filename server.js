@@ -15,6 +15,26 @@ const BAKONG_API_URL = (process.env.BAKONG_API_URL || "https://api-bakong.nbc.go
 
 const donations = new Map();
 
+function generateKhqrPayload(info) {
+  if (typeof BakongKHQR?.generateIndividual === "function") {
+    return BakongKHQR.generateIndividual(info);
+  }
+
+  try {
+    const client = new BakongKHQR();
+    if (typeof client?.generateIndividual === "function") {
+      return client.generateIndividual(info);
+    }
+    if (typeof client?.generate === "function") {
+      return client.generate(info);
+    }
+  } catch {
+    // Fall through to error below
+  }
+
+  return null;
+}
+
 app.post("/api/donate", async (req, res) => {
   try {
     const amount = Number(req.body?.amount);
@@ -30,24 +50,35 @@ app.post("/api/donate", async (req, res) => {
     const ttlMs = 15 * 60 * 1000;
     const expiresAt = Date.now() + ttlMs;
 
+    const currencyCode =
+      currency === "KHR"
+        ? khqrData?.currency?.khr || "KHR"
+        : khqrData?.currency?.usd || "USD";
+
     const info = new IndividualInfo(
       BAKONG_ACCOUNT_ID,
       BAKONG_MERCHANT_NAME,
       "Phnom Penh",
       {
-        currency: currency === "KHR" ? khqrData.currency.khr : khqrData.currency.usd,
+        currency: currencyCode,
         amount,
         expirationTimestamp: expiresAt
       }
     );
 
-    const khqr = BakongKHQR.generateIndividual(info);
-    const qrString = khqr?.data?.qr;
+    const khqr = generateKhqrPayload(info);
+    if (!khqr) {
+      return res.status(500).json({
+        error: "Incompatible bakong-khqr export in this build. Check package.json version."
+      });
+    }
+
+    const qrString = khqr?.data?.qr || khqr?.qr;
     if (!qrString) {
       return res.status(500).json({ error: khqr?.status?.message || "Failed to generate KHQR." });
     }
 
-    const md5 = khqr?.data?.md5 || crypto.createHash("md5").update(qrString).digest("hex");
+    const md5 = khqr?.data?.md5 || khqr?.md5 || crypto.createHash("md5").update(qrString).digest("hex");
     const qrDataUrl = await QRCode.toDataURL(qrString, { margin: 2, width: 320 });
 
     const record = {
