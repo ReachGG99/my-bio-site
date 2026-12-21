@@ -488,7 +488,7 @@
 
       <div class="qr-box" id="qrBox">
         <div class="qr-topbar">
-          <div class="link-sub" id="qrMeta">Checking Bakong...</div>
+          <div class="link-sub" id="qrMeta">Scan QR, then tap verify after paying</div>
           <span class="timer-pill" id="qrTimer">15:00 left</span>
         </div>
         <div class="khqr-slip">
@@ -501,6 +501,9 @@
             <img id="qrImg" alt="Som Luy KHQR" />
           </div>
         </div>
+        <button class="btn gen" id="checkPaidBtn" type="button" style="margin-top:12px;">
+          I've Paid — Check Status
+        </button>
       </div>
 
       <div class="thanks-box" id="thanksBox">
@@ -859,13 +862,14 @@
 
     let currentMd5 = null;
     let currentDonation = null;
-    let pollTimer = null;
     let countdownTimer = null;
     let thanked = false;
     let noteAutoSent = false;
+    let lastCheckAt = 0;
 
     const noteInput = document.getElementById("noteInput");
     const preNoteStatus = document.getElementById("preNoteStatus");
+    const checkPaidBtn = document.getElementById("checkPaidBtn");
 
     noteInput.addEventListener("input", () => {
       if (noteAutoSent) return;
@@ -924,7 +928,7 @@
           timerEl.classList.add("expired");
           qrBox.classList.add("is-expired");
           document.getElementById("qrMeta").textContent = "QR expired · generate a new one";
-          clearInterval(pollTimer);
+          checkPaidBtn.disabled = true;
           clearInterval(countdownTimer);
           return;
         }
@@ -955,7 +959,6 @@
     function showThanks(amount, info = {}) {
       if (thanked) return;
       thanked = true;
-      clearInterval(pollTimer);
       clearInterval(countdownTimer);
 
       const qrBox = document.getElementById("qrBox");
@@ -986,6 +989,40 @@
       playThanksSound();
       flushPendingNote(merged.md5);
     }
+
+    checkPaidBtn.addEventListener("click", async () => {
+      if (!currentMd5 || thanked) return;
+      const now = Date.now();
+      if (now - lastCheckAt < 6000) {
+        document.getElementById("qrMeta").textContent = "Wait a few seconds before checking again...";
+        return;
+      }
+      lastCheckAt = now;
+      playPopSound(600);
+      checkPaidBtn.disabled = true;
+      checkPaidBtn.textContent = "Verifying with Bakong...";
+
+      try {
+        const st = await fetch(`/api/donate/status/${currentMd5}?verify=1`, {
+          headers: { "x-verify-paid": "1" }
+        });
+        const info = await st.json().catch(() => ({}));
+        if (st.ok && (info.status === "paid" || info.paid === true)) {
+          showThanks(info.amount ?? currentDonation?.amount, { ...info, md5: currentMd5 });
+        } else if (info.quotaExceeded) {
+          document.getElementById("qrMeta").textContent = "Daily Bakong limit hit · resets at 00:00 UTC";
+        } else {
+          document.getElementById("qrMeta").textContent = "Not paid yet · scan QR then tap check again";
+        }
+      } catch {
+        document.getElementById("qrMeta").textContent = "Network error · try again";
+      } finally {
+        if (!thanked && currentDonation && Date.now() < currentDonation.expiresAt) {
+          checkPaidBtn.disabled = false;
+        }
+        checkPaidBtn.textContent = "I've Paid — Check Status";
+      }
+    });
 
     document.getElementById("downloadReceiptBtn").addEventListener("click", () => {
       if (!currentDonation) return;
@@ -1032,8 +1069,9 @@
       btn.disabled = true;
       thanked = false;
       noteAutoSent = false;
+      lastCheckAt = 0;
       noteInput.disabled = false;
-      clearInterval(pollTimer);
+      checkPaidBtn.disabled = false;
       clearInterval(countdownTimer);
       document.getElementById("thanksBox").classList.remove("active");
 
@@ -1060,25 +1098,9 @@
         document.getElementById("khqrName").textContent = merchantName.toUpperCase();
         document.getElementById("khqrAmount").textContent = `$${Number(data.amount).toFixed(2)} ${currentDonation.currency}`;
         document.getElementById("qrImg").src = data.qrDataUrl;
-        document.getElementById("qrMeta").textContent = `Checking Bakong · ref ${data.md5.slice(0, 8)}`;
+        document.getElementById("qrMeta").textContent = `Ref ${data.md5.slice(0, 8)} · tap button after paying`;
         document.getElementById("qrBox").style.display = "block";
         startCountdown(expiresAt);
-
-        const md5ToPoll = currentMd5;
-        pollTimer = setInterval(async () => {
-          if (thanked || Date.now() >= expiresAt) {
-            clearInterval(pollTimer);
-            return;
-          }
-          try {
-            const st = await fetch(`/api/donate/status/${md5ToPoll}`);
-            if (!st.ok) return;
-            const info = await st.json();
-            if (info.status === "paid" || info.paid === true) {
-              showThanks(info.amount ?? data.amount, { ...info, md5: md5ToPoll });
-            }
-          } catch {}
-        }, 2500);
       } catch {
         alert("Network error. Check if Railway is running.");
       } finally {
