@@ -8,9 +8,9 @@ app.use(express.json());
 app.use(express.static("public"));
 
 const PORT = process.env.PORT || 3000;
-const BAKONG_ACCOUNT_ID = process.env.BAKONG_ACCOUNT_ID || "";
-const BAKONG_MERCHANT_NAME = process.env.BAKONG_MERCHANT_NAME || "ReachDawg";
-const BAKONG_API_TOKEN = process.env.BAKONG_API_TOKEN || "";
+const BAKONG_ACCOUNT_ID = (process.env.BAKONG_ACCOUNT_ID || "").trim();
+const BAKONG_MERCHANT_NAME = (process.env.BAKONG_MERCHANT_NAME || "ReachDawg").trim();
+const BAKONG_API_TOKEN = (process.env.BAKONG_API_TOKEN || "").trim();
 const BAKONG_API_URL = (process.env.BAKONG_API_URL || "https://api-bakong.nbc.gov.kh").replace(/\/+$/, "");
 
 const donations = new Map();
@@ -121,12 +121,13 @@ app.get("/api/donate/status/:md5", async (req, res) => {
     return res.json(donation);
   }
   if (!BAKONG_API_TOKEN) {
+    console.warn("[bakong-check] BAKONG_API_TOKEN is missing");
     return res.json({
       status: "pending",
       amount: donation.amount,
       currency: donation.currency,
       merchantName: donation.merchantName,
-      warning: "BAKONG_API_TOKEN missing"
+      debug: "missing_token"
     });
   }
 
@@ -141,6 +142,14 @@ app.get("/api/donate/status/:md5", async (req, res) => {
     });
 
     const data = await resp.json().catch(() => ({}));
+    console.log("[bakong-check]", {
+      md5: md5.slice(0, 8),
+      httpStatus: resp.status,
+      responseCode: data?.responseCode,
+      responseMessage: data?.responseMessage,
+      hasData: Boolean(data?.data)
+    });
+
     const isPaid =
       resp.ok &&
       (data?.responseCode === 0 || data?.responseCode === "0") &&
@@ -156,14 +165,17 @@ app.get("/api/donate/status/:md5", async (req, res) => {
       status: "pending",
       amount: donation.amount,
       currency: donation.currency,
-      merchantName: donation.merchantName
+      merchantName: donation.merchantName,
+      bakongCode: data?.responseCode ?? null
     });
-  } catch {
+  } catch (err) {
+    console.error("[bakong-check] fetch failed:", err?.message || err);
     return res.json({
       status: "pending",
       amount: donation.amount,
       currency: donation.currency,
-      merchantName: donation.merchantName
+      merchantName: donation.merchantName,
+      debug: "fetch_error"
     });
   }
 });
