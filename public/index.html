@@ -488,7 +488,7 @@
 
       <div class="qr-box" id="qrBox">
         <div class="qr-topbar">
-          <div class="link-sub" id="qrMeta">Scan QR, then tap verify after paying</div>
+          <div class="link-sub" id="qrMeta">Auto-checking Bakong...</div>
           <span class="timer-pill" id="qrTimer">15:00 left</span>
         </div>
         <div class="khqr-slip">
@@ -501,9 +501,6 @@
             <img id="qrImg" alt="Som Luy KHQR" />
           </div>
         </div>
-        <button class="btn gen" id="checkPaidBtn" type="button" style="margin-top:12px;">
-          I've Paid — Check Status
-        </button>
       </div>
 
       <div class="thanks-box" id="thanksBox">
@@ -862,14 +859,22 @@
 
     let currentMd5 = null;
     let currentDonation = null;
+    let pollTimer = null;
+    let pollStartedAt = 0;
     let countdownTimer = null;
     let thanked = false;
     let noteAutoSent = false;
-    let lastCheckAt = 0;
+
+    const POLL_INTERVAL_MS = 25_000;
+    const MAX_AUTO_POLL_MS = 5 * 60 * 1000;
+
+    function stopPolling() {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
 
     const noteInput = document.getElementById("noteInput");
     const preNoteStatus = document.getElementById("preNoteStatus");
-    const checkPaidBtn = document.getElementById("checkPaidBtn");
 
     noteInput.addEventListener("input", () => {
       if (noteAutoSent) return;
@@ -928,7 +933,7 @@
           timerEl.classList.add("expired");
           qrBox.classList.add("is-expired");
           document.getElementById("qrMeta").textContent = "QR expired · generate a new one";
-          checkPaidBtn.disabled = true;
+          stopPolling();
           clearInterval(countdownTimer);
           return;
         }
@@ -959,6 +964,7 @@
     function showThanks(amount, info = {}) {
       if (thanked) return;
       thanked = true;
+      stopPolling();
       clearInterval(countdownTimer);
 
       const qrBox = document.getElementById("qrBox");
@@ -990,37 +996,48 @@
       flushPendingNote(merged.md5);
     }
 
-    checkPaidBtn.addEventListener("click", async () => {
-      if (!currentMd5 || thanked) return;
-      const now = Date.now();
-      if (now - lastCheckAt < 6000) {
-        document.getElementById("qrMeta").textContent = "Wait a few seconds before checking again...";
-        return;
-      }
-      lastCheckAt = now;
-      playPopSound(600);
-      checkPaidBtn.disabled = true;
-      checkPaidBtn.textContent = "Verifying with Bakong...";
+    function startAutoPolling(md5, expiresAt) {
+      stopPolling();
+      pollStartedAt = Date.now();
 
-      try {
-        const st = await fetch(`/api/donate/status/${currentMd5}?verify=1`, {
-          headers: { "x-verify-paid": "1" }
-        });
-        const info = await st.json().catch(() => ({}));
-        if (st.ok && (info.status === "paid" || info.paid === true)) {
-          showThanks(info.amount ?? currentDonation?.amount, { ...info, md5: currentMd5 });
-        } else if (info.quotaExceeded) {
-          document.getElementById("qrMeta").textContent = "Daily Bakong limit hit · resets at 00:00 UTC";
-        } else {
-          document.getElementById("qrMeta").textContent = "Not paid yet · scan QR then tap check again";
+      const runCheck = async () => {
+        if (thanked || !currentMd5 || currentMd5 !== md5) {
+          stopPolling();
+          return;
         }
-      } catch {
-        document.getElementById("qrMeta").textContent = "Network error · try again";
-      } finally {
-        if (!thanked && currentDonation && Date.now() < currentDonation.expiresAt) {
-          checkPaidBtn.disabled = false;
+        if (document.hidden) return;
+        if (Date.now() >= expiresAt || Date.now() - pollStartedAt >= MAX_AUTO_POLL_MS) {
+          stopPolling();
+          document.getElementById("qrMeta").textContent =
+            "Auto-check paused · generate a new QR to keep checking";
+          return;
         }
-        checkPaidBtn.textContent = "I've Paid — Check Status";
+        try {
+          const st = await fetch(`/api/donate/status/${md5}?verify=1`, {
+            headers: { "x-verify-paid": "1" }
+          });
+          if (!st.ok) return;
+          const info = await st.json().catch(() => ({}));
+          if (info.status === "paid" || info.paid === true) {
+            stopPolling();
+            showThanks(info.amount ?? currentDonation?.amount, { ...info, md5 });
+          } else if (info.quotaExceeded) {
+            stopPolling();
+            document.getElementById("qrMeta").textContent =
+              "Daily Bakong limit hit · resets at 00:00 UTC";
+          }
+        } catch {}
+      };
+
+      runCheck();
+      pollTimer = setInterval(runCheck, POLL_INTERVAL_MS);
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        stopPolling();
+      } else if (currentMd5 && !thanked && currentDonation && Date.now() < currentDonation.expiresAt) {
+        startAutoPolling(currentMd5, currentDonation.expiresAt);
       }
     });
 
@@ -1069,9 +1086,8 @@
       btn.disabled = true;
       thanked = false;
       noteAutoSent = false;
-      lastCheckAt = 0;
       noteInput.disabled = false;
-      checkPaidBtn.disabled = false;
+      stopPolling();
       clearInterval(countdownTimer);
       document.getElementById("thanksBox").classList.remove("active");
 
@@ -1098,9 +1114,10 @@
         document.getElementById("khqrName").textContent = merchantName.toUpperCase();
         document.getElementById("khqrAmount").textContent = `$${Number(data.amount).toFixed(2)} ${currentDonation.currency}`;
         document.getElementById("qrImg").src = data.qrDataUrl;
-        document.getElementById("qrMeta").textContent = `Ref ${data.md5.slice(0, 8)} · tap button after paying`;
+        document.getElementById("qrMeta").textContent = `Auto-checking Bakong · ref ${data.md5.slice(0, 8)}`;
         document.getElementById("qrBox").style.display = "block";
         startCountdown(expiresAt);
+        startAutoPolling(currentMd5, expiresAt);
       } catch {
         alert("Network error. Check if Railway is running.");
       } finally {
