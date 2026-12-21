@@ -104,7 +104,7 @@
       border-radius: 26px;
       padding: 22px;
       box-shadow: 0 24px 64px rgba(0, 0, 0, 0.42);
-      will-change: translate, rotate;
+      will-change: transform;
     }
     @media (min-width: 900px) {
       .card { max-width: 520px; padding: 28px; }
@@ -142,7 +142,7 @@
       text-decoration: none; color: var(--text); background: var(--surface);
       border: 1px solid var(--border); border-radius: 16px; padding: 13px 15px;
       transition: 0.18s ease;
-      will-change: translate;
+      will-change: transform;
     }
     .link-card:hover { background: var(--surface-hover); transform: translateY(-1px); }
     .link-left { display: flex; flex-direction: column; gap: 2px; }
@@ -675,38 +675,38 @@
       audioFab.addEventListener("pointercancel", finishDrag);
     })();
 
-    // Timed tremor cues for #mainCard + subtle link-card micro-jolt
+    // Timed tremor cues for #mainCard (iOS Safari safe transform)
     (() => {
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       const card = document.getElementById("mainCard");
       if (!card) return;
 
-      const LOOP_MS = 2400; // Match your /bg.gif total loop duration in ms
+      const LOOP_MS = 2400; // Match /bg.gif loop length in ms
       const CUES = [
-        [180, 420, 1.0],
-        [1150, 1480, 1.35],
-        [1920, 2140, 0.8]
+        [0, 500, 1.0],
+        [1000, 1500, 1.3],
+        [1900, 2300, 0.9]
       ];
 
       const style = document.createElement("style");
       style.textContent = `
         @keyframes reachCardShake {
-          0%, 100% { translate: 0 0; rotate: 0deg; }
-          20%  { translate: calc(var(--jolt, 1) * -4.5px) calc(var(--jolt, 1) * 2px); rotate: calc(var(--jolt, 1) * -0.55deg); }
-          40%  { translate: calc(var(--jolt, 1) * 4.5px) calc(var(--jolt, 1) * -2px); rotate: calc(var(--jolt, 1) * 0.55deg); }
-          60%  { translate: calc(var(--jolt, 1) * -3px) calc(var(--jolt, 1) * -1.5px); rotate: calc(var(--jolt, 1) * -0.35deg); }
-          80%  { translate: calc(var(--jolt, 1) * 2.5px) calc(var(--jolt, 1) * 1.2px); rotate: calc(var(--jolt, 1) * 0.25deg); }
+          0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+          20%  { transform: translate3d(calc(var(--jolt, 1) * -6px), calc(var(--jolt, 1) * 2px), 0) rotate(calc(var(--jolt, 1) * -0.7deg)); }
+          40%  { transform: translate3d(calc(var(--jolt, 1) * 6px), calc(var(--jolt, 1) * -2px), 0) rotate(calc(var(--jolt, 1) * 0.7deg)); }
+          60%  { transform: translate3d(calc(var(--jolt, 1) * -4px), calc(var(--jolt, 1) * -1.5px), 0) rotate(calc(var(--jolt, 1) * -0.45deg)); }
+          80%  { transform: translate3d(calc(var(--jolt, 1) * 3px), calc(var(--jolt, 1) * 1.5px), 0) rotate(calc(var(--jolt, 1) * 0.35deg)); }
         }
         @keyframes reachLinkShake {
-          0%, 100% { translate: 0 0; }
-          30%  { translate: calc(var(--jolt, 1) * -2px) 0; }
-          65%  { translate: calc(var(--jolt, 1) * 2px) 0; }
+          0%, 100% { transform: translate3d(0, 0, 0); }
+          30%  { transform: translate3d(calc(var(--jolt, 1) * -3px), 0, 0); }
+          65%  { transform: translate3d(calc(var(--jolt, 1) * 3px), 0, 0); }
         }
         #mainCard.is-jolting {
-          animation: reachCardShake 140ms linear infinite;
+          animation: reachCardShake 120ms linear infinite !important;
         }
         #mainCard.is-jolting .link-card {
-          animation: reachLinkShake 140ms linear infinite;
+          animation: reachLinkShake 120ms linear infinite !important;
         }
       `;
       document.head.appendChild(style);
