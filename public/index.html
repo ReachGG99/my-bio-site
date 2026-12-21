@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ReachDawg — Bio, Music & Som Luy</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/favicon.png" />
   <style>
     :root {
       --card: rgba(12, 16, 26, 0.72);
@@ -14,6 +16,7 @@
       --muted: #a9b5d1;
       --accent: #38bdf8;
       --accent-2: #a855f7;
+      --ok: #22c55e;
     }
     * { box-sizing: border-box; }
     body {
@@ -41,180 +44,144 @@
       box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
     }
     @media (min-width: 900px) {
-      .card {
-        max-width: 520px;
-        padding: 28px;
-      }
+      .card { max-width: 520px; padding: 28px; }
     }
-    .header {
-      display: flex;
-      align-items: center;
-      gap: 14px;
+    .header { display: flex; align-items: center; gap: 14px; }
+    .avatar-btn {
+      padding: 0; border: 0; background: transparent;
+      cursor: zoom-in; border-radius: 20px; flex-shrink: 0;
     }
     .avatar {
-      width: 64px;
-      height: 64px;
-      border-radius: 20px;
-      object-fit: cover;
-      flex-shrink: 0;
-      border: 1px solid var(--border);
+      width: 72px; height: 72px; border-radius: 20px; object-fit: cover;
+      display: block; border: 1px solid var(--border);
       box-shadow: 0 10px 24px rgba(56, 189, 248, 0.3);
     }
     h1 { margin: 0; font-size: 1.3rem; letter-spacing: -0.02em; }
     .bio { margin: 4px 0 0; color: var(--muted); font-size: 0.9rem; line-height: 1.35; }
 
     .tabs {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      margin-top: 18px;
-      padding: 4px;
-      border-radius: 14px;
-      background: rgba(0, 0, 0, 0.28);
-      border: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      margin-top: 18px; padding: 4px; border-radius: 14px;
+      background: rgba(0, 0, 0, 0.28); border: 1px solid var(--border);
     }
     .tab-btn {
-      border: 0;
-      border-radius: 10px;
-      padding: 9px 6px;
-      font-size: 0.86rem;
-      font-weight: 600;
-      color: var(--muted);
-      background: transparent;
-      cursor: pointer;
-      transition: 0.18s ease;
+      border: 0; border-radius: 10px; padding: 9px 6px;
+      font-size: 0.86rem; font-weight: 600; color: var(--muted);
+      background: transparent; cursor: pointer; transition: 0.18s ease;
     }
-    .tab-btn.active {
-      color: #071018;
-      background: linear-gradient(135deg, var(--accent), #7dd3fc);
-    }
+    .tab-btn.active { color: #071018; background: linear-gradient(135deg, var(--accent), #7dd3fc); }
     .panel { display: none; margin-top: 16px; }
     .panel.active { display: block; }
 
     .links { display: grid; gap: 10px; }
     .link-card {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      text-decoration: none;
-      color: var(--text);
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 13px 15px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      text-decoration: none; color: var(--text); background: var(--surface);
+      border: 1px solid var(--border); border-radius: 16px; padding: 13px 15px;
       transition: 0.18s ease;
     }
-    .link-card:hover {
-      background: var(--surface-hover);
-      transform: translateY(-1px);
-    }
+    .link-card:hover { background: var(--surface-hover); transform: translateY(-1px); }
     .link-left { display: flex; flex-direction: column; gap: 2px; }
     .link-title { font-size: 0.94rem; font-weight: 650; }
     .link-sub { font-size: 0.78rem; color: var(--muted); }
-    .link-arrow { color: var(--muted); font-size: 0.9rem; }
+    .actions { display: flex; align-items: center; gap: 6px; }
+    .mini-btn {
+      border: 1px solid var(--border); background: rgba(255, 255, 255, 0.08);
+      color: var(--text); border-radius: 9px; padding: 5px 9px;
+      font-size: 0.75rem; cursor: pointer; text-decoration: none;
+    }
+
+    .tiktok-wrap {
+      margin-top: 12px; border-radius: 16px; overflow: hidden;
+      border: 1px solid var(--border); background: rgba(0, 0, 0, 0.28); display: none;
+    }
+    .tiktok-wrap.active { display: block; }
+    .tiktok-wrap iframe { display: block; width: 100%; height: 540px; border: 0; }
 
     .player {
-      margin-top: 14px;
-      padding: 11px 13px;
-      border-radius: 14px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
+      margin-top: 14px; padding: 11px 13px; border-radius: 14px;
+      background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
     }
     .btn {
-      border: 0;
-      border-radius: 11px;
-      padding: 8px 14px;
-      font-weight: 650;
-      cursor: pointer;
-      color: #071018;
-      background: var(--accent);
-      text-decoration: none;
-      display: inline-block;
+      border: 0; border-radius: 11px; padding: 8px 14px; font-weight: 650;
+      cursor: pointer; color: #071018; background: var(--accent);
+      text-decoration: none; display: inline-block;
+    }
+    .btn-ghost {
+      border: 1px solid var(--border); border-radius: 11px; padding: 9px 12px;
+      font-weight: 600; cursor: pointer; color: var(--text); background: var(--surface);
+      width: 100%; margin-top: 8px;
     }
 
     .spotify-wrap {
-      border-radius: 16px;
-      overflow: hidden;
-      border: 1px solid var(--border);
+      border-radius: 16px; overflow: hidden; border: 1px solid var(--border);
       background: rgba(0, 0, 0, 0.25);
     }
-    .spotify-profile-row {
-      margin-top: 10px;
-      display: flex;
-      justify-content: center;
-    }
+    .spotify-profile-row { margin-top: 10px; display: flex; justify-content: center; }
 
     .label { font-size: 0.82rem; color: var(--muted); margin-bottom: 8px; }
-    .presets {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-      margin-bottom: 10px;
-    }
+    .presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
     .preset {
-      border: 1px solid var(--border);
-      border-radius: 11px;
-      padding: 9px 4px;
-      font-size: 0.84rem;
-      font-weight: 600;
-      color: var(--text);
-      background: var(--surface);
-      cursor: pointer;
+      border: 1px solid var(--border); border-radius: 11px; padding: 9px 4px;
+      font-size: 0.84rem; font-weight: 600; color: var(--text);
+      background: var(--surface); cursor: pointer;
     }
-    .preset.active {
-      background: rgba(56, 189, 248, 0.22);
-      border-color: var(--accent);
-    }
+    .preset.active { background: rgba(56, 189, 248, 0.22); border-color: var(--accent); }
     .input-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      background: rgba(0, 0, 0, 0.28);
-      border: 1px solid var(--border);
-      border-radius: 13px;
-      padding: 4px 12px;
-      margin-bottom: 10px;
+      display: flex; align-items: center; gap: 8px;
+      background: rgba(0, 0, 0, 0.28); border: 1px solid var(--border);
+      border-radius: 13px; padding: 4px 12px; margin-bottom: 10px;
     }
     .input-row span { color: var(--muted); font-weight: 700; }
     .input-row input {
-      width: 100%;
-      border: 0;
-      outline: 0;
-      background: transparent;
-      color: var(--text);
-      font-size: 1rem;
-      font-weight: 600;
-      padding: 9px 0;
+      width: 100%; border: 0; outline: 0; background: transparent;
+      color: var(--text); font-size: 1rem; font-weight: 600; padding: 9px 0;
     }
-    .gen {
-      width: 100%;
-      padding: 12px;
-      font-size: 0.95rem;
-      border-radius: 13px;
-    }
+    .gen { width: 100%; padding: 12px; font-size: 0.95rem; border-radius: 13px; }
     .qr-box {
-      margin-top: 14px;
-      text-align: center;
-      display: none;
-      padding: 14px;
-      border-radius: 16px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--border);
+      margin-top: 14px; text-align: center; display: none; padding: 14px;
+      border-radius: 16px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border);
     }
     .qr-box img { border-radius: 12px; background: #fff; max-width: 100%; }
+
+    .thanks-box {
+      margin-top: 14px;
+      display: none;
+      text-align: center;
+      padding: 18px;
+      border-radius: 18px;
+      background: rgba(34, 197, 94, 0.14);
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      animation: popIn 0.28s ease;
+    }
+    .thanks-box.active { display: block; }
+    .thanks-title { font-size: 1.2rem; font-weight: 800; color: #86efac; }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .lightbox {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.85);
+      display: none; place-items: center; padding: 20px; z-index: 50; cursor: zoom-out;
+    }
+    .lightbox.open { display: grid; }
+    .lightbox img {
+      max-width: min(92vw, 420px); max-height: 82vh; border-radius: 24px;
+      border: 1px solid var(--border); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+    }
   </style>
 </head>
 <body>
   <main class="card">
     <div class="header">
-      <img class="avatar" src="/avatar.jpg" alt="ReachDawg" />
+      <button class="avatar-btn" id="avatarBtn" type="button" aria-label="View full profile picture">
+        <img class="avatar" src="/avatar.jpg" alt="ReachDawg" />
+      </button>
       <div>
         <h1>ReachDawg</h1>
-        <p class="bio">Tinkerer, gamer, builder. Check my socials, Thai playlist, or drop a tip in Som Luy.</p>
+        <p class="bio">Tap avatar for full PFP · Check socials, Spotify, or drop a tip in Som Luy.</p>
       </div>
     </div>
 
@@ -226,41 +193,60 @@
 
     <section class="panel active" id="tab-links">
       <div class="links">
-        <a class="link-card" href="https://www.tiktok.com/@reachdawg?_r=1&_t=ZS-9CPPzi444NI" target="_blank" rel="noopener">
+        <div class="link-card">
           <div class="link-left">
             <span class="link-title">TikTok</span>
-            <span class="link-sub">@reachdawg · Clips & edits</span>
+            <span class="link-sub">@reachdawg · Optional single video embed below</span>
           </div>
-          <span class="link-arrow">↗</span>
-        </a>
-        <a class="link-card" href="https://open.spotify.com/playlist/3ZWsvWogzRpuNRxJa8JTK2?si=VFw2L-3vQvec4XHsUtGarQ&utm_source=copy-link&pi=0Tzas8PDS9GWS" target="_blank" rel="noopener">
+          <div class="actions">
+            <button class="mini-btn" type="button" data-copy="https://www.tiktok.com/@reachdawg?_r=1&_t=ZS-9CPPzi444NI">Copy</button>
+            <a class="mini-btn" href="https://www.tiktok.com/@reachdawg?_r=1&_t=ZS-9CPPzi444NI" target="_blank" rel="noopener">Open ↗</a>
+          </div>
+        </div>
+        <div class="link-card">
           <div class="link-left">
-            <span class="link-title">Thai Spotify Playlist</span>
-            <span class="link-sub">Listen to my Thai rotation</span>
+            <span class="link-title">Spotify Playlist</span>
+            <span class="link-sub">Embedded in Spotify tab</span>
           </div>
-          <span class="link-arrow">↗</span>
-        </a>
-        <a class="link-card" href="https://open.spotify.com/user/315gqh36kwm2lptts2atkyf4xexq?si=ffwpPCgUTDaTsS2LbPxU5A&utm_source=copy-link" target="_blank" rel="noopener">
+          <div class="actions">
+            <button class="mini-btn" type="button" data-copy="https://open.spotify.com/playlist/3ZWsvWogzRpuNRxJa8JTK2?si=VFw2L-3vQvec4XHsUtGarQ&utm_source=copy-link&pi=0Tzas8PDS9GWS">Copy</button>
+            <a class="mini-btn" href="https://open.spotify.com/playlist/3ZWsvWogzRpuNRxJa8JTK2?si=VFw2L-3vQvec4XHsUtGarQ&utm_source=copy-link&pi=0Tzas8PDS9GWS" target="_blank" rel="noopener">Open ↗</a>
+          </div>
+        </div>
+        <div class="link-card">
           <div class="link-left">
             <span class="link-title">Spotify Profile</span>
             <span class="link-sub">Account & saved playlists</span>
           </div>
-          <span class="link-arrow">↗</span>
-        </a>
-        <a class="link-card" href="https://www.facebook.com/share/1BiE3HK18m/?mibextid=wwXIfr" target="_blank" rel="noopener">
+          <div class="actions">
+            <button class="mini-btn" type="button" data-copy="https://open.spotify.com/user/315gqh36kwm2lptts2atkyf4xexq?si=ffwpPCgUTDaTsS2LbPxU5A&utm_source=copy-link">Copy</button>
+            <a class="mini-btn" href="https://open.spotify.com/user/315gqh36kwm2lptts2atkyf4xexq?si=ffwpPCgUTDaTsS2LbPxU5A&utm_source=copy-link" target="_blank" rel="noopener">Open ↗</a>
+          </div>
+        </div>
+        <div class="link-card">
           <div class="link-left">
             <span class="link-title">Facebook</span>
-            <span class="link-sub">Connect & message</span>
+            <span class="link-sub">Profile embed blocked by Meta</span>
           </div>
-          <span class="link-arrow">↗</span>
-        </a>
-        <a class="link-card" href="https://www.roblox.com/users/7534677673/profile" target="_blank" rel="noopener">
+          <div class="actions">
+            <button class="mini-btn" type="button" data-copy="https://www.facebook.com/share/1BiE3HK18m/?mibextid=wwXIfr">Copy</button>
+            <a class="mini-btn" href="https://www.facebook.com/share/1BiE3HK18m/?mibextid=wwXIfr" target="_blank" rel="noopener">Open ↗</a>
+          </div>
+        </div>
+        <div class="link-card">
           <div class="link-left">
             <span class="link-title">Roblox</span>
-            <span class="link-sub">User 7534677673 · Profile</span>
+            <span class="link-sub">ID 7534677673 · No profile iframe</span>
           </div>
-          <span class="link-arrow">↗</span>
-        </a>
+          <div class="actions">
+            <button class="mini-btn" type="button" data-copy="https://www.roblox.com/users/7534677673/profile">Copy</button>
+            <a class="mini-btn" href="https://www.roblox.com/users/7534677673/profile" target="_blank" rel="noopener">Open ↗</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="tiktok-wrap" id="tiktokEmbedWrap">
+        <iframe id="tiktokIframe" title="Featured TikTok video" allow="fullscreen; encrypted-media" allowfullscreen loading="lazy"></iframe>
       </div>
 
       <div class="player">
@@ -277,21 +263,13 @@
         <iframe
           style="border-radius:12px"
           src="https://open.spotify.com/embed/playlist/3ZWsvWogzRpuNRxJa8JTK2?utm_source=generator&theme=0"
-          width="100%"
-          height="352"
-          frameborder="0"
-          allowfullscreen=""
+          width="100%" height="352" frameborder="0" allowfullscreen=""
           allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
           loading="lazy"
         ></iframe>
       </div>
       <div class="spotify-profile-row">
-        <a
-          class="btn"
-          href="https://open.spotify.com/user/315gqh36kwm2lptts2atkyf4xexq?si=ffwpPCgUTDaTsS2LbPxU5A&utm_source=copy-link"
-          target="_blank"
-          rel="noopener"
-        >
+        <a class="btn" href="https://open.spotify.com/user/315gqh36kwm2lptts2atkyf4xexq?si=ffwpPCgUTDaTsS2LbPxU5A&utm_source=copy-link" target="_blank" rel="noopener">
           Open Spotify Profile ↗
         </a>
       </div>
@@ -308,29 +286,60 @@
 
       <div class="input-row">
         <span>$</span>
-        <input
-          id="amountInput"
-          type="number"
-          inputmode="decimal"
-          min="0.01"
-          step="0.01"
-          value="1"
-          placeholder="0.01 or higher"
-        />
+        <input id="amountInput" type="number" inputmode="decimal" min="0.01" step="0.01" value="1" placeholder="0.01 or higher" />
       </div>
 
       <button class="btn gen" id="genBtn" type="button">Generate KHQR</button>
 
       <div class="qr-box" id="qrBox">
         <img id="qrImg" alt="Som Luy KHQR" />
-        <div class="link-sub" id="qrMeta" style="margin-top:8px;"></div>
+        <div class="link-sub" id="qrMeta" style="margin-top:8px;">Waiting for payment...</div>
+        <button class="btn-ghost" id="simulatePaidBtn" type="button">Mark as Paid (Test)</button>
+      </div>
+
+      <div class="thanks-box" id="thanksBox">
+        <div class="thanks-title">Thanks for the Som Luy!</div>
+        <div class="link-sub" id="thanksDetail" style="margin-top:6px;">Donation received.</div>
       </div>
     </section>
 
     <audio id="bgm" src="/song.mp3" autoplay loop playsinline preload="auto"></audio>
   </main>
 
+  <div class="lightbox" id="lightbox" aria-hidden="true">
+    <img src="/avatar.jpg" alt="ReachDawg full profile picture" />
+  </div>
+
   <script>
+    const TIKTOK_VIDEO_ID = "";
+    const tiktokWrap = document.getElementById("tiktokEmbedWrap");
+    const tiktokIframe = document.getElementById("tiktokIframe");
+    if (/^\d+$/.test(TIKTOK_VIDEO_ID)) {
+      tiktokIframe.src = `https://www.tiktok.com/player/v1/${TIKTOK_VIDEO_ID}?music_info=1&description=1`;
+      tiktokWrap.classList.add("active");
+    }
+
+    const lightbox = document.getElementById("lightbox");
+    document.getElementById("avatarBtn").addEventListener("click", () => {
+      lightbox.classList.add("open");
+      lightbox.setAttribute("aria-hidden", "false");
+    });
+    lightbox.addEventListener("click", () => {
+      lightbox.classList.remove("open");
+      lightbox.setAttribute("aria-hidden", "true");
+    });
+
+    document.querySelectorAll("[data-copy]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(btn.dataset.copy);
+          const prev = btn.textContent;
+          btn.textContent = "Copied";
+          setTimeout(() => { btn.textContent = prev; }, 1200);
+        } catch { alert("Copy failed"); }
+      });
+    });
+
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
@@ -372,14 +381,45 @@
 
     playBtn.addEventListener("click", async (e) => {
       e.stopPropagation();
-      if (bgm.paused) {
-        await tryPlay();
-      } else {
-        bgm.pause();
-        playBtn.textContent = "Play";
-        audioStatus.textContent = "Paused";
-      }
+      if (bgm.paused) { await tryPlay(); }
+      else { bgm.pause(); playBtn.textContent = "Play"; audioStatus.textContent = "Paused"; }
     });
+
+    // Two-note chime via Web Audio API (no external audio file needed)
+    function playThanksSound() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const notes = [587.33, 880]; // D5 -> A5
+        notes.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.value = freq;
+          const t = ctx.currentTime + i * 0.14;
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.exponentialRampToValueAtTime(0.22, t + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.48);
+        });
+      } catch {}
+    }
+
+    let currentMd5 = null;
+    let pollTimer = null;
+    let thanked = false;
+
+    function showThanks(amount) {
+      if (thanked) return;
+      thanked = true;
+      clearInterval(pollTimer);
+      document.getElementById("thanksDetail").textContent = `Received $${Number(amount).toFixed(2)} · Som Luy complete.`;
+      document.getElementById("thanksBox").classList.add("active");
+      playThanksSound();
+    }
 
     const amountInput = document.getElementById("amountInput");
     document.querySelectorAll(".preset").forEach((btn) => {
@@ -404,6 +444,9 @@
       const btn = document.getElementById("genBtn");
       btn.textContent = "Generating...";
       btn.disabled = true;
+      thanked = false;
+      clearInterval(pollTimer);
+      document.getElementById("thanksBox").classList.remove("active");
 
       try {
         const res = await fetch("/api/donate", {
@@ -412,19 +455,37 @@
           body: JSON.stringify({ amount, currency: "USD" })
         });
         const data = await res.json();
-        if (!res.ok) {
-          alert(data.error || "Error generating KHQR");
-          return;
-        }
+        if (!res.ok) { alert(data.error || "Error generating KHQR"); return; }
 
+        currentMd5 = data.md5;
         document.getElementById("qrImg").src = data.qrDataUrl;
         document.getElementById("qrMeta").textContent = `Som Luy · $${Number(data.amount).toFixed(2)} · ref ${data.md5.slice(0, 8)}`;
         document.getElementById("qrBox").style.display = "block";
+
+        pollTimer = setInterval(async () => {
+          try {
+            const st = await fetch(`/api/donate/status/${currentMd5}`);
+            const info = await st.json();
+            if (info.status === "paid") showThanks(info.amount);
+          } catch {}
+        }, 2500);
       } catch {
         alert("Network error. Check if Railway is running.");
       } finally {
         btn.textContent = "Generate KHQR";
         btn.disabled = false;
+      }
+    });
+
+    document.getElementById("simulatePaidBtn").addEventListener("click", async () => {
+      if (!currentMd5) return;
+      const res = await fetch("/api/donate/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ md5: currentMd5 })
+      });
+      if (res.ok) {
+        showThanks(amountInput.value);
       }
     });
   </script>
