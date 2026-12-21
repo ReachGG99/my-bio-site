@@ -383,11 +383,18 @@
 
     // Little pop sound via Web Audio API for tabs and social links
     let popCtx = null;
-    function playPopSound(pitch = 520) {
+    function unlockPopCtx() {
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!popCtx) popCtx = new AudioCtx();
-        if (popCtx.state === "suspended") popCtx.resume();
+        if (popCtx.state === "suspended") popCtx.resume().catch(() => {});
+      } catch {}
+    }
+
+    function playPopSound(pitch = 520) {
+      try {
+        unlockPopCtx();
+        if (!popCtx) return;
         const t = popCtx.currentTime;
         const osc = popCtx.createOscillator();
         const gain = popCtx.createGain();
@@ -454,6 +461,7 @@
       const started = await tryPlay();
       if (!started) {
         const unlock = async () => {
+          unlockPopCtx();
           await tryPlay();
           document.removeEventListener("click", unlock);
           document.removeEventListener("touchstart", unlock);
@@ -465,31 +473,43 @@
 
     playBtn.addEventListener("click", async (e) => {
       e.stopPropagation();
+      unlockPopCtx();
       if (bgm.paused) { await tryPlay(); }
       else { bgm.pause(); playBtn.textContent = "Play"; audioStatus.textContent = "Paused"; }
     });
 
-    // Two-note chime via Web Audio API (no external audio file needed)
-    function playThanksSound() {
+    // Play /thanks.mp3 when available, with Web Audio chime fallback
+    const thanksAudio = new Audio("/thanks.mp3");
+    thanksAudio.preload = "auto";
+
+    function playChimeFallback() {
       try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        const ctx = new AudioCtx();
+        unlockPopCtx();
+        if (!popCtx) return;
         const notes = [587.33, 880]; // D5 -> A5
         notes.forEach((freq, i) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
+          const osc = popCtx.createOscillator();
+          const gain = popCtx.createGain();
           osc.type = "triangle";
           osc.frequency.value = freq;
-          const t = ctx.currentTime + i * 0.14;
+          const t = popCtx.currentTime + i * 0.14;
           gain.gain.setValueAtTime(0.001, t);
-          gain.gain.exponentialRampToValueAtTime(0.22, t + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.28, t + 0.03);
           gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
           osc.connect(gain);
-          gain.connect(ctx.destination);
+          gain.connect(popCtx.destination);
           osc.start(t);
           osc.stop(t + 0.48);
         });
       } catch {}
+    }
+
+    function playThanksSound() {
+      unlockPopCtx();
+      thanksAudio.currentTime = 0;
+      thanksAudio.play().catch(() => {
+        playChimeFallback();
+      });
     }
 
     let currentMd5 = null;
@@ -586,6 +606,7 @@
 
     document.getElementById("downloadReceiptBtn").addEventListener("click", () => {
       if (!currentDonation) return;
+      playPopSound(660);
       const text = buildReceiptText(currentDonation);
       const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
       const url = URL.createObjectURL(blob);
@@ -602,6 +623,7 @@
     const amountInput = document.getElementById("amountInput");
     document.querySelectorAll(".preset").forEach((btn) => {
       btn.addEventListener("click", () => {
+        playPopSound(540);
         document.querySelectorAll(".preset").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         amountInput.value = btn.dataset.amt;
@@ -613,6 +635,8 @@
     });
 
     document.getElementById("genBtn").addEventListener("click", async () => {
+      unlockPopCtx();
+      playPopSound(580);
       const amount = Number(amountInput.value);
       if (!Number.isFinite(amount) || amount < 0.01) {
         alert("Minimum amount is $0.01");
@@ -668,6 +692,8 @@
 
     document.getElementById("simulatePaidBtn").addEventListener("click", async () => {
       if (!currentMd5) return;
+      unlockPopCtx();
+      thanksAudio.load();
       const res = await fetch("/api/donate/confirm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
