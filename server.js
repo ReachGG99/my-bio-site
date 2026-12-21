@@ -10,10 +10,125 @@ app.use(express.static("public"));
 const PORT = process.env.PORT || 3000;
 const BAKONG_ACCOUNT_ID = (process.env.BAKONG_ACCOUNT_ID || "").trim();
 const BAKONG_MERCHANT_NAME = (process.env.BAKONG_MERCHANT_NAME || "ReachDawg").trim();
-const BAKONG_API_TOKEN = (process.env.BAKONG_API_TOKEN || "").trim();
+const BAKONG_API_TOKEN = (process.env.BAKONG_API_TOKEN || process.env.BAKONG_AIP || "").trim();
 const BAKONG_API_URL = (process.env.BAKONG_API_URL || "https://api-bakong.nbc.gov.kh").replace(/\/+$/, "");
 
+const DISCORD_PAID_WEBHOOK_URL = (process.env.DISCORD_PAID_WEBHOOK_URL || "").trim();
+const DISCORD_LOG_WEBHOOK_URL = (process.env.DISCORD_LOG_WEBHOOK_URL || "").trim();
+
 const donations = new Map();
+let logQueue = Promise.resolve();
+
+function enqueueWebhook(url, payload) {
+  if (!url) return;
+  logQueue = logQueue
+    .then(() =>
+      fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      })
+    )
+    .catch(() => {});
+}
+
+function sendRailwayLog(level, title, details = {}) {
+  const colorMap = {
+    info: 0x38bdf8,
+    warn: 0xf59e0b,
+    error: 0xef4444
+  };
+  const iconMap = {
+    info: "🛰️",
+    warn: "⚠️",
+    error: "🛑"
+  };
+
+  const formatted = Object.entries(details)
+    .filter(([, v]) => v !== undefined && v !== null && v !== "")
+    .map(([k, v]) => `• **${k}:** \`${String(v).slice(0, 120)}\``)
+    .join("\n");
+
+  enqueueWebhook(DISCORD_LOG_WEBHOOK_URL, {
+    username: "Railway Telemetry",
+    embeds: [
+      {
+        title: `${iconMap[level] || "🪵"} ${title}`,
+        description: formatted || "No extra details.",
+        color: colorMap[level] || 0x64748b,
+        timestamp: new Date().toISOString(),
+        footer: { text: "reachdawg.devs.surf • Railway" }
+      }
+    ]
+  });
+}
+
+function extractPaymentMeta(txData, donation) {
+  const d = txData && typeof txData === "object" ? txData : {};
+  const senderName =
+    d.senderName ||
+    d.fromName ||
+    d.payerName ||
+    d.accountHolder ||
+    "Bakong Supporter";
+
+  const bankName =
+    d.bankName ||
+    d.sourceBank ||
+    d.institution ||
+    (typeof d.fromAccountId === "string" && d.fromAccountId.includes("@")
+      ? d.fromAccountId.split("@")[1].toUpperCase()
+      : null) ||
+    "Bakong / Partner Bank";
+
+  const txId =
+    d.hash ||
+    d.txHash ||
+    d.transactionId ||
+    d.referenceId ||
+    d.externalRef ||
+    donation.md5.slice(0, 12);
+
+  const amountVal = d.amount ?? donation.amount;
+  const currencyVal = d.currency || donation.currency;
+
+  return { senderName, bankName, txId, amountVal, currencyVal };
+}
+
+function sendPaidAlert(donation, txData) {
+  if (donation.discordSent) return;
+  donation.discordSent = true;
+
+  const { senderName, bankName, txId, amountVal, currencyVal } = extractPaymentMeta(txData, donation);
+  const formattedAmount =
+    currencyVal === "KHR"
+      ? `${Number(amountVal).toLocaleString("en-US")} ៛`
+      : `$${Number(amountVal).toFixed(2)} USD`;
+
+  const paidUnix = Math.floor((donation.paidAt || Date.now()) / 1000);
+
+  enqueueWebhook(DISCORD_PAID_WEBHOOK_URL, {
+    username: "ReachDawg Tip Jar",
+    embeds: [
+      {
+        author: { name: "KHQR Payment Confirmed" },
+        title: `💸 +${formattedAmount} received`,
+        description: `✨ New tip landed on **reachdawg.devs.surf**`,
+        color: 0x10b981,
+        fields: [
+          { name: "👤 Sender", value: `\`${senderName}\``, inline: true },
+          { name: "🏦 Bank", value: `\`${bankName}\``, inline: true },
+          { name: "💵 Amount", value: `**${formattedAmount}**`, inline: true },
+          { name: "🧾 Tx ID", value: `\`${txId}\``, inline: false },
+          { name: "🔑 MD5 Ref", value: `\`${donation.md5.slice(0, 12)}…\``, inline: true },
+          { name: "🕒 Date", value: `<t:${paidUnix}:F> (<t:${paidUnix}:R>)`, inline: true }
+        ],
+        timestamp: new Date(donation.paidAt || Date.now()).toISOString(),
+        footer: { text: `${donation.merchantName} • Bakong KHQR` }
+      }
+    ]
+  });
+}
 
 function generateKhqrPayload(info) {
   if (typeof BakongKHQR?.generateIndividual === "function") {
@@ -29,7 +144,7 @@ function generateKhqrPayload(info) {
       return client.generate(info);
     }
   } catch {
-    // Fall through to error below
+    // Fall through
   }
 
   return null;
@@ -41,6 +156,7 @@ app.post("/api/donate", async (req, res) => {
     const currency = req.body?.currency === "KHR" ? "KHR" : "USD";
 
     if (!BAKONG_ACCOUNT_ID) {
+      sendRailwayLog("error", "Missing BAKONG_ACCOUNT_ID", { route: "/api/donate" });
       return res.status(500).json({ error: "BAKONG_ACCOUNT_ID is not set in Railway variables." });
     }
     if (!Number.isFinite(amount) || amount < 0.01) {
@@ -68,6 +184,7 @@ app.post("/api/donate", async (req, res) => {
 
     const khqr = generateKhqrPayload(info);
     if (!khqr) {
+      sendRailwayLog("error", "KHQR Library Mismatch", { route: "/api/donate" });
       return res.status(500).json({
         error: "Incompatible bakong-khqr export in this build. Check package.json version."
       });
@@ -89,7 +206,8 @@ app.post("/api/donate", async (req, res) => {
       status: "pending",
       createdAt: Date.now(),
       expiresAt,
-      paidAt: null
+      paidAt: null,
+      discordSent: false
     };
     donations.set(md5, record);
 
@@ -102,6 +220,7 @@ app.post("/api/donate", async (req, res) => {
       qrDataUrl
     });
   } catch (err) {
+    sendRailwayLog("error", "KHQR Generation Failed", { message: err?.message || err });
     return res.status(500).json({ error: err?.message || "KHQR generation error." });
   }
 });
@@ -121,7 +240,11 @@ app.get("/api/donate/status/:md5", async (req, res) => {
     return res.json(donation);
   }
   if (!BAKONG_API_TOKEN) {
-    console.warn("[bakong-check] BAKONG_API_TOKEN is missing");
+    if (!donation.missingTokenLogged) {
+      donation.missingTokenLogged = true;
+      console.warn("[bakong-check] BAKONG_API_TOKEN is missing");
+      sendRailwayLog("warn", "Bakong Token Missing", { md5: md5.slice(0, 8) });
+    }
     return res.json({
       status: "pending",
       amount: donation.amount,
@@ -150,6 +273,16 @@ app.get("/api/donate/status/:md5", async (req, res) => {
       hasData: Boolean(data?.data)
     });
 
+    if (!resp.ok && !donation.httpErrorLogged) {
+      donation.httpErrorLogged = true;
+      sendRailwayLog("warn", "Bakong API Non-200", {
+        md5: md5.slice(0, 8),
+        httpStatus: resp.status,
+        code: data?.responseCode,
+        message: data?.responseMessage
+      });
+    }
+
     const isPaid =
       resp.ok &&
       (data?.responseCode === 0 || data?.responseCode === "0") &&
@@ -158,6 +291,7 @@ app.get("/api/donate/status/:md5", async (req, res) => {
     if (isPaid) {
       donation.status = "paid";
       donation.paidAt = Date.now();
+      sendPaidAlert(donation, data.data);
       return res.json(donation);
     }
 
@@ -170,6 +304,13 @@ app.get("/api/donate/status/:md5", async (req, res) => {
     });
   } catch (err) {
     console.error("[bakong-check] fetch failed:", err?.message || err);
+    if (!donation.fetchErrorLogged) {
+      donation.fetchErrorLogged = true;
+      sendRailwayLog("error", "Bakong Fetch Error", {
+        md5: md5.slice(0, 8),
+        error: err?.message || err
+      });
+    }
     return res.json({
       status: "pending",
       amount: donation.amount,
@@ -180,6 +321,21 @@ app.get("/api/donate/status/:md5", async (req, res) => {
   }
 });
 
+process.on("uncaughtException", (err) => {
+  console.error("uncaughtException:", err);
+  sendRailwayLog("error", "Uncaught Exception", { error: err?.message || err });
+});
+
+process.on("unhandledRejection", (reason) => {
+  console.error("unhandledRejection:", reason);
+  sendRailwayLog("error", "Unhandled Rejection", { error: String(reason) });
+});
+
 app.listen(PORT, () => {
   console.log(`ReachDawg server running on port ${PORT}`);
+  sendRailwayLog("info", "Service Started", {
+    port: PORT,
+    merchant: BAKONG_MERCHANT_NAME,
+    tokenLoaded: Boolean(BAKONG_API_TOKEN)
+  });
 });
