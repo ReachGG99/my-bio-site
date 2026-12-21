@@ -8,6 +8,9 @@ const PORT = process.env.PORT || 3000;
 app.use(express.json());
 app.use(express.static("public"));
 
+// In-memory donation tracker (replace with DB/Redis in production)
+const donations = new Map();
+
 app.post("/api/donate", async (req, res) => {
   try {
     const rawAmount = Number(req.body?.amount);
@@ -44,10 +47,7 @@ app.post("/api/donate", async (req, res) => {
       accountId,
       merchantName,
       "Phnom Penh",
-      {
-        currency,
-        amount
-      }
+      { currency, amount }
     );
 
     const khqr = new BakongKHQR();
@@ -65,6 +65,13 @@ app.post("/api/donate", async (req, res) => {
       color: { dark: "#0b0f17", light: "#ffffff" }
     });
 
+    donations.set(response.data.md5, {
+      amount,
+      currency: currencyCode,
+      status: "pending",
+      createdAt: Date.now()
+    });
+
     res.json({
       currency: currencyCode,
       amount,
@@ -75,6 +82,26 @@ app.post("/api/donate", async (req, res) => {
     console.error(err);
     res.status(500).json({ error: "Failed to generate KHQR" });
   }
+});
+
+// Poll payment status by md5
+app.get("/api/donate/status/:md5", (req, res) => {
+  const record = donations.get(req.params.md5);
+  if (!record) {
+    return res.status(404).json({ status: "unknown" });
+  }
+  res.json({ status: record.status, amount: record.amount, currency: record.currency });
+});
+
+// Optional test/webhook endpoint to mark a donation completed
+app.post("/api/donate/confirm", (req, res) => {
+  const { md5 } = req.body || {};
+  const record = donations.get(md5);
+  if (!record) {
+    return res.status(404).json({ error: "Donation not found" });
+  }
+  record.status = "paid";
+  res.json({ ok: true, status: "paid" });
 });
 
 app.listen(PORT, "0.0.0.0", () => {
