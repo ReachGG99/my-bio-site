@@ -53,6 +53,7 @@
       font-size: 20px;
       background: linear-gradient(135deg, var(--accent), var(--accent-2));
       color: #071018;
+      flex-shrink: 0;
     }
     h1 { margin: 0; font-size: 1.25rem; }
     .bio { margin: 4px 0 0; color: var(--muted); font-size: 0.92rem; }
@@ -102,7 +103,7 @@
       background: rgba(255, 255, 255, 0.04);
       border: 1px solid var(--border);
     }
-    .qr-box img { border-radius: 12px; background: #fff; }
+    .qr-box img { border-radius: 12px; background: #fff; max-width: 100%; }
   </style>
 </head>
 <body>
@@ -118,12 +119,12 @@
     <div class="player">
       <div>
         <div class="track-title">Night Drive Loop</div>
-        <div class="track-sub" id="audioStatus">Tap play for audio</div>
+        <div class="track-sub" id="audioStatus">Starting audio...</div>
       </div>
-      <button id="playBtn" type="button">Play</button>
+      <button id="playBtn" type="button">Pause</button>
     </div>
-    <!-- Drop an mp3 into public/song.mp3 or swap src for a direct audio URL -->
-    <audio id="bgm" src="/song.mp3" loop preload="none"></audio>
+    <!-- Upload an mp3 named song.mp3 inside public/ -->
+    <audio id="bgm" src="/song.mp3" autoplay loop playsinline preload="auto"></audio>
 
     <div class="section">
       <div class="label">Donate via Bakong KHQR (USD)</div>
@@ -147,15 +148,38 @@
     const playBtn = document.getElementById("playBtn");
     const audioStatus = document.getElementById("audioStatus");
 
-    playBtn.addEventListener("click", async () => {
+    async function tryPlay() {
+      try {
+        await bgm.play();
+        playBtn.textContent = "Pause";
+        audioStatus.textContent = "Playing";
+        return true;
+      } catch {
+        playBtn.textContent = "Play";
+        audioStatus.textContent = "Tap anywhere to play";
+        return false;
+      }
+    }
+
+    // Try autoplaying immediately on page load
+    window.addEventListener("load", async () => {
+      const started = await tryPlay();
+      if (!started) {
+        // Fallback: start playing on the user's very first tap/click anywhere
+        const unlock = async () => {
+          await tryPlay();
+          document.removeEventListener("click", unlock);
+          document.removeEventListener("touchstart", unlock);
+        };
+        document.addEventListener("click", unlock, { once: true });
+        document.addEventListener("touchstart", unlock, { once: true });
+      }
+    });
+
+    playBtn.addEventListener("click", async (e) => {
+      e.stopPropagation();
       if (bgm.paused) {
-        try {
-          await bgm.play();
-          playBtn.textContent = "Pause";
-          audioStatus.textContent = "Playing";
-        } catch {
-          audioStatus.textContent = "Add public/song.mp3 first";
-        }
+        await tryPlay();
       } else {
         bgm.pause();
         playBtn.textContent = "Play";
@@ -173,17 +197,31 @@
     });
 
     document.getElementById("genBtn").addEventListener("click", async () => {
-      const res = await fetch("/api/donate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount: selectedAmt, currency: "USD" })
-      });
-      const data = await res.json();
-      if (!res.ok) return alert(data.error || "Error");
+      const btn = document.getElementById("genBtn");
+      btn.textContent = "Generating...";
+      btn.disabled = true;
 
-      document.getElementById("qrImg").src = data.qrDataUrl;
-      document.getElementById("qrMeta").textContent = `$${data.amount} · ref ${data.md5.slice(0, 8)}`;
-      document.getElementById("qrBox").style.display = "block";
+      try {
+        const res = await fetch("/api/donate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ amount: selectedAmt, currency: "USD" })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          alert(data.error || "Error generating KHQR");
+          return;
+        }
+
+        document.getElementById("qrImg").src = data.qrDataUrl;
+        document.getElementById("qrMeta").textContent = `$${data.amount} · ref ${data.md5.slice(0, 8)}`;
+        document.getElementById("qrBox").style.display = "block";
+      } catch {
+        alert("Network error. Check if Railway is running.");
+      } finally {
+        btn.textContent = "Generate KHQR";
+        btn.disabled = false;
+      }
     });
   </script>
 </body>
