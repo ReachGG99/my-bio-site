@@ -1,6 +1,6 @@
 import express from "express";
 import QRCode from "qrcode";
-import crypto from "crypto";
+import { BakongKHQR, khqrData, IndividualInfo } from "bakong-khqr";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -8,49 +8,63 @@ const PORT = process.env.PORT || 3000;
 app.use(express.json());
 app.use(express.static("public"));
 
-// Generate a KHQR payload / QR image on the backend so BAKONG_TOKEN stays private.
 app.post("/api/donate", async (req, res) => {
   try {
     const amount = Number(req.body?.amount);
-    const currency = req.body?.currency === "KHR" ? "KHR" : "USD";
+    const currencyCode = req.body?.currency === "KHR" ? "KHR" : "USD";
+    const currency =
+      currencyCode === "KHR" ? khqrData.currency.khr : khqrData.currency.usd;
 
     if (!Number.isFinite(amount) || amount <= 0) {
       return res.status(400).json({ error: "Invalid amount" });
     }
 
-    const token = process.env.BAKONG_TOKEN;
-    const accountId = process.env.BAKONG_ACCOUNT_ID || "your_account@bakong";
+    const accountId = process.env.BAKONG_ACCOUNT_ID;
     const merchantName = process.env.BAKONG_MERCHANT_NAME || "ReachDawg";
 
-    // Replace this payload builder with your Bakong Open API / khqr SDK call if needed.
-    const khqrPayload = JSON.stringify({
+    if (!accountId) {
+      return res
+        .status(400)
+        .json({ error: "Missing BAKONG_ACCOUNT_ID in Railway Variables" });
+    }
+
+    const individualInfo = new IndividualInfo(
       accountId,
       merchantName,
-      currency,
-      amount,
-      nonce: crypto.randomBytes(6).toString("hex")
-    });
+      "Phnom Penh",
+      {
+        currency,
+        amount
+      }
+    );
 
-    const md5 = crypto.createHash("md5").update(khqrPayload).digest("hex");
-    const qrDataUrl = await QRCode.toDataURL(khqrPayload, {
+    const khqr = new BakongKHQR();
+    const response = khqr.generateIndividual(individualInfo);
+
+    if (response.status.code !== 0 || !response.data?.qr) {
+      return res
+        .status(400)
+        .json({ error: response.status.message || "KHQR generation failed" });
+    }
+
+    const qrDataUrl = await QRCode.toDataURL(response.data.qr, {
       margin: 1,
       width: 260,
       color: { dark: "#0b0f17", light: "#ffffff" }
     });
 
-    // Optional: verify `token` is set before calling live Bakong check endpoints.
     res.json({
-      currency,
+      currency: currencyCode,
       amount,
-      md5,
-      hasToken: Boolean(token),
+      md5: response.data.md5,
       qrDataUrl
     });
   } catch (err) {
+    console.error(err);
     res.status(500).json({ error: "Failed to generate KHQR" });
   }
 });
 
-app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`Server running on port ${PORT}`);
 });
