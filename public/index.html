@@ -30,11 +30,29 @@
       padding: 20px;
       font-family: system-ui, -apple-system, sans-serif;
       color: var(--text);
-      background:
-        linear-gradient(180deg, rgba(5, 8, 15, 0.18), rgba(5, 8, 15, 0.34)),
-        url("/bg.gif") center / cover no-repeat fixed,
-        #070a10;
+      background: #070a10;
       overflow-x: hidden;
+    }
+
+    /* Full-screen looping MP4 background + light overlay */
+    .bg-video-wrap {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .bg-video-wrap video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .bg-video-wrap::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(5, 8, 15, 0.18), rgba(5, 8, 15, 0.34));
     }
 
     /* 5-7s opening intro: card drop + slide/fade-in buttons & boxes */
@@ -772,6 +790,10 @@
   </style>
 </head>
 <body>
+  <div class="bg-video-wrap" aria-hidden="true">
+    <video id="bgVideo" src="/bg.mp4" autoplay loop muted playsinline preload="auto"></video>
+  </div>
+
   <canvas id="snowCanvas" aria-hidden="true"></canvas>
 
   <button
@@ -939,6 +961,12 @@
       }, 120);
     });
 
+    const bgVideo = document.getElementById("bgVideo");
+    if (bgVideo) {
+      bgVideo.muted = true;
+      bgVideo.play().catch(() => {});
+    }
+
     const TIKTOK_VIDEO_ID = "";
     const tiktokWrap = document.getElementById("tiktokEmbedWrap");
     const tiktokIframe = document.getElementById("tiktokIframe");
@@ -1045,10 +1073,12 @@
     }
 
     window.addEventListener("load", async () => {
+      if (bgVideo) bgVideo.play().catch(() => {});
       const started = await tryPlay();
       if (!started) {
         const unlock = async () => {
           unlockPopCtx();
+          if (bgVideo) bgVideo.play().catch(() => {});
           await tryPlay();
           document.removeEventListener("click", unlock);
           document.removeEventListener("touchstart", unlock);
@@ -1403,240 +1433,4 @@
       thanksStatus.textContent = "Sending your note to Discord...";
 
       try {
-        const res = await fetch("/api/donate/note", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ md5, note })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          thanksStatus.textContent = data.error || "Note couldn't send yet.";
-          return;
-        }
-        noteAutoSent = true;
-        noteInput.disabled = true;
-        preNoteStatus.textContent = "Sent to Discord after payment!";
-        thanksStatus.textContent = "Note sent to Discord!";
-      } catch {
-        thanksStatus.textContent = "Network error sending note.";
-      }
-    }
-
-    function formatTimeLeft(ms) {
-      const totalSec = Math.max(0, Math.floor(ms / 1000));
-      const mins = Math.floor(totalSec / 60);
-      const secs = totalSec % 60;
-      return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
-    }
-
-    function startCountdown(expiresAt) {
-      clearInterval(countdownTimer);
-      const timerEl = document.getElementById("qrTimer");
-      const qrBox = document.getElementById("qrBox");
-      qrBox.classList.remove("is-expired");
-
-      const tick = () => {
-        const left = expiresAt - Date.now();
-        timerEl.classList.remove("expiring", "expired");
-
-        if (left <= 0) {
-          timerEl.textContent = "Expired";
-          timerEl.classList.add("expired");
-          qrBox.classList.add("is-expired");
-          document.getElementById("qrMeta").textContent = "QR expired · generate a new one";
-          stopPolling();
-          clearInterval(countdownTimer);
-          return;
-        }
-
-        timerEl.textContent = `${formatTimeLeft(left)} left`;
-        if (left <= 60_000) timerEl.classList.add("expiring");
-      };
-
-      tick();
-      countdownTimer = setInterval(tick, 1000);
-    }
-
-    function buildReceiptText(d) {
-      return [
-        "========================================",
-        "          LUY —  RECEIPT     ",
-        "========================================",
-        "Thank you for the Luy! Gamsahabnida",
-        `Recipient : ${d.merchantName || "ReachDawg"}`,
-        `Amount    : $${Number(d.amount).toFixed(2)} ${d.currency || "USD"}`,
-        `Status    : PAID`,
-        `Reference : ${d.md5 || "-"}`,
-        `Paid At   : ${new Date(d.paidAt || Date.now()).toLocaleString()}`,
-        "========================================"
-      ].join("\n");
-    }
-
-    function showThanks(amount, info = {}) {
-      if (thanked) return;
-      thanked = true;
-      stopPolling();
-      clearInterval(countdownTimer);
-
-      const qrBox = document.getElementById("qrBox");
-      qrBox.style.display = "none";
-      qrBox.classList.remove("is-expired");
-      document.getElementById("qrImg").removeAttribute("src");
-
-      const merged = {
-        ...(currentDonation || {}),
-        ...info,
-        amount: amount ?? info.amount ?? currentDonation?.amount ?? amountInput.value,
-        currency: info.currency ?? currentDonation?.currency ?? "USD",
-        merchantName: info.merchantName ?? currentDonation?.merchantName ?? "ReachDawg",
-        md5: info.md5 ?? currentDonation?.md5 ?? currentMd5 ?? "-",
-        paidAt: info.paidAt || Date.now()
-      };
-      currentDonation = merged;
-
-      document.getElementById("thanksDetail").textContent = `Received $${Number(merged.amount).toFixed(2)} · Som Luy complete.`;
-      document.getElementById("rcptMerchant").textContent = merged.merchantName;
-      document.getElementById("rcptAmount").textContent = `$${Number(merged.amount).toFixed(2)} ${merged.currency}`;
-      document.getElementById("rcptStatus").textContent = "PAID";
-      document.getElementById("rcptRef").textContent = merged.md5;
-      document.getElementById("rcptTime").textContent = new Date(merged.paidAt).toLocaleString();
-      document.getElementById("noteStatus").textContent = "";
-
-      document.getElementById("thanksBox").classList.add("active");
-      playThanksSound();
-      flushPendingNote(merged.md5);
-    }
-
-    function startAutoPolling(md5, expiresAt) {
-      stopPolling();
-      pollStartedAt = Date.now();
-
-      const runCheck = async () => {
-        if (thanked || !currentMd5 || currentMd5 !== md5) {
-          stopPolling();
-          return;
-        }
-        if (document.hidden) return;
-        if (Date.now() >= expiresAt || Date.now() - pollStartedAt >= MAX_AUTO_POLL_MS) {
-          stopPolling();
-          document.getElementById("qrMeta").textContent =
-            "Auto-check paused · generate a new QR to keep checking";
-          return;
-        }
-        try {
-          const st = await fetch(`/api/donate/status/${md5}?verify=1`, {
-            headers: { "x-verify-paid": "1" }
-          });
-          if (!st.ok) return;
-          const info = await st.json().catch(() => ({}));
-          if (info.status === "paid" || info.paid === true) {
-            stopPolling();
-            showThanks(info.amount ?? currentDonation?.amount, { ...info, md5 });
-          } else if (info.quotaExceeded) {
-            stopPolling();
-            document.getElementById("qrMeta").textContent =
-              "Daily Bakong limit hit · resets at 00:00 UTC";
-          }
-        } catch {}
-      };
-
-      runCheck();
-      pollTimer = setInterval(runCheck, POLL_INTERVAL_MS);
-    }
-
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden) {
-        stopPolling();
-      } else if (currentMd5 && !thanked && currentDonation && Date.now() < currentDonation.expiresAt) {
-        startAutoPolling(currentMd5, currentDonation.expiresAt);
-      }
-    });
-
-    document.getElementById("downloadReceiptBtn").addEventListener("click", () => {
-      if (!currentDonation) return;
-      playPopSound(660);
-      const text = buildReceiptText(currentDonation);
-      const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      const shortRef = String(currentDonation.md5 || "receipt").slice(0, 8);
-      a.href = url;
-      a.download = `som-luy-receipt-${shortRef}.txt`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-    });
-
-    const amountInput = document.getElementById("amountInput");
-    document.querySelectorAll(".preset").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        playPopSound(540);
-        document.querySelectorAll(".preset").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        amountInput.value = btn.dataset.amt;
-      });
-    });
-
-    amountInput.addEventListener("input", () => {
-      document.querySelectorAll(".preset").forEach((b) => b.classList.remove("active"));
-    });
-
-    document.getElementById("genBtn").addEventListener("click", async () => {
-      unlockPopCtx();
-      thanksAudio.load();
-      playPopSound(580);
-      const amount = Number(amountInput.value);
-      if (!Number.isFinite(amount) || amount < 0.01) {
-        alert("Minimum amount is $0.01");
-        return;
-      }
-
-      const btn = document.getElementById("genBtn");
-      btn.textContent = "Generating...";
-      btn.disabled = true;
-      thanked = false;
-      noteAutoSent = false;
-      noteInput.disabled = false;
-      stopPolling();
-      clearInterval(countdownTimer);
-      document.getElementById("thanksBox").classList.remove("active");
-
-      try {
-        const res = await fetch("/api/donate", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ amount, currency: "USD" })
-        });
-        const data = await res.json();
-        if (!res.ok) { alert(data.error || "Error generating KHQR"); return; }
-
-        currentMd5 = data.md5;
-        const expiresAt = data.expiresAt || (Date.now() + 15 * 60 * 1000);
-        const merchantName = data.merchantName || "ReachDawg";
-        currentDonation = {
-          md5: data.md5,
-          amount: data.amount,
-          currency: data.currency || "USD",
-          merchantName,
-          expiresAt
-        };
-
-        document.getElementById("khqrName").textContent = merchantName.toUpperCase();
-        document.getElementById("khqrAmount").textContent = `$${Number(data.amount).toFixed(2)} ${currentDonation.currency}`;
-        document.getElementById("qrImg").src = data.qrDataUrl;
-        document.getElementById("qrMeta").textContent = `Auto-checking Bakong · ref ${data.md5.slice(0, 8)}`;
-        document.getElementById("qrBox").style.display = "block";
-        startCountdown(expiresAt);
-        startAutoPolling(currentMd5, expiresAt);
-      } catch {
-        alert("Network error. Check if Railway is running.");
-      } finally {
-        btn.textContent = "Generate KHQR";
-        btn.disabled = false;
-      }
-    });
-  </script>
-</body>
-</html>
-
+        const res = await fetch("/
