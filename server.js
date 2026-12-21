@@ -43,7 +43,8 @@ app.post("/api/donate", async (req, res) => {
         .json({ error: "Missing BAKONG_ACCOUNT_ID in Railway Variables" });
     }
 
-    const expirationTimestamp = Date.now() + 15 * 60 * 1000;
+    const ttlMs = 15 * 60 * 1000;
+    const expirationTimestamp = Date.now() + ttlMs;
 
     const individualInfo = new IndividualInfo(
       accountId,
@@ -74,14 +75,19 @@ app.post("/api/donate", async (req, res) => {
     donations.set(response.data.md5, {
       amount,
       currency: currencyCode,
+      merchantName,
       status: "pending",
-      createdAt: Date.now()
+      createdAt: Date.now(),
+      expiresAt: expirationTimestamp,
+      paidAt: null
     });
 
     res.json({
       currency: currencyCode,
       amount,
+      merchantName,
       md5: response.data.md5,
+      expiresAt: expirationTimestamp,
       qrDataUrl
     });
   } catch (err) {
@@ -99,7 +105,10 @@ app.get("/api/donate/status/:md5", (req, res) => {
   res.json({
     status: record.status,
     amount: record.amount,
-    currency: record.currency
+    currency: record.currency,
+    merchantName: record.merchantName,
+    expiresAt: record.expiresAt,
+    paidAt: record.paidAt
   });
 });
 
@@ -111,7 +120,15 @@ app.post("/api/donate/confirm", (req, res) => {
     return res.status(404).json({ error: "Donation not found" });
   }
   record.status = "paid";
-  res.json({ ok: true, status: "paid" });
+  record.paidAt = record.paidAt || Date.now();
+  res.json({
+    ok: true,
+    status: "paid",
+    amount: record.amount,
+    currency: record.currency,
+    merchantName: record.merchantName,
+    paidAt: record.paidAt
+  });
 });
 
 app.listen(PORT, "0.0.0.0", () => {
