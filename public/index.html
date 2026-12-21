@@ -574,6 +574,11 @@
       clearInterval(pollTimer);
       clearInterval(countdownTimer);
 
+      const qrBox = document.getElementById("qrBox");
+      qrBox.style.display = "none";
+      qrBox.classList.remove("is-expired");
+      document.getElementById("qrImg").removeAttribute("src");
+
       const merged = {
         ...(currentDonation || {}),
         ...info,
@@ -584,9 +589,6 @@
         paidAt: info.paidAt || Date.now()
       };
       currentDonation = merged;
-
-      document.getElementById("qrTimer").textContent = "Paid";
-      document.getElementById("qrTimer").classList.remove("expiring", "expired");
 
       document.getElementById("thanksDetail").textContent = `Received $${Number(merged.amount).toFixed(2)} · Som Luy complete.`;
       document.getElementById("rcptMerchant").textContent = merged.merchantName;
@@ -671,11 +673,19 @@
         document.getElementById("qrBox").style.display = "block";
         startCountdown(expiresAt);
 
+        const md5ToPoll = currentMd5;
         pollTimer = setInterval(async () => {
+          if (thanked || Date.now() >= expiresAt) {
+            clearInterval(pollTimer);
+            return;
+          }
           try {
-            const st = await fetch(`/api/donate/status/${currentMd5}`);
+            const st = await fetch(`/api/donate/status/${md5ToPoll}`);
+            if (!st.ok) return;
             const info = await st.json();
-            if (info.status === "paid") showThanks(info.amount ?? data.amount, { ...info, md5: currentMd5 });
+            if (info.status === "paid" || info.paid === true) {
+              showThanks(info.amount ?? data.amount, { ...info, md5: md5ToPoll });
+            }
           } catch {}
         }, 2500);
       } catch {
