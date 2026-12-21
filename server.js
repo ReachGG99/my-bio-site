@@ -4,7 +4,7 @@ import QRCode from "qrcode";
 import { BakongKHQR, khqrData, IndividualInfo } from "bakong-khqr";
 
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: "64kb" }));
 app.use(express.static("public"));
 
 const PORT = process.env.PORT || 3000;
@@ -16,8 +16,36 @@ const BAKONG_API_URL = (process.env.BAKONG_API_URL || "https://api-bakong.nbc.go
 const DISCORD_PAID_WEBHOOK_URL = (process.env.DISCORD_PAID_WEBHOOK_URL || "").trim();
 const DISCORD_LOG_WEBHOOK_URL = (process.env.DISCORD_LOG_WEBHOOK_URL || "").trim();
 
+const BANK_CODES = {
+  aclb: "ACLEDA",
+  wing: "Wing Bank",
+  aba: "ABA Bank",
+  devb: "Bakong / Dev Bank",
+  amkb: "AMK",
+  sath: "Sathapana",
+  prnc: "Prince Bank",
+  cana: "Canadia Bank"
+};
+
+const MAX_DONATIONS = 2000;
 const donations = new Map();
 let logQueue = Promise.resolve();
+
+function cleanupDonations() {
+  const now = Date.now();
+  for (const [key, rec] of donations.entries()) {
+    if (now > rec.expiresAt + 30 * 60 * 1000) {
+      donations.delete(key);
+    }
+  }
+  while (donations.size > MAX_DONATIONS) {
+    const oldestKey = donations.keys().next().value;
+    if (!oldestKey) break;
+    donations.delete(oldestKey);
+  }
+}
+
+setInterval(cleanupDonations, 5 * 60 * 1000).unref();
 
 function enqueueWebhook(url, payload) {
   if (!url) return;
@@ -65,21 +93,24 @@ function sendRailwayLog(level, title, details = {}) {
 
 function extractPaymentMeta(txData, donation) {
   const d = txData && typeof txData === "object" ? txData : {};
+  const fromId = typeof d.fromAccountId === "string" ? d.fromAccountId.trim() : "";
+  const handle = fromId.includes("@") ? fromId.split("@")[0] : "";
+  const code = fromId.includes("@") ? fromId.split("@")[1].toLowerCase() : "";
+
   const senderName =
     d.senderName ||
     d.fromName ||
     d.payerName ||
     d.accountHolder ||
+    handle ||
     "Bakong Supporter";
 
   const bankName =
     d.bankName ||
     d.sourceBank ||
     d.institution ||
-    (typeof d.fromAccountId === "string" && d.fromAccountId.includes("@")
-      ? d.fromAccountId.split("@")[1].toUpperCase()
-      : null) ||
-    "Bakong / Partner Bank";
+    BANK_CODES[code] ||
+    (code ? code.toUpperCase() : "Bakong / Partner Bank");
 
   const txId =
     d.hash ||
@@ -92,20 +123,33 @@ function extractPaymentMeta(txData, donation) {
   const amountVal = d.amount ?? donation.amount;
   const currencyVal = d.currency || donation.currency;
 
-  return { senderName, bankName, txId, amountVal, currencyVal };
+  return { senderName, bankName, fromId, txId, amountVal, currencyVal };
 }
 
 function sendPaidAlert(donation, txData) {
   if (donation.discordSent) return;
   donation.discordSent = true;
 
-  const { senderName, bankName, txId, amountVal, currencyVal } = extractPaymentMeta(txData, donation);
+  const { senderName, bankName, fromId, txId, amountVal, currencyVal } = extractPaymentMeta(txData, donation);
   const formattedAmount =
     currencyVal === "KHR"
       ? `${Number(amountVal).toLocaleString("en-US")} ៛`
       : `$${Number(amountVal).toFixed(2)} USD`;
 
   const paidUnix = Math.floor((donation.paidAt || Date.now()) / 1000);
+
+  const fields = [
+    { name: "👤 Sender", value: `\`${senderName}\``, inline: true },
+    { name: "🏦 Bank", value: `\`${bankName}\``, inline: true },
+    { name: "💵 Amount", value: `**${formattedAmount}**`, inline: true },
+    { name: "🧾 Tx ID", value: `\`${txId}\``, inline: false },
+    { name: "🔑 MD5 Ref", value: `\`${donation.md5.slice(0, 12)}…\``, inline: true },
+    { name: "🕒 Date", value: `<t:${paidUnix}:F> (<t:${paidUnix}:R>)`, inline: true }
+  ];
+
+  if (fromId) {
+    fields.splice(2, 0, { name: "🪪 Account", value: `\`${fromId}\``, inline: false });
+  }
 
   enqueueWebhook(DISCORD_PAID_WEBHOOK_URL, {
     username: "ReachDawg Tip Jar",
@@ -115,14 +159,7 @@ function sendPaidAlert(donation, txData) {
         title: `💸 +${formattedAmount} received`,
         description: `✨ New tip landed on **reachdawg.devs.surf**`,
         color: 0x10b981,
-        fields: [
-          { name: "👤 Sender", value: `\`${senderName}\``, inline: true },
-          { name: "🏦 Bank", value: `\`${bankName}\``, inline: true },
-          { name: "💵 Amount", value: `**${formattedAmount}**`, inline: true },
-          { name: "🧾 Tx ID", value: `\`${txId}\``, inline: false },
-          { name: "🔑 MD5 Ref", value: `\`${donation.md5.slice(0, 12)}…\``, inline: true },
-          { name: "🕒 Date", value: `<t:${paidUnix}:F> (<t:${paidUnix}:R>)`, inline: true }
-        ],
+        fields,
         timestamp: new Date(donation.paidAt || Date.now()).toISOString(),
         footer: { text: `${donation.merchantName} • Bakong KHQR` }
       }
@@ -152,6 +189,7 @@ function generateKhqrPayload(info) {
 
 app.post("/api/donate", async (req, res) => {
   try {
+    cleanupDonations();
     const amount = Number(req.body?.amount);
     const currency = req.body?.currency === "KHR" ? "KHR" : "USD";
 
@@ -159,7 +197,7 @@ app.post("/api/donate", async (req, res) => {
       sendRailwayLog("error", "Missing BAKONG_ACCOUNT_ID", { route: "/api/donate" });
       return res.status(500).json({ error: "BAKONG_ACCOUNT_ID is not set in Railway variables." });
     }
-    if (!Number.isFinite(amount) || amount < 0.01) {
+    if (!Number.isFinite(amount) || amount < 0.01 || amount > 100000) {
       return res.status(400).json({ error: "Minimum amount is $0.01." });
     }
 
@@ -207,7 +245,8 @@ app.post("/api/donate", async (req, res) => {
       createdAt: Date.now(),
       expiresAt,
       paidAt: null,
-      discordSent: false
+      discordSent: false,
+      noteSent: false
     };
     donations.set(md5, record);
 
@@ -319,6 +358,42 @@ app.get("/api/donate/status/:md5", async (req, res) => {
       debug: "fetch_error"
     });
   }
+});
+
+app.post("/api/donate/note", (req, res) => {
+  const md5 = String(req.body?.md5 || "").trim();
+  const note = String(req.body?.note || "").replace(/\s+/g, " ").trim().slice(0, 140);
+
+  if (!md5 || !note) {
+    return res.status(400).json({ error: "Note is required." });
+  }
+
+  const donation = donations.get(md5);
+  if (!donation || donation.status !== "paid") {
+    return res.status(403).json({ error: "Payment not confirmed yet." });
+  }
+  if (donation.noteSent) {
+    return res.json({ ok: true, duplicate: true });
+  }
+
+  donation.noteSent = true;
+  enqueueWebhook(DISCORD_PAID_WEBHOOK_URL, {
+    username: "ReachDawg Tip Jar",
+    embeds: [
+      {
+        title: "💌 Supporter Note",
+        description: `“${note}”`,
+        color: 0x38bdf8,
+        fields: [
+          { name: "💵 Amount", value: `$${Number(donation.amount).toFixed(2)} ${donation.currency}`, inline: true },
+          { name: "🔑 Ref", value: `\`${md5.slice(0, 12)}\``, inline: true }
+        ],
+        timestamp: new Date().toISOString()
+      }
+    ]
+  });
+
+  return res.json({ ok: true });
 });
 
 process.on("uncaughtException", (err) => {
