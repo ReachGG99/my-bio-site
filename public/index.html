@@ -59,14 +59,11 @@
     @keyframes introCardDrop {
       0% {
         opacity: 0;
-        transform: translate3d(0, -110px, 0) scale(0.92);
+        transform: translate3d(0, -80px, 0) scale(0.95);
       }
-      55% {
+      60% {
         opacity: 1;
-        transform: translate3d(0, 18px, 0) scale(1.015);
-      }
-      78% {
-        transform: translate3d(0, -6px, 0) scale(0.995);
+        transform: translate3d(0, 10px, 0) scale(1.01);
       }
       100% {
         opacity: 1;
@@ -76,11 +73,7 @@
     @keyframes introSlideLeft {
       0% {
         opacity: 0;
-        transform: translate3d(-56px, 0, 0) scale(0.95);
-      }
-      70% {
-        opacity: 1;
-        transform: translate3d(8px, 0, 0) scale(1.01);
+        transform: translate3d(-40px, 0, 0) scale(0.97);
       }
       100% {
         opacity: 1;
@@ -90,11 +83,7 @@
     @keyframes introSlideRight {
       0% {
         opacity: 0;
-        transform: translate3d(56px, 0, 0) scale(0.95);
-      }
-      70% {
-        opacity: 1;
-        transform: translate3d(-8px, 0, 0) scale(1.01);
+        transform: translate3d(40px, 0, 0) scale(0.97);
       }
       100% {
         opacity: 1;
@@ -104,11 +93,7 @@
     @keyframes introFadeUp {
       0% {
         opacity: 0;
-        transform: translate3d(0, 34px, 0) scale(0.94);
-      }
-      75% {
-        opacity: 1;
-        transform: translate3d(0, -5px, 0) scale(1.015);
+        transform: translate3d(0, 24px, 0) scale(0.97);
       }
       100% {
         opacity: 1;
@@ -118,35 +103,32 @@
     @keyframes introFabDrop {
       0% {
         opacity: 0;
-        transform: translate3d(-40px, -60px, 0) scale(0.35) rotate(-35deg);
-      }
-      70% {
-        opacity: 1;
-        transform: translate3d(4px, 6px, 0) scale(1.12) rotate(6deg);
+        transform: translate3d(-24px, -36px, 0) scale(0.6);
       }
       100% {
         opacity: 1;
-        transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+        transform: translate3d(0, 0, 0) scale(1);
       }
     }
 
-    html.intro-ready .audio-fab {
-      animation: introFabDrop 1.2s cubic-bezier(0.22, 1.3, 0.36, 1) 0.15s both;
+    html.intro-ready .audio-fab,
+    html.intro-ready .fx-controls {
+      animation: introFabDrop 0.9s cubic-bezier(0.22, 1.2, 0.36, 1) 0.1s both;
     }
     html.intro-ready .card {
-      animation: introCardDrop 1.75s cubic-bezier(0.22, 1.2, 0.36, 1) 0.35s both;
+      animation: introCardDrop 1.4s cubic-bezier(0.22, 1.15, 0.36, 1) 0.25s both;
     }
     html.intro-ready .intro-item[data-from="left"] {
-      animation: introSlideLeft 1.15s cubic-bezier(0.22, 1.2, 0.36, 1) calc(var(--i, 0) * 580ms + 1150ms) both;
+      animation: introSlideLeft 0.95s cubic-bezier(0.22, 1.15, 0.36, 1) calc(var(--i, 0) * 320ms + 750ms) both;
     }
     html.intro-ready .intro-item[data-from="right"] {
-      animation: introSlideRight 1.15s cubic-bezier(0.22, 1.2, 0.36, 1) calc(var(--i, 0) * 580ms + 1150ms) both;
+      animation: introSlideRight 0.95s cubic-bezier(0.22, 1.15, 0.36, 1) calc(var(--i, 0) * 320ms + 750ms) both;
     }
     html.intro-ready .intro-item[data-from="up"] {
-      animation: introFadeUp 1.15s cubic-bezier(0.22, 1.2, 0.36, 1) calc(var(--i, 0) * 580ms + 1150ms) both;
+      animation: introFadeUp 0.95s cubic-bezier(0.22, 1.15, 0.36, 1) calc(var(--i, 0) * 320ms + 750ms) both;
     }
     .panel-pop .intro-item {
-      animation: introFadeUp 0.65s cubic-bezier(0.22, 1.25, 0.36, 1) calc(var(--i, 0) * 120ms) both;
+      animation: introFadeUp 0.55s cubic-bezier(0.22, 1.2, 0.36, 1) calc(var(--i, 0) * 90ms) both;
     }
 
     /* Darker dual-side chasing ocean cyan / royal blue / sky blue glow around #mainCard */
@@ -167,6 +149,10 @@
       height: 100vh;
       z-index: 30;
       pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    #snowCanvas.off {
+      opacity: 0;
     }
 
     /* Shared button animation foundation */
@@ -303,6 +289,37 @@
       50% { transform: scaleY(1); }
     }
 
+    /* Top-right FX toggles: Shake & Snow */
+    .fx-controls {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top));
+      right: max(14px, env(safe-area-inset-right));
+      z-index: 45;
+      display: flex;
+      gap: 8px;
+    }
+    .fx-btn {
+      border: 1px solid var(--border);
+      background: rgba(10, 14, 24, 0.56);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 8px 12px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.32);
+      transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+    }
+    .fx-btn.is-on {
+      color: #e0f2fe;
+      border-color: rgba(56, 189, 248, 0.65);
+      background: rgba(2, 132, 199, 0.25);
+      box-shadow: 0 0 12px rgba(8, 145, 178, 0.32);
+    }
+
     .card {
       position: relative;
       z-index: 20;
@@ -315,6 +332,8 @@
       border-radius: 26px;
       padding: 22px;
       overflow: hidden;
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
       box-shadow:
         0 0 18px rgba(8, 145, 178, 0.28),
         0 0 42px rgba(29, 78, 216, 0.22),
@@ -781,7 +800,7 @@
 
     @media (prefers-reduced-motion: reduce) {
       .tabs::before, .tabs::after, .tab-btn.active, .khqr-slip, button::after, .btn::after, .btn-ok::after, .open-pill::after,
-      .card::before, .avatar-btn::before, html.intro-ready .audio-fab, html.intro-ready .card, html.intro-ready .intro-item, .panel-pop .intro-item {
+      .card::before, .avatar-btn::before, html.intro-ready .audio-fab, html.intro-ready .fx-controls, html.intro-ready .card, html.intro-ready .intro-item, .panel-pop .intro-item {
         animation: none !important;
       }
     }
@@ -811,6 +830,11 @@
       <line class="mute-slash" x1="3" y1="3" x2="21" y2="21" stroke="#f87171" stroke-width="2.4" />
     </svg>
   </button>
+
+  <div class="fx-controls" role="group" aria-label="Visual effects toggles">
+    <button class="fx-btn is-on" id="shakeToggleBtn" type="button" aria-pressed="true">Shake: On</button>
+    <button class="fx-btn is-on" id="snowToggleBtn" type="button" aria-pressed="true">Snow: On</button>
+  </div>
 
   <main class="card" id="mainCard">
     <div class="header">
@@ -959,6 +983,48 @@
       setTimeout(enableIntro, 120);
     });
     setTimeout(enableIntro, 800);
+
+    const SHAKE_KEY = "reachdawg_shake_enabled";
+    const SNOW_KEY = "reachdawg_snow_enabled";
+    let shakeEnabled = localStorage.getItem(SHAKE_KEY) !== "0";
+    let snowEnabled = localStorage.getItem(SNOW_KEY) !== "0";
+
+    const shakeToggleBtn = document.getElementById("shakeToggleBtn");
+    const snowToggleBtn = document.getElementById("snowToggleBtn");
+    const snowCanvasEl = document.getElementById("snowCanvas");
+    const mainCardEl = document.getElementById("mainCard");
+
+    function syncFxButtons() {
+      shakeToggleBtn.textContent = shakeEnabled ? "Shake: On" : "Shake: Off";
+      shakeToggleBtn.classList.toggle("is-on", shakeEnabled);
+      shakeToggleBtn.setAttribute("aria-pressed", String(shakeEnabled));
+
+      snowToggleBtn.textContent = snowEnabled ? "Snow: On" : "Snow: Off";
+      snowToggleBtn.classList.toggle("is-on", snowEnabled);
+      snowToggleBtn.setAttribute("aria-pressed", String(snowEnabled));
+
+      snowCanvasEl.classList.toggle("off", !snowEnabled);
+      if (!shakeEnabled && mainCardEl) {
+        mainCardEl.classList.remove("is-jolting");
+        mainCardEl.style.removeProperty("--jolt");
+        mainCardEl.style.transform = "translate3d(0, 0, 0)";
+      }
+    }
+
+    syncFxButtons();
+
+    shakeToggleBtn.addEventListener("click", () => {
+      shakeEnabled = !shakeEnabled;
+      localStorage.setItem(SHAKE_KEY, shakeEnabled ? "1" : "0");
+      syncFxButtons();
+    });
+
+    snowToggleBtn.addEventListener("click", () => {
+      snowEnabled = !snowEnabled;
+      localStorage.setItem(SNOW_KEY, snowEnabled ? "1" : "0");
+      syncFxButtons();
+      window.dispatchEvent(new Event("reachdawg:snowchange"));
+    });
 
     const TIKTOK_VIDEO_ID = "";
     const tiktokWrap = document.getElementById("tiktokEmbedWrap");
@@ -1130,41 +1196,30 @@
       audioFab.addEventListener("pointercancel", finishDrag);
     })();
 
-    // Stronger timed combat tremor cues every ~4.5s (starts after 6.4s intro settles)
+    // Subtle timed box tremor every ~4.5s (never hides or removes the card)
     (() => {
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       const card = document.getElementById("mainCard");
       if (!card) return;
 
-      const INTRO_SETTLE_MS = 6400;
+      const INTRO_SETTLE_MS = 3200;
       const LOOP_MS = 4500;
       const CUES = [
-        [0, 620, 1.45],
-        [1800, 2350, 1.85],
-        [3300, 3850, 1.25]
+        [0, 340, 0.32],
+        [1800, 2120, 0.42],
+        [3300, 3580, 0.26]
       ];
 
       const style = document.createElement("style");
       style.textContent = `
         @keyframes reachCardShake {
           0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
-          18%  { transform: translate3d(calc(var(--jolt, 1) * -7.5px), calc(var(--jolt, 1) * 3.5px), 0) rotate(calc(var(--jolt, 1) * -1.05deg)); }
-          36%  { transform: translate3d(calc(var(--jolt, 1) * 8px), calc(var(--jolt, 1) * -3.5px), 0) rotate(calc(var(--jolt, 1) * 1.05deg)); }
-          54%  { transform: translate3d(calc(var(--jolt, 1) * -6px), calc(var(--jolt, 1) * -2.5px), 0) rotate(calc(var(--jolt, 1) * -0.75deg)); }
-          72%  { transform: translate3d(calc(var(--jolt, 1) * 5.5px), calc(var(--jolt, 1) * 2.5px), 0) rotate(calc(var(--jolt, 1) * 0.65deg)); }
-          88%  { transform: translate3d(calc(var(--jolt, 1) * -3px), calc(var(--jolt, 1) * 1px), 0) rotate(calc(var(--jolt, 1) * -0.35deg)); }
-        }
-        @keyframes reachLinkShake {
-          0%, 100% { transform: translate3d(0, 0, 0); }
-          25%  { transform: translate3d(calc(var(--jolt, 1) * -4.5px), calc(var(--jolt, 1) * 1px), 0); }
-          55%  { transform: translate3d(calc(var(--jolt, 1) * 4.5px), calc(var(--jolt, 1) * -1px), 0); }
-          80%  { transform: translate3d(calc(var(--jolt, 1) * -2.5px), 0, 0); }
+          20%  { transform: translate3d(calc(var(--jolt, 0.3) * -5px), calc(var(--jolt, 0.3) * 1.5px), 0) rotate(calc(var(--jolt, 0.3) * -0.45deg)); }
+          45%  { transform: translate3d(calc(var(--jolt, 0.3) * 5px), calc(var(--jolt, 0.3) * -1.5px), 0) rotate(calc(var(--jolt, 0.3) * 0.45deg)); }
+          72%  { transform: translate3d(calc(var(--jolt, 0.3) * -3px), calc(var(--jolt, 0.3) * 1px), 0) rotate(calc(var(--jolt, 0.3) * -0.25deg)); }
         }
         #mainCard.is-jolting {
-          animation: reachCardShake 95ms linear infinite !important;
-        }
-        #mainCard.is-jolting .link-card {
-          animation: reachLinkShake 95ms linear infinite !important;
+          animation: reachCardShake 140ms ease-in-out infinite !important;
         }
       `;
       document.head.appendChild(style);
@@ -1173,9 +1228,12 @@
       let jolting = false;
 
       function tick(now) {
-        const links = card.querySelectorAll(".link-card");
-
-        if (document.hidden || now < origin) {
+        if (!shakeEnabled || document.hidden || now < origin) {
+          if (jolting) {
+            jolting = false;
+            card.classList.remove("is-jolting");
+            card.style.removeProperty("--jolt");
+          }
           requestAnimationFrame(tick);
           return;
         }
@@ -1184,11 +1242,7 @@
         const activeCue = CUES.find(([start, end]) => t >= start && t <= end);
 
         if (activeCue) {
-          const strength = String(activeCue[2]);
-          card.style.setProperty("--jolt", strength);
-          links.forEach((el, i) => {
-            el.style.setProperty("--jolt", String(activeCue[2] * (0.75 + (i % 3) * 0.16)));
-          });
+          card.style.setProperty("--jolt", String(activeCue[2]));
           if (!jolting) {
             jolting = true;
             card.classList.add("is-jolting");
@@ -1197,7 +1251,6 @@
           jolting = false;
           card.classList.remove("is-jolting");
           card.style.removeProperty("--jolt");
-          links.forEach((el) => el.style.removeProperty("--jolt"));
         }
 
         requestAnimationFrame(tick);
@@ -1224,6 +1277,13 @@
       }
       resize();
       window.addEventListener("resize", resize);
+
+      window.addEventListener("reachdawg:snowchange", () => {
+        if (!snowEnabled) {
+          piles.length = 0;
+          ctx.clearRect(0, 0, w, h);
+        }
+      });
 
       for (let i = 0; i < 65; i++) {
         flakes.push({
@@ -1265,6 +1325,11 @@
       }, { passive: true });
 
       function tick() {
+        if (!snowEnabled) {
+          requestAnimationFrame(tick);
+          return;
+        }
+
         ctx.clearRect(0, 0, w, h);
         const targets = getSurfaceTargets();
         const khqrSlip = document.querySelector(".khqr-slip");
