@@ -289,7 +289,7 @@
       50% { transform: scaleY(1); }
     }
 
-    /* Top-right FX toggles: Shake & Snow */
+    /* Top-right FX toggle: Snow */
     .fx-controls {
       position: fixed;
       top: max(14px, env(safe-area-inset-top));
@@ -832,7 +832,6 @@
   </button>
 
   <div class="fx-controls" role="group" aria-label="Visual effects toggles">
-    <button class="fx-btn is-on" id="shakeToggleBtn" type="button" aria-pressed="true">Shake: On</button>
     <button class="fx-btn is-on" id="snowToggleBtn" type="button" aria-pressed="true">Snow: On</button>
   </div>
 
@@ -984,40 +983,21 @@
     });
     setTimeout(enableIntro, 800);
 
-    const SHAKE_KEY = "reachdawg_shake_enabled";
     const SNOW_KEY = "reachdawg_snow_enabled";
-    let shakeEnabled = localStorage.getItem(SHAKE_KEY) !== "0";
     let snowEnabled = localStorage.getItem(SNOW_KEY) !== "0";
 
-    const shakeToggleBtn = document.getElementById("shakeToggleBtn");
     const snowToggleBtn = document.getElementById("snowToggleBtn");
     const snowCanvasEl = document.getElementById("snowCanvas");
-    const mainCardEl = document.getElementById("mainCard");
 
     function syncFxButtons() {
-      shakeToggleBtn.textContent = shakeEnabled ? "Shake: On" : "Shake: Off";
-      shakeToggleBtn.classList.toggle("is-on", shakeEnabled);
-      shakeToggleBtn.setAttribute("aria-pressed", String(shakeEnabled));
-
       snowToggleBtn.textContent = snowEnabled ? "Snow: On" : "Snow: Off";
       snowToggleBtn.classList.toggle("is-on", snowEnabled);
       snowToggleBtn.setAttribute("aria-pressed", String(snowEnabled));
 
       snowCanvasEl.classList.toggle("off", !snowEnabled);
-      if (!shakeEnabled && mainCardEl) {
-        mainCardEl.classList.remove("is-jolting");
-        mainCardEl.style.removeProperty("--jolt");
-        mainCardEl.style.transform = "translate3d(0, 0, 0)";
-      }
     }
 
     syncFxButtons();
-
-    shakeToggleBtn.addEventListener("click", () => {
-      shakeEnabled = !shakeEnabled;
-      localStorage.setItem(SHAKE_KEY, shakeEnabled ? "1" : "0");
-      syncFxButtons();
-    });
 
     snowToggleBtn.addEventListener("click", () => {
       snowEnabled = !snowEnabled;
@@ -1194,69 +1174,6 @@
 
       audioFab.addEventListener("pointerup", finishDrag);
       audioFab.addEventListener("pointercancel", finishDrag);
-    })();
-
-    // Subtle timed box tremor every ~4.5s (never hides or removes the card)
-    (() => {
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-      const card = document.getElementById("mainCard");
-      if (!card) return;
-
-      const INTRO_SETTLE_MS = 3200;
-      const LOOP_MS = 4500;
-      const CUES = [
-        [0, 340, 0.32],
-        [1800, 2120, 0.42],
-        [3300, 3580, 0.26]
-      ];
-
-      const style = document.createElement("style");
-      style.textContent = `
-        @keyframes reachCardShake {
-          0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
-          20%  { transform: translate3d(calc(var(--jolt, 0.3) * -5px), calc(var(--jolt, 0.3) * 1.5px), 0) rotate(calc(var(--jolt, 0.3) * -0.45deg)); }
-          45%  { transform: translate3d(calc(var(--jolt, 0.3) * 5px), calc(var(--jolt, 0.3) * -1.5px), 0) rotate(calc(var(--jolt, 0.3) * 0.45deg)); }
-          72%  { transform: translate3d(calc(var(--jolt, 0.3) * -3px), calc(var(--jolt, 0.3) * 1px), 0) rotate(calc(var(--jolt, 0.3) * -0.25deg)); }
-        }
-        #mainCard.is-jolting {
-          animation: reachCardShake 140ms ease-in-out infinite !important;
-        }
-      `;
-      document.head.appendChild(style);
-
-      const origin = performance.now() + INTRO_SETTLE_MS;
-      let jolting = false;
-
-      function tick(now) {
-        if (!shakeEnabled || document.hidden || now < origin) {
-          if (jolting) {
-            jolting = false;
-            card.classList.remove("is-jolting");
-            card.style.removeProperty("--jolt");
-          }
-          requestAnimationFrame(tick);
-          return;
-        }
-
-        const t = (now - origin) % LOOP_MS;
-        const activeCue = CUES.find(([start, end]) => t >= start && t <= end);
-
-        if (activeCue) {
-          card.style.setProperty("--jolt", String(activeCue[2]));
-          if (!jolting) {
-            jolting = true;
-            card.classList.add("is-jolting");
-          }
-        } else if (jolting) {
-          jolting = false;
-          card.classList.remove("is-jolting");
-          card.style.removeProperty("--jolt");
-        }
-
-        requestAnimationFrame(tick);
-      }
-
-      requestAnimationFrame(tick);
     })();
 
     // Snowfall that piles onto buttons/card + wipes with mouse or touch, masked off KHQR slip
