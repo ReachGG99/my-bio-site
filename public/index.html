@@ -731,9 +731,77 @@
     }
     .gen { width: 100%; padding: 12px; font-size: 0.95rem; border-radius: 13px; }
 
+    @keyframes qrPopIn {
+      0% {
+        opacity: 0;
+        transform: translate3d(0, 22px, 0) scale(0.9);
+      }
+      65% {
+        opacity: 1;
+        transform: translate3d(0, -4px, 0) scale(1.02);
+      }
+      100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+    }
+
     .qr-box {
-      margin-top: 14px; text-align: center; display: none; padding: 14px;
-      border-radius: 18px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border);
+      position: relative;
+      margin-top: 14px;
+      text-align: center;
+      display: none;
+      padding: 14px;
+      border-radius: 18px;
+      background: rgba(8, 12, 22, 0.52);
+      border: 1.5px solid rgba(56, 189, 248, 0.45);
+      overflow: hidden;
+      box-shadow:
+        0 0 16px rgba(8, 145, 178, 0.34),
+        0 0 32px rgba(29, 78, 216, 0.22),
+        0 16px 38px rgba(0, 0, 0, 0.45);
+      transform-origin: center top;
+      will-change: transform, opacity;
+    }
+    .qr-box::before {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 260%;
+      height: 260%;
+      background: conic-gradient(
+        from 0deg,
+        transparent 0deg 16deg,
+        rgba(30, 58, 138, 0.95) 34deg,
+        rgba(29, 78, 216, 0.95) 60deg,
+        rgba(8, 145, 178, 0.96) 86deg,
+        rgba(56, 189, 248, 0.85) 108deg,
+        transparent 138deg 180deg,
+        rgba(15, 118, 110, 0.92) 202deg,
+        rgba(8, 145, 178, 0.98) 232deg,
+        rgba(3, 105, 161, 0.95) 260deg,
+        rgba(30, 58, 138, 0.88) 284deg,
+        transparent 316deg 360deg
+      );
+      -webkit-mask:
+        radial-gradient(farthest-side, transparent calc(100% - 5.5px), #000 calc(100% - 3.5px));
+      mask:
+        radial-gradient(farthest-side, transparent calc(100% - 5.5px), #000 calc(100% - 3.5px));
+      pointer-events: none;
+      z-index: 1;
+      animation: chaseOrbit 5.6s linear infinite, chasePulse 3s ease-in-out infinite;
+    }
+    .qr-box > * {
+      position: relative;
+      z-index: 2;
+    }
+    .qr-box.is-popping {
+      animation: qrPopIn 0.55s cubic-bezier(0.22, 1.25, 0.36, 1) both;
+    }
+    .qr-box.is-expired::before {
+      animation: none;
+      opacity: 0.15;
     }
     .qr-topbar {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -878,6 +946,7 @@
     @media (prefers-reduced-motion: reduce) {
       .tabs::before, .tabs::after, .tab-btn.active, .khqr-slip, button::after, .btn::after, .btn-ok::after, .open-pill::after,
       .card::before, .avatar-btn::before, .panel.active::after, .tab-box::before, .link-card::before,
+      .qr-box::before, .qr-box.is-popping,
       html.intro-ready .audio-fab, html.intro-ready .fx-controls, html.intro-ready .card, html.intro-ready .intro-item, .panel-pop .intro-item {
         animation: none !important;
       }
@@ -1569,7 +1638,7 @@
 
       const qrBox = document.getElementById("qrBox");
       qrBox.style.display = "none";
-      qrBox.classList.remove("is-expired");
+      qrBox.classList.remove("is-expired", "is-popping");
       document.getElementById("qrImg").removeAttribute("src");
 
       const merged = {
@@ -1687,7 +1756,13 @@
       document.getElementById("khqrAmount").textContent = `$${Number(data.amount).toFixed(2)} ${currentDonation.currency}`;
       document.getElementById("qrImg").src = data.qrDataUrl;
       document.getElementById("qrMeta").textContent = `Auto-checking Bakong · ref ${data.md5.slice(0, 8)}`;
-      document.getElementById("qrBox").style.display = "block";
+
+      const qrBox = document.getElementById("qrBox");
+      qrBox.style.display = "block";
+      qrBox.classList.remove("is-popping");
+      void qrBox.offsetWidth;
+      qrBox.classList.add("is-popping");
+
       startCountdown(expiresAt);
       startAutoPolling(currentMd5, expiresAt);
     }
