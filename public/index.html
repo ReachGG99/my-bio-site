@@ -197,6 +197,11 @@
       45%  { opacity: 0.85; }
       100% { transform: translateX(-100%); opacity: 0.2; }
     }
+    @keyframes cyanRunner {
+      0%   { transform: translateX(-120%); opacity: 0.25; }
+      50%  { opacity: 0.95; }
+      100% { transform: translateX(240%); opacity: 0.25; }
+    }
     @keyframes tabOrbitCW {
       0% {
         box-shadow:
@@ -525,8 +530,62 @@
         tabOrbitCW 2.2s ease-in-out infinite;
     }
 
-    .panel { display: none; margin-top: 16px; }
+    /* Shared cyan run-on track for EVERY tab panel */
+    .panel {
+      position: relative;
+      display: none;
+      margin-top: 16px;
+      padding-top: 10px;
+      border-radius: 18px;
+      overflow: hidden;
+    }
     .panel.active { display: block; }
+    .panel.active::before {
+      content: "";
+      position: relative;
+      display: block;
+      height: 3px;
+      width: 100%;
+      margin-bottom: 12px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      box-shadow: 0 0 10px rgba(8, 145, 178, 0.22);
+      overflow: hidden;
+    }
+    .panel.active::after {
+      content: "";
+      position: absolute;
+      top: 10px;
+      left: 0;
+      width: 44%;
+      height: 3px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, transparent, #38bdf8, #0891b2, #e0f2fe, transparent);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.85);
+      pointer-events: none;
+      animation: cyanRunner 2.8s ease-in-out infinite;
+    }
+
+    /* Subtle cyan run-on accent across boxes in all tabs */
+    .tab-box {
+      position: relative;
+      overflow: hidden;
+      border-radius: 16px;
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      background: rgba(8, 12, 22, 0.34);
+      box-shadow: 0 0 14px rgba(8, 145, 178, 0.12);
+    }
+    .tab-box::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 38%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.9), transparent);
+      pointer-events: none;
+      animation: cyanRunner 3.8s linear infinite;
+    }
 
     .links { display: grid; gap: 10px; }
     .link-card {
@@ -537,6 +596,18 @@
       border: 1px solid var(--border); border-radius: 16px; padding: 13px 15px;
       transition: 0.18s ease;
       will-change: transform;
+    }
+    .link-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 34%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.72), transparent);
+      opacity: 0.55;
+      pointer-events: none;
+      animation: cyanRunner 4.4s linear infinite;
     }
     .link-card:hover {
       background: var(--surface-hover);
@@ -596,8 +667,9 @@
     }
 
     .spotify-wrap {
-      border-radius: 16px; overflow: hidden; border: 1px solid var(--border);
+      border-radius: 16px; overflow: hidden; border: 1px solid rgba(56, 189, 248, 0.32);
       background: rgba(0, 0, 0, 0.2);
+      box-shadow: 0 0 14px rgba(8, 145, 178, 0.16);
     }
     .spotify-profile-row { margin-top: 10px; display: flex; justify-content: center; }
 
@@ -621,7 +693,7 @@
     }
     .input-row {
       display: flex; align-items: center; gap: 8px;
-      background: rgba(0, 0, 0, 0.22); border: 1px solid var(--border);
+      background: rgba(0, 0, 0, 0.22); border: 1px solid rgba(56, 189, 248, 0.28);
       border-radius: 13px; padding: 4px 12px; margin-bottom: 10px;
     }
     .input-row span { color: var(--muted); font-weight: 700; }
@@ -634,7 +706,7 @@
       padding: 12px;
       border-radius: 14px;
       background: rgba(8, 12, 20, 0.36);
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.22);
       text-align: left;
     }
     .note-input {
@@ -676,6 +748,7 @@
       justify-content: space-between;
       gap: 8px;
       margin-bottom: 10px;
+      padding: 12px 14px;
     }
     .lb-refresh {
       padding: 6px 11px;
@@ -899,7 +972,8 @@
 
     @media (prefers-reduced-motion: reduce) {
       .tabs::before, .tabs::after, .tab-btn.active, .khqr-slip, button::after, .btn::after, .btn-ok::after, .open-pill::after,
-      .card::before, .avatar-btn::before, html.intro-ready .audio-fab, html.intro-ready .fx-controls, html.intro-ready .card, html.intro-ready .intro-item, .panel-pop .intro-item {
+      .card::before, .avatar-btn::before, .panel.active::after, .tab-box::before, .link-card::before,
+      html.intro-ready .audio-fab, html.intro-ready .fx-controls, html.intro-ready .card, html.intro-ready .intro-item, .panel-pop .intro-item {
         animation: none !important;
       }
     }
@@ -997,7 +1071,7 @@
     </section>
 
     <section class="panel" id="tab-music">
-      <div class="spotify-wrap intro-item" data-from="up" style="--i:0">
+      <div class="spotify-wrap tab-box intro-item" data-from="up" style="--i:0">
         <iframe
           style="border-radius:12px"
           src="https://open.spotify.com/embed/playlist/3ZWsvWogzRpuNRxJa8JTK2?utm_source=generator&theme=0"
@@ -1014,20 +1088,22 @@
     </section>
 
     <section class="panel" id="tab-somluy">
-      <div class="label intro-item" data-from="left" style="--i:0">Som Luy 🥺 —  KHQR (USD, min $0.01)</div>
-      <div class="presets intro-item" data-from="right" style="--i:1">
-        <button class="preset" data-amt="0.01" type="button">$0.01</button>
-        <button class="preset" data-amt="0.10" type="button">$0.10</button>
-        <button class="preset active" data-amt="1" type="button">$1</button>
-        <button class="preset" data-amt="5" type="button">$5</button>
+      <div class="tab-box intro-item" data-from="left" style="--i:0; padding:12px; margin-bottom:10px;">
+        <div class="label">Som Luy 🥺 — KHQR (USD, min $0.01)</div>
+        <div class="presets">
+          <button class="preset" data-amt="0.01" type="button">$0.01</button>
+          <button class="preset" data-amt="0.10" type="button">$0.10</button>
+          <button class="preset active" data-amt="1" type="button">$1</button>
+          <button class="preset" data-amt="5" type="button">$5</button>
+        </div>
+
+        <div class="input-row" style="margin-bottom:0;">
+          <span>$</span>
+          <input id="amountInput" type="number" inputmode="decimal" min="0.01" step="0.01" value="1" placeholder="0.01 or higher" />
+        </div>
       </div>
 
-      <div class="input-row intro-item" data-from="left" style="--i:2">
-        <span>$</span>
-        <input id="amountInput" type="number" inputmode="decimal" min="0.01" step="0.01" value="1" placeholder="0.01 or higher" />
-      </div>
-
-      <div class="note-box intro-item" data-from="left" style="--i:2">
+      <div class="note-box tab-box intro-item" data-from="left" style="--i:2">
         <div class="label" style="margin-bottom:6px;">Display Name (Leaderboard)</div>
         <input class="note-input" id="donorNameInput" type="text" maxlength="24" placeholder="Your name or nickname..." />
         <label class="anon-row">
@@ -1036,7 +1112,7 @@
         </label>
       </div>
 
-      <div class="note-box intro-item" data-from="right" style="--i:3" id="preNoteBox">
+      <div class="note-box tab-box intro-item" data-from="right" style="--i:3" id="preNoteBox">
         <div class="label" style="margin-bottom:6px;">Note for Reach (saved now, sent after paid)</div>
         <input class="note-input" id="noteInput" type="text" maxlength="140" placeholder="Optional message for ReachDawg..." />
         <div class="note-status" id="preNoteStatus"></div>
@@ -1044,7 +1120,7 @@
 
       <button class="btn gen intro-item" data-from="up" style="--i:4" id="genBtn" type="button">Generate KHQR</button>
 
-      <div class="qr-box" id="qrBox">
+      <div class="qr-box tab-box" id="qrBox">
         <div class="qr-topbar">
           <div class="link-sub" id="qrMeta">Auto-checking Bakong...</div>
           <span class="timer-pill" id="qrTimer">15:00 left</span>
@@ -1077,7 +1153,7 @@
     </section>
 
     <section class="panel" id="tab-leaderboard">
-      <div class="lb-header intro-item" data-from="left" style="--i:0">
+      <div class="lb-header tab-box intro-item" data-from="left" style="--i:0">
         <div>
           <div class="link-title">Top Oy Luy</div>
           <div class="link-sub">Verified USER totals · Anonymous hidden</div>
