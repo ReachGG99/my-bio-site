@@ -444,7 +444,7 @@
     /* Tabs with dual-direction darker cyan/blue wave + orbiting glow */
     .tabs {
       position: relative;
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
       margin-top: 18px; padding: 4px; border-radius: 14px;
       background: rgba(0, 0, 0, 0.24);
       border: 1px solid rgba(56, 189, 248, 0.26);
@@ -486,12 +486,13 @@
       z-index: 2;
       border: 1px solid transparent;
       border-radius: 10px;
-      padding: 9px 6px;
-      font-size: 0.86rem;
+      padding: 9px 4px;
+      font-size: 0.79rem;
       font-weight: 650;
       color: var(--muted);
       background: transparent;
       cursor: pointer;
+      white-space: nowrap;
       transition: transform 0.18s ease, color 0.2s ease, border-color 0.2s ease;
     }
     .tab-btn:hover {
@@ -646,6 +647,20 @@
       font-size: 0.88rem;
       outline: none;
     }
+    .note-input:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .anon-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
     .note-status {
       margin-top: 6px;
       font-size: 0.78rem;
@@ -653,6 +668,90 @@
       min-height: 16px;
     }
     .gen { width: 100%; padding: 12px; font-size: 0.95rem; border-radius: 13px; }
+
+    /* Leaderboard tab */
+    .lb-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .lb-refresh {
+      padding: 6px 11px;
+      font-size: 0.78rem;
+      border-radius: 10px;
+    }
+    .lb-list {
+      display: grid;
+      gap: 8px;
+    }
+    .lb-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .lb-row.rank-1 {
+      border-color: rgba(250, 204, 21, 0.55);
+      background: rgba(250, 204, 21, 0.09);
+    }
+    .lb-row.rank-2 {
+      border-color: rgba(186, 230, 253, 0.45);
+    }
+    .lb-row.rank-3 {
+      border-color: rgba(251, 146, 60, 0.45);
+    }
+    .lb-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .lb-rank {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      font-size: 0.8rem;
+      font-weight: 800;
+      background: rgba(2, 132, 199, 0.22);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #e0f2fe;
+      flex-shrink: 0;
+    }
+    .lb-name {
+      font-size: 0.92rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .lb-count {
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+    .lb-amount {
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: #86efac;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+    .lb-empty {
+      text-align: center;
+      padding: 20px 14px;
+      border-radius: 14px;
+      background: rgba(0, 0, 0, 0.2);
+      border: 1px dashed var(--border);
+      color: var(--muted);
+      font-size: 0.86rem;
+    }
 
     .qr-box {
       margin-top: 14px; text-align: center; display: none; padding: 14px;
@@ -850,6 +949,7 @@
       <button class="tab-btn active" data-tab="links" type="button">Links</button>
       <button class="tab-btn" data-tab="music" type="button">Spotify</button>
       <button class="tab-btn" data-tab="somluy" type="button">Som Luy</button>
+      <button class="tab-btn" data-tab="leaderboard" type="button">Board</button>
     </div>
 
     <section class="panel active" id="tab-links">
@@ -927,6 +1027,15 @@
         <input id="amountInput" type="number" inputmode="decimal" min="0.01" step="0.01" value="1" placeholder="0.01 or higher" />
       </div>
 
+      <div class="note-box intro-item" data-from="left" style="--i:2">
+        <div class="label" style="margin-bottom:6px;">Display Name (Leaderboard)</div>
+        <input class="note-input" id="donorNameInput" type="text" maxlength="24" placeholder="Your name or nickname..." />
+        <label class="anon-row">
+          <input id="anonToggle" type="checkbox" />
+          Donate anonymously (hide from leaderboard)
+        </label>
+      </div>
+
       <div class="note-box intro-item" data-from="right" style="--i:3" id="preNoteBox">
         <div class="label" style="margin-bottom:6px;">Note for Reach (saved now, sent after paid)</div>
         <input class="note-input" id="noteInput" type="text" maxlength="140" placeholder="Optional message for ReachDawg..." />
@@ -964,6 +1073,19 @@
         </div>
         <div class="note-status" id="noteStatus" style="margin-top:8px; text-align:center;"></div>
         <button class="btn-ok" id="downloadReceiptBtn" type="button">Download Receipt (.txt)</button>
+      </div>
+    </section>
+
+    <section class="panel" id="tab-leaderboard">
+      <div class="lb-header intro-item" data-from="left" style="--i:0">
+        <div>
+          <div class="link-title">Top Som Luy Donors</div>
+          <div class="link-sub">Verified KHQR totals · Anonymous hidden</div>
+        </div>
+        <button class="btn lb-refresh" id="refreshBoardBtn" type="button">Refresh</button>
+      </div>
+      <div class="lb-list intro-item" data-from="up" style="--i:1" id="leaderboardList">
+        <div class="lb-empty">Loading leaderboard...</div>
       </div>
     </section>
 
@@ -1057,6 +1179,77 @@
       el.addEventListener("click", () => playPopSound(620));
     });
 
+    // Leaderboard renderer (safe textContent, no XSS)
+    const leaderboardList = document.getElementById("leaderboardList");
+    const refreshBoardBtn = document.getElementById("refreshBoardBtn");
+
+    function renderLeaderboard(rows) {
+      leaderboardList.textContent = "";
+      if (!Array.isArray(rows) || rows.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "lb-empty";
+        empty.textContent = "No named donations yet. Be the first on the board!";
+        leaderboardList.appendChild(empty);
+        return;
+      }
+
+      rows.forEach((entry, i) => {
+        const row = document.createElement("div");
+        row.className = `lb-row${i < 3 ? ` rank-${i + 1}` : ""}`;
+
+        const left = document.createElement("div");
+        left.className = "lb-left";
+
+        const rank = document.createElement("div");
+        rank.className = "lb-rank";
+        rank.textContent = String(i + 1);
+
+        const meta = document.createElement("div");
+        const nameEl = document.createElement("div");
+        nameEl.className = "lb-name";
+        nameEl.textContent = String(entry.name || "Donor");
+
+        const countEl = document.createElement("div");
+        const count = Number(entry.count) || 1;
+        countEl.className = "lb-count";
+        countEl.textContent = `${count} ${count === 1 ? "donation" : "donations"}`;
+
+        meta.append(nameEl, countEl);
+        left.append(rank, meta);
+
+        const amt = document.createElement("div");
+        amt.className = "lb-amount";
+        amt.textContent = `$${Number(entry.total || 0).toFixed(2)}`;
+
+        row.append(left, amt);
+        leaderboardList.appendChild(row);
+      });
+    }
+
+    async function loadLeaderboard() {
+      refreshBoardBtn.disabled = true;
+      try {
+        const res = await fetch("/api/leaderboard", { cache: "no-store" });
+        if (!res.ok) throw new Error("Failed");
+        const data = await res.json();
+        const rows = Array.isArray(data) ? data : data.entries;
+        renderLeaderboard(rows);
+      } catch {
+        leaderboardList.textContent = "";
+        const err = document.createElement("div");
+        err.className = "lb-empty";
+        err.textContent = "Could not load leaderboard right now.";
+        leaderboardList.appendChild(err);
+      } finally {
+        refreshBoardBtn.disabled = false;
+      }
+    }
+
+    refreshBoardBtn.addEventListener("click", () => {
+      playPopSound(560);
+      loadLeaderboard();
+    });
+
     const tabsBar = document.getElementById("tabsBar");
     const tabButtons = Array.from(document.querySelectorAll(".tab-btn"));
     let prevTabIndex = Math.max(0, tabButtons.findIndex((b) => b.classList.contains("active")));
@@ -1086,6 +1279,10 @@
         targetPanel.classList.add("active");
         void targetPanel.offsetWidth;
         targetPanel.classList.add("panel-pop");
+
+        if (btn.dataset.tab === "leaderboard") {
+          loadLeaderboard();
+        }
       });
     });
 
@@ -1113,6 +1310,7 @@
 
     window.addEventListener("load", async () => {
       enableIntro();
+      loadLeaderboard();
       const started = await tryPlay();
       if (!started) {
         const unlock = async () => {
@@ -1386,6 +1584,21 @@
     const KHQR_COOLDOWN_MS = 30_000;
     const COOLDOWN_STORAGE_KEY = "reachdawg_khqr_cooldown_until";
     const LAST_QR_STORAGE_KEY = "reachdawg_last_khqr";
+    const DONOR_NAME_KEY = "reachdawg_donor_name";
+
+    const donorNameInput = document.getElementById("donorNameInput");
+    const anonToggle = document.getElementById("anonToggle");
+
+    donorNameInput.value = localStorage.getItem(DONOR_NAME_KEY) || "";
+    donorNameInput.addEventListener("input", () => {
+      localStorage.setItem(DONOR_NAME_KEY, donorNameInput.value.replace(/\s+/g, " ").trim().slice(0, 24));
+    });
+    anonToggle.addEventListener("change", () => {
+      donorNameInput.disabled = anonToggle.checked;
+      donorNameInput.placeholder = anonToggle.checked
+        ? "Hidden from leaderboard"
+        : "Your name or nickname...";
+    });
 
     function stopPolling() {
       clearInterval(pollTimer);
@@ -1485,6 +1698,7 @@
       thanked = true;
       stopPolling();
       clearInterval(countdownTimer);
+      try { sessionStorage.removeItem(LAST_QR_STORAGE_KEY); } catch {}
 
       const qrBox = document.getElementById("qrBox");
       qrBox.style.display = "none";
@@ -1513,6 +1727,7 @@
       document.getElementById("thanksBox").classList.add("active");
       playThanksSound();
       flushPendingNote(merged.md5);
+      loadLeaderboard();
     }
 
     function startAutoPolling(md5, expiresAt) {
@@ -1662,6 +1877,11 @@
         return;
       }
 
+      const isAnonymous = anonToggle.checked;
+      const donorName = isAnonymous
+        ? ""
+        : donorNameInput.value.replace(/\s+/g, " ").trim().slice(0, 24);
+
       const btn = document.getElementById("genBtn");
       btn.textContent = "Generating...";
       btn.disabled = true;
@@ -1676,7 +1896,12 @@
         const res = await fetch("/api/donate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ amount, currency: "USD" })
+          body: JSON.stringify({
+            amount,
+            currency: "USD",
+            name: donorName,
+            anonymous: isAnonymous
+          })
         });
         const data = await res.json();
 
