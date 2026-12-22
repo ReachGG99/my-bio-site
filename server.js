@@ -1,5 +1,7 @@
 import express from "express";
 import crypto from "crypto";
+import fs from "fs";
+import path from "path";
 import QRCode from "qrcode";
 import { BakongKHQR, khqrData, IndividualInfo } from "bakong-khqr";
 
@@ -18,6 +20,9 @@ const ADMIN_CONFIRM_SECRET = (process.env.ADMIN_CONFIRM_SECRET || "").trim();
 const DISCORD_PAID_WEBHOOK_URL = (process.env.DISCORD_PAID_WEBHOOK_URL || "").trim();
 const DISCORD_LOG_WEBHOOK_URL = (process.env.DISCORD_LOG_WEBHOOK_URL || "").trim();
 
+const DATA_DIR = process.env.DATA_DIR || path.join(process.cwd(), "data");
+const STORE_FILE = path.join(DATA_DIR, "donations-store.json");
+
 const BANK_CODES = {
   aclb: "ACLEDA",
   wing: "Wing Bank",
@@ -32,6 +37,101 @@ const BANK_CODES = {
 const MAX_DONATIONS = 2000;
 const donations = new Map();
 let logQueue = Promise.resolve();
+let storeQueue = Promise.resolve();
+
+// Persistent leaderboard & idempotent md5 credit log
+function loadPersistentStore() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(STORE_FILE, "utf8"));
+    return {
+      creditedMd5s: Array.isArray(raw?.creditedMd5s) ? raw.creditedMd5s : [],
+      leaderboard: raw?.leaderboard && typeof raw.leaderboard === "object" ? raw.leaderboard : {}
+    };
+  } catch {
+    return { creditedMd5s: [], leaderboard: {} };
+  }
+}
+
+const initialStore = loadPersistentStore();
+const creditedMd5s = new Set(initialStore.creditedMd5s);
+const leaderboardMap = new Map(Object.entries(initialStore.leaderboard));
+
+function persistStoreSync() {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  const tmpPath = `${STORE_FILE}.${process.pid}.tmp`;
+  const payload = JSON.stringify(
+    {
+      creditedMd5s: Array.from(creditedMd5s).slice(-25000),
+      leaderboard: Object.fromEntries(leaderboardMap)
+    },
+    null,
+    2
+  );
+  fs.writeFileSync(tmpPath, payload, "utf8");
+  fs.renameSync(tmpPath, STORE_FILE);
+}
+
+function schedulePersistStore() {
+  storeQueue = storeQueue
+    .then(() => persistStoreSync())
+    .catch((err) => {
+      console.error("[store] failed to persist:", err?.message || err);
+    });
+}
+
+function sanitizeDonorName(raw) {
+  return String(raw || "")
+    .replace(/[\u0000-\u001F\u007F]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 24);
+}
+
+function toUsdCents(amount, currency) {
+  const num = Number(amount);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  // Leaderboard tracks USD totals cleanly; KHR fallback converts if ever used
+  if (currency === "KHR") return Math.round((num / 4000) * 100);
+  return Math.round(num * 100);
+}
+
+function finalizeDonationPaid(donation, txData, paidAtMs = Date.now()) {
+  if (!donation || !donation.md5) return false;
+
+  const wasAlreadyPaid = donation.status === "paid";
+  donation.status = "paid";
+  if (!donation.paidAt) donation.paidAt = paidAtMs;
+
+  const firstCredit = !creditedMd5s.has(donation.md5);
+  if (firstCredit) {
+    creditedMd5s.add(donation.md5);
+
+    const isAnonymous = Boolean(donation.anonymous);
+    const donorName = sanitizeDonorName(donation.donorName);
+    const cents = toUsdCents(txData?.amount ?? donation.amount, txData?.currency || donation.currency);
+
+    if (!isAnonymous && donorName && cents > 0) {
+      const key = donorName.toLowerCase();
+      const prev = leaderboardMap.get(key) || {
+        name: donorName,
+        totalCents: 0,
+        count: 0
+      };
+      leaderboardMap.set(key, {
+        name: prev.name || donorName,
+        totalCents: (Number(prev.totalCents) || 0) + cents,
+        count: (Number(prev.count) || 0) + 1
+      });
+    }
+
+    schedulePersistStore();
+  }
+
+  if (!wasAlreadyPaid || firstCredit) {
+    sendPaidAlert(donation, txData);
+  }
+  return firstCredit;
+}
 
 // Per-person (per-IP) KHQR cooldown & active QR reuse
 const KHQR_COOLDOWN_MS = Number(process.env.KHQR_COOLDOWN_MS || 30_000);
@@ -188,8 +288,9 @@ function extractPaymentMeta(txData, donation) {
   const handle = fromId.includes("@") ? fromId.split("@")[0] : "";
   const code = fromId.includes("@") ? fromId.split("@")[1].toLowerCase() : "";
 
+  const boardLabel = donation.anonymous || !donation.donorName ? "Anonymous" : donation.donorName;
   const senderName =
-    d.senderName || d.fromName || d.payerName || d.accountHolder || handle || "Bakong Supporter";
+    d.senderName || d.fromName || d.payerName || d.accountHolder || handle || boardLabel || "Bakong Supporter";
   const bankName =
     d.bankName || d.sourceBank || d.institution || BANK_CODES[code] || (code ? code.toUpperCase() : "Bakong / Partner Bank");
   const txId =
@@ -218,6 +319,7 @@ function sendPaidAlert(donation, txData) {
   const paidUnix = Math.floor((donation.paidAt || Date.now()) / 1000);
   const fields = [
     { name: "👤 Sender", value: `\`${senderName}\``, inline: true },
+    { name: "🏆 Board", value: `\`${donation.anonymous || !donation.donorName ? "Hidden (Anon)" : donation.donorName}\``, inline: true },
     { name: "🏦 Bank", value: `\`${bankName}\``, inline: true },
     { name: "💵 Amount", value: `**${formattedAmount}**`, inline: true },
     { name: "🧾 Tx ID", value: `\`${txId}\``, inline: false },
@@ -257,11 +359,27 @@ function generateKhqrPayload(info) {
   return null;
 }
 
+app.get("/api/leaderboard", (_req, res) => {
+  const entries = Array.from(leaderboardMap.values())
+    .filter((row) => row && row.name && Number(row.totalCents) > 0)
+    .sort((a, b) => Number(b.totalCents) - Number(a.totalCents))
+    .slice(0, 15)
+    .map((row) => ({
+      name: row.name,
+      total: Number((Number(row.totalCents) / 100).toFixed(2)),
+      count: Number(row.count) || 1
+    }));
+  res.json(entries);
+});
+
 app.post("/api/donate", async (req, res) => {
   try {
     cleanupDonations();
     const amount = Number(req.body?.amount);
     const currency = req.body?.currency === "KHR" ? "KHR" : "USD";
+    const rawName = sanitizeDonorName(req.body?.name);
+    const anonymous = Boolean(req.body?.anonymous) || !rawName;
+    const donorName = anonymous ? "" : rawName;
 
     if (!BAKONG_ACCOUNT_ID) {
       sendRailwayLog("error", "Missing BAKONG_ACCOUNT_ID", { route: "/api/donate" });
@@ -285,6 +403,10 @@ app.post("/api/donate", async (req, res) => {
         Number(existing.amount) === amount &&
         existing.currency === currency
       ) {
+        // Sync donor preference before locking on payment
+        existing.donorName = donorName;
+        existing.anonymous = anonymous;
+
         const retryAfterSec = Math.max(1, Math.ceil((KHQR_COOLDOWN_MS - (now - cooldownEntry.lastAt)) / 1000));
         return res.status(429).json({
           md5: existing.md5,
@@ -330,6 +452,8 @@ app.post("/api/donate", async (req, res) => {
       md5,
       amount,
       currency,
+      donorName,
+      anonymous,
       merchantName: BAKONG_MERCHANT_NAME,
       qrDataUrl,
       status: "pending",
@@ -361,7 +485,10 @@ app.get("/api/donate/status/:md5", async (req, res) => {
   const donation = donations.get(md5);
 
   if (!donation) return res.status(404).json({ error: "Donation not found." });
-  if (donation.status === "paid") return res.json(donation);
+  if (donation.status === "paid") {
+    finalizeDonationPaid(donation, null, donation.paidAt || Date.now());
+    return res.json(donation);
+  }
   if (Date.now() >= donation.expiresAt) {
     donation.status = "expired";
     return res.json(donation);
@@ -469,9 +596,7 @@ app.get("/api/donate/status/:md5", async (req, res) => {
       Boolean(data?.data);
 
     if (isPaid) {
-      donation.status = "paid";
-      donation.paidAt = Date.now();
-      sendPaidAlert(donation, data.data);
+      finalizeDonationPaid(donation, data.data, Date.now());
       return donation;
     }
 
@@ -510,13 +635,15 @@ app.post("/api/donate/confirm", (req, res) => {
   const donation = donations.get(md5);
   if (!donation) return res.status(404).json({ error: "Donation not found." });
 
-  donation.status = "paid";
-  donation.paidAt = Date.now();
-  sendPaidAlert(donation, {
-    senderName: req.body?.senderName || "Manual Admin Confirm",
-    bankName: req.body?.bankName || "Bakong",
-    hash: req.body?.txId || `MANUAL-${md5.slice(0, 8)}`
-  });
+  finalizeDonationPaid(
+    donation,
+    {
+      senderName: req.body?.senderName || "Manual Admin Confirm",
+      bankName: req.body?.bankName || "Bakong",
+      hash: req.body?.txId || `MANUAL-${md5.slice(0, 8)}`
+    },
+    Date.now()
+  );
   return res.json({ ok: true, donation });
 });
 
@@ -568,6 +695,7 @@ app.listen(PORT, () => {
     port: PORT,
     merchant: BAKONG_MERCHANT_NAME,
     tokenLoaded: Boolean(BAKONG_API_TOKEN),
-    cooldownMs: KHQR_COOLDOWN_MS
+    cooldownMs: KHQR_COOLDOWN_MS,
+    storeFile: STORE_FILE
   });
 });
