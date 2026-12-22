@@ -1479,7 +1479,7 @@
       if (noteAutoSent) return;
       const trimmed = noteInput.value.replace(/\s+/g, " ").trim();
       preNoteStatus.textContent = trimmed
-        ? "Saved locally · will send to Discord after payment"
+        ? "Saved locally · will send to Reach after payment"
         : "";
     });
 
@@ -1488,7 +1488,7 @@
       const note = noteInput.value.replace(/\s+/g, " ").trim().slice(0, 140);
       if (!note || !md5 || noteAutoSent) return;
 
-      thanksStatus.textContent = "Sending your note to Discord...";
+      thanksStatus.textContent = "Sending your note to Reach...";
 
       try {
         const res = await fetch("/api/donate/note", {
@@ -1503,8 +1503,8 @@
         }
         noteAutoSent = true;
         noteInput.disabled = true;
-        preNoteStatus.textContent = "Sent to Discord after payment!";
-        thanksStatus.textContent = "Note sent to Discord!";
+        preNoteStatus.textContent = "Sent to Reach after payment!";
+        thanksStatus.textContent = "Note sent to Reach!";
       } catch {
         thanksStatus.textContent = "Network error sending note.";
       }
