@@ -550,7 +550,7 @@
         </div>
       </div>
       <div class="thanks-box" id="thanksBox">
-        <div class="thanks-title">Thanks for Luy😳!</div>
+        <div class="thanks-title">Thanks for Luy😳, Gamsahabnida!</div>
         <div class="link-sub" id="thanksDetail" style="margin-top:6px;">Donation received.</div>
         <div class="receipt-card">
           <div class="receipt-row"><span class="receipt-key">Recipient</span><span class="receipt-val" id="rcptMerchant">ReachDawg</span></div>
@@ -822,7 +822,7 @@
         if (!res.ok) throw new Error("bad");
         const data = await res.json();
         latestBotStatus = data;
-        document.getElementById("discordBotState").textContent = data.online ? "Online · Railway" : "Offline";
+        document.getElementById("discordBotState").textContent = data.online ? "Online · DND" : "Offline";
         document.getElementById("botPing").textContent = typeof data.pingMs === "number" && data.pingMs >= 0 ? `${data.pingMs} ms` : "—";
         if (data.owner?.avatarUrl) document.getElementById("discordOwnerPfp").src = data.owner.avatarUrl;
         if (data.owner?.globalName || data.owner?.username) document.getElementById("discordOwnerName").textContent = data.owner.globalName || data.owner.username;
