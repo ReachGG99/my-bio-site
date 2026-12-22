@@ -442,7 +442,7 @@
     .receipt-row { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
     .receipt-row:last-child { border-bottom: 0; }
     .receipt-key { color: var(--muted); }
-    .receipt-val { font-weight: 650; text-align: right; word-break: break-all; }
+    .receipt-val { font-weight: 650; text-align: right; word-break: break-all; font-variant-numeric: tabular-nums; }
 
     .lightbox { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.85); display: none; place-items: center; padding: 20px; z-index: 50; cursor: zoom-out; }
     .lightbox.open { display: grid; }
@@ -630,7 +630,6 @@
       } catch {}
     }
 
-    // Louder button pop sound (clean peak so it doesn't clip)
     function playPopSound(pitch = 520) {
       try {
         unlockPopCtx();
@@ -712,7 +711,6 @@
       }
     });
 
-    // Drag/swipeable audio button + tap mute/unmute
     (() => {
       let dragging = false, moved = false, startX = 0, startY = 0, origX = 14, origY = 14;
       audioFab.addEventListener("pointerdown", (e) => {
@@ -744,7 +742,6 @@
       audioFab.addEventListener("pointercancel", finishDrag);
     })();
 
-    // Snowfall with piling + pointer wipe + KHQR slip mask
     (() => {
       const canvas = document.getElementById("snowCanvas");
       const ctx = canvas.getContext("2d");
@@ -812,9 +809,9 @@
       tick();
     })();
 
-    // Discord tab live poller
+    // Discord tab live poller + green cumulative HHH:MM:SS VC timer
     let latestBotStatus = null;
-    function formatDurationHms(ms) {
+    function formatTotalHms(ms) {
       const totalSec = Math.max(0, Math.floor(ms / 1000));
       const h = Math.floor(totalSec / 3600), m = Math.floor((totalSec % 3600) / 60), s = totalSec % 60;
       return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
@@ -835,9 +832,18 @@
     }
     setInterval(() => {
       if (!latestBotStatus) return;
-      if (latestBotStatus.startedAt) document.getElementById("botUptime").textContent = formatDurationHms(Date.now() - latestBotStatus.startedAt);
+      if (latestBotStatus.startedAt) document.getElementById("botUptime").textContent = formatTotalHms(Date.now() - latestBotStatus.startedAt);
       const vc = latestBotStatus.vc;
-      document.getElementById("botVcTimer").textContent = vc?.connected && vc?.joinedAt ? `${formatDurationHms(Date.now() - vc.joinedAt)} · ${vc.channelName || "VC"}` : "Not in VC";
+      const vcEl = document.getElementById("botVcTimer");
+      if (vc?.connected) {
+        const elapsedSinceSync = vc.syncedAt ? Math.max(0, Date.now() - vc.syncedAt) : 0;
+        const liveTotalMs = (vc.totalMs || 0) + elapsedSinceSync;
+        vcEl.style.color = "#4ade80";
+        vcEl.textContent = `${formatTotalHms(liveTotalMs)} · ${vc.channelName || "VC"}`;
+      } else {
+        vcEl.style.color = "";
+        vcEl.textContent = "Not in VC";
+      }
     }, 1000);
     pollBotStatus();
     setInterval(pollBotStatus, 10000);
