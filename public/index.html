@@ -110,7 +110,8 @@
     }
     .touch-pop { animation: touchBounce 0.28s cubic-bezier(0.22, 1.25, 0.36, 1); }
 
-    .bg-video-wrap { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+    .bg-video-wrap { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; transition: opacity 0.25s ease; }
+    .bg-video-wrap.off { opacity: 0; visibility: hidden; }
     .bg-video-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .bg-video-wrap::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5, 8, 15, 0.18), rgba(5, 8, 15, 0.34)); }
 
@@ -380,10 +381,10 @@
 <body>
   <div id="topLoader" class="top-loader loading" role="status" aria-live="polite">
     <span class="top-loader-dot"></span>
-    <span id="topLoaderText">Loading…</span>
+    <span id="topLoaderText">Loading background…</span>
   </div>
 
-  <div class="bg-video-wrap" aria-hidden="true"><img src="/bg.gif" alt="" /></div>
+  <div class="bg-video-wrap" id="bgWrap" aria-hidden="true"><img id="bgGif" src="/bg.gif" alt="" decoding="async" /></div>
   <canvas id="snowCanvas" aria-hidden="true"></canvas>
 
   <button class="audio-fab muted" id="audioFab" type="button" aria-label="Toggle background music" aria-pressed="false" title="Drag to move · Tap to mute/unmute">
@@ -395,6 +396,7 @@
   </button>
 
   <div class="fx-controls" role="group" aria-label="Visual effects toggles">
+    <button class="fx-btn is-on" id="bgToggleBtn" type="button" aria-pressed="true">BG: On</button>
     <button class="fx-btn is-on" id="themeToggleBtn" type="button" aria-pressed="false">Theme: Cyan</button>
     <button class="fx-btn is-on" id="snowToggleBtn" type="button" aria-pressed="true">Snow: On</button>
   </div>
@@ -442,7 +444,7 @@
 
     <section class="panel" id="tab-music">
       <div class="spotify-wrap tab-box intro-item" data-from="up" style="--i:0">
-        <iframe style="border-radius:12px" src="https://open.spotify.com/embed/playlist/3ZWsvWogzRpuNRxJa8JTK2?utm_source=generator&theme=0" width="100%" height="352" frameborder="0" allowfullscreen="" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+        <iframe id="spotifyIframe" style="border-radius:12px" src="https://open.spotify.com/embed/playlist/3ZWsvWogzRpuNRxJa8JTK2?utm_source=generator&theme=0" width="100%" height="352" frameborder="0" allowfullscreen="" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
       </div>
       <div class="spotify-profile-row intro-item" data-from="up" style="--i:1">
         <a class="btn" href="https://open.spotify.com/user/315gqh36kwm2lptts2atkyf4xexq?si=ffwpPCgUTDaTsS2LbPxU5A&utm_source=copy-link" target="_blank" rel="noopener">Open Spotify Profile ↗</a>
@@ -471,7 +473,7 @@
         <div class="khqr-slip">
           <div class="khqr-header">KHQR</div>
           <div class="khqr-meta"><div class="khqr-merchant" id="khqrName">REACHDAWG</div><div class="khqr-amount" id="khqrAmount">$1.00 USD</div></div>
-          <div class="khqr-body"><img id="qrImg" alt="Som Luy KHQR" /></div>
+          <div class="khqr-body"><img id="qrImg" alt="Som Luy KHQR" crossorigin="anonymous" /></div>
         </div>
         <button class="btn-ok" id="downloadQrBtn" type="button">Save KHQR Image</button>
       </div>
@@ -545,7 +547,7 @@
         toastHideTimer = setTimeout(() => topLoader.classList.remove("show"), durationMs);
       }
     }
-    showTopLoader("Loading…", "loading", 0);
+    showTopLoader("Loading background…", "loading", 0);
 
     function pulseTouchTarget(el) {
       if (!el || !el.classList) return;
@@ -568,6 +570,43 @@
     function enableIntro() { document.documentElement.classList.add("intro-ready"); }
     window.addEventListener("DOMContentLoaded", () => setTimeout(enableIntro, 120));
     setTimeout(enableIntro, 800);
+
+    const BG_KEY = "reachdawg_bg_enabled";
+    let bgEnabled = localStorage.getItem(BG_KEY) !== "0";
+    let bgReady = false;
+    const bgToggleBtn = document.getElementById("bgToggleBtn");
+    const bgWrapEl = document.getElementById("bgWrap");
+    const bgGifEl = document.getElementById("bgGif");
+
+    function syncBgUi() {
+      bgToggleBtn.textContent = bgEnabled ? "BG: On" : "BG: Off";
+      bgToggleBtn.classList.toggle("is-on", bgEnabled);
+      bgToggleBtn.setAttribute("aria-pressed", String(bgEnabled));
+      bgWrapEl.classList.toggle("off", !bgEnabled);
+    }
+    syncBgUi();
+
+    function markBgReady(label = "Loaded ✅") {
+      if (bgReady && label === "Loaded ✅") return;
+      bgReady = true;
+      showTopLoader(label, "loaded", 1800);
+    }
+    if (!bgEnabled) {
+      markBgReady("BG off · Ready ✅");
+    } else if (bgGifEl.complete && bgGifEl.naturalWidth > 0) {
+      (bgGifEl.decode ? bgGifEl.decode().catch(() => {}) : Promise.resolve()).then(() => markBgReady("Loaded ✅"));
+    } else {
+      bgGifEl.addEventListener("load", () => (bgGifEl.decode ? bgGifEl.decode().catch(() => {}) : Promise.resolve()).then(() => markBgReady("Loaded ✅")), { once: true });
+      bgGifEl.addEventListener("error", () => markBgReady("BG failed · Ready"), { once: true });
+    }
+
+    bgToggleBtn.addEventListener("click", () => {
+      bgEnabled = !bgEnabled;
+      localStorage.setItem(BG_KEY, bgEnabled ? "1" : "0");
+      syncBgUi();
+      playPopSound(540);
+      showTopLoader(bgEnabled ? "Background enabled" : "Background disabled", "loaded", 1300);
+    });
 
     const THEME_KEY = "reachdawg_theme";
     const themeToggleBtn = document.getElementById("themeToggleBtn");
@@ -649,6 +688,21 @@
 
     document.querySelectorAll("#tab-links .link-card").forEach((el) => el.addEventListener("click", () => playPopSound(620)));
 
+    const bgm = document.getElementById("bgm");
+    const audioFab = document.getElementById("audioFab");
+    function syncAudioUi() {
+      const isPlaying = !bgm.paused && !bgm.muted;
+      audioFab.classList.toggle("playing", isPlaying);
+      audioFab.classList.toggle("muted", !isPlaying);
+      audioFab.setAttribute("aria-pressed", String(isPlaying));
+    }
+    function stopSiteAudioForSpotify() {
+      if (!bgm.paused) bgm.pause();
+      bgm.muted = true;
+      syncAudioUi();
+      showTopLoader("Paused site song for Spotify", "loaded", 1500);
+    }
+
     const tabsBar = document.getElementById("tabsBar");
     const tabButtons = Array.from(document.querySelectorAll(".tab-btn"));
     let prevTabIndex = Math.max(0, tabButtons.findIndex((b) => b.classList.contains("active")));
@@ -669,17 +723,11 @@
         targetPanel.classList.add("active");
         void targetPanel.offsetWidth;
         targetPanel.classList.add("panel-pop");
+        if (btn.dataset.tab === "music") stopSiteAudioForSpotify();
       });
     });
+    document.getElementById("spotifyIframe").addEventListener("pointerdown", stopSiteAudioForSpotify);
 
-    const bgm = document.getElementById("bgm");
-    const audioFab = document.getElementById("audioFab");
-    function syncAudioUi() {
-      const isPlaying = !bgm.paused && !bgm.muted;
-      audioFab.classList.toggle("playing", isPlaying);
-      audioFab.classList.toggle("muted", !isPlaying);
-      audioFab.setAttribute("aria-pressed", String(isPlaying));
-    }
     async function tryPlay() {
       try { bgm.muted = false; await bgm.play(); syncAudioUi(); return true; }
       catch { syncAudioUi(); return false; }
@@ -687,7 +735,7 @@
     window.addEventListener("load", async () => {
       enableIntro();
       const started = await tryPlay();
-      setTimeout(() => { showTopLoader("Loaded ✅", "loaded", 1800); if (started) playPopSound(680); }, 320);
+      setTimeout(() => { if (bgReady) showTopLoader("Loaded ✅", "loaded", 1800); if (started) playPopSound(680); }, 320);
       if (!started) {
         const unlock = async () => { unlockPopCtx(); await tryPlay(); document.removeEventListener("click", unlock); document.removeEventListener("touchstart", unlock); };
         document.addEventListener("click", unlock, { once: true });
@@ -925,13 +973,94 @@
       else if (currentMd5 && !thanked && currentDonation && Date.now() < currentDonation.expiresAt) startAutoPolling(currentMd5, currentDonation.expiresAt);
     });
 
+    async function renderKhqrSlipBlob(qrSrc) {
+      const qrImgEl = document.getElementById("qrImg");
+      const merchant = (currentDonation?.merchantName || "REACHDAWG").toUpperCase();
+      const amountText = `$${Number(currentDonation?.amount || amountInput.value || 0).toFixed(2)} ${currentDonation?.currency || "USD"}`;
+
+      const loadImg = (src) => new Promise((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = src;
+      });
+
+      const qrBitmap = qrImgEl.complete && qrImgEl.naturalWidth > 0 ? qrImgEl : await loadImg(qrSrc);
+      const canvas = document.createElement("canvas");
+      canvas.width = 580;
+      canvas.height = 760;
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = "#e11d2e";
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(580, 0);
+      ctx.lineTo(580, 74);
+      ctx.lineTo(504, 100);
+      ctx.lineTo(0, 100);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "800 34px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("KHQR", 290, 52);
+
+      try {
+        const logo = await loadImg("/favicon.png");
+        ctx.drawImage(logo, 24, 22, 56, 56);
+      } catch {}
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#64748b";
+      ctx.font = "700 22px system-ui, -apple-system, sans-serif";
+      ctx.fillText(merchant, 36, 152);
+
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "800 40px system-ui, -apple-system, sans-serif";
+      ctx.fillText(amountText, 36, 202);
+
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.setLineDash([10, 8]);
+      ctx.beginPath();
+      ctx.moveTo(28, 236);
+      ctx.lineTo(552, 236);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.drawImage(qrBitmap, 110, 272, 360, 360);
+
+      ctx.fillStyle = "#64748b";
+      ctx.font = "600 18px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`Ref: ${String(currentDonation?.md5 || "reachdawg").slice(0, 16)}`, 290, 690);
+
+      return await new Promise((resolve, reject) => {
+        canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("toBlob failed"))), "image/png");
+      });
+    }
+
     document.getElementById("downloadQrBtn").addEventListener("click", async () => {
       const src = document.getElementById("qrImg").getAttribute("src");
       if (!src) return showTopLoader("No QR to save", "loaded", 1300);
       playPopSound(640);
-      const fileName = `khqr-${String(currentDonation?.md5 || "reachdawg").slice(0, 8)}.png`;
+      const refShort = String(currentDonation?.md5 || "reachdawg").slice(0, 8);
+      const slipFileName = `Khqr-${refShort}.png`;
+      const rawFileName = `khqr-${refShort}.png`;
       try {
-        const blob = await (await fetch(src)).blob();
+        let blob;
+        let fileName = slipFileName;
+        try {
+          blob = await renderKhqrSlipBlob(src);
+        } catch {
+          blob = await (await fetch(src)).blob();
+          fileName = rawFileName;
+        }
         const file = new File([blob], fileName, { type: "image/png" });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
           await navigator.share({ files: [file], title: "ReachDawg KHQR" });
@@ -943,7 +1072,7 @@
         a.href = url; a.download = fileName;
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1500);
-        showTopLoader("KHQR saved ✅", "loaded", 1500);
+        showTopLoader(`Saved ${fileName} ✅`, "loaded", 1600);
       } catch {
         window.open(src, "_blank", "noopener");
         showTopLoader("Opened QR — long press to save", "loaded", 2000);
