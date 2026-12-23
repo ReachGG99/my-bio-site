@@ -562,7 +562,6 @@
       pulseTouchTarget(target);
       if (target.id === "genBtn" && !target.disabled) showTopLoader("Generating KHQR…", "loading", 0);
       else if (target.id === "downloadQrBtn") showTopLoader("Saving KHQR…", "loading", 0);
-      else if (target.classList.contains("tab-btn")) showTopLoader(`${target.textContent.trim()} tab`, "loaded", 950);
       else if (target.classList.contains("preset")) showTopLoader(`Selected ${target.textContent.trim()}`, "loaded", 950);
       else if (target.classList.contains("link-card")) showTopLoader(`Opening ${target.querySelector(".link-title")?.textContent || "link"} ↗`, "loaded", 1200);
     }, { passive: true });
@@ -690,24 +689,54 @@
 
     const bgm = document.getElementById("bgm");
     const audioFab = document.getElementById("audioFab");
+    let audioUnlocked = false;
+    let pausedForSpotify = false;
+
     function syncAudioUi() {
       const isPlaying = !bgm.paused && !bgm.muted;
       audioFab.classList.toggle("playing", isPlaying);
       audioFab.classList.toggle("muted", !isPlaying);
       audioFab.setAttribute("aria-pressed", String(isPlaying));
     }
+    async function tryPlay() {
+      try {
+        bgm.muted = false;
+        await bgm.play();
+        audioUnlocked = true;
+        pausedForSpotify = false;
+        syncAudioUi();
+        return true;
+      } catch {
+        syncAudioUi();
+        return false;
+      }
+    }
     function stopSiteAudioForSpotify() {
+      if (!bgm.paused || !bgm.muted) pausedForSpotify = true;
       if (!bgm.paused) bgm.pause();
       bgm.muted = true;
       syncAudioUi();
       showTopLoader("Paused site song for Spotify", "loaded", 1500);
     }
+    async function resumeSiteAudioAfterSpotify() {
+      if (!pausedForSpotify) return;
+      pausedForSpotify = false;
+      if (audioUnlocked) {
+        const ok = await tryPlay();
+        if (ok) showTopLoader("Resumed site song ♪", "loaded", 1300);
+      }
+    }
 
     const tabsBar = document.getElementById("tabsBar");
     const tabButtons = Array.from(document.querySelectorAll(".tab-btn"));
     let prevTabIndex = Math.max(0, tabButtons.findIndex((b) => b.classList.contains("active")));
+    let activeTabName = tabButtons[prevTabIndex]?.dataset.tab || "links";
+
     tabButtons.forEach((btn, idx) => {
       btn.addEventListener("click", () => {
+        const targetTab = btn.dataset.tab;
+        if (targetTab === activeTabName) return;
+        activeTabName = targetTab;
         playPopSound(490);
         const goingRight = idx >= prevTabIndex;
         prevTabIndex = idx;
@@ -719,25 +748,23 @@
         tabsBar.classList.remove("wave-ltr", "wave-rtl");
         void tabsBar.offsetWidth;
         tabsBar.classList.add(goingRight ? "wave-ltr" : "wave-rtl");
-        const targetPanel = document.getElementById(`tab-${btn.dataset.tab}`);
+        const targetPanel = document.getElementById(`tab-${targetTab}`);
         targetPanel.classList.add("active");
         void targetPanel.offsetWidth;
         targetPanel.classList.add("panel-pop");
-        if (btn.dataset.tab === "music") stopSiteAudioForSpotify();
+        showTopLoader(`${btn.textContent.trim()} tab`, "loaded", 950);
+        if (targetTab === "music") stopSiteAudioForSpotify();
+        else resumeSiteAudioAfterSpotify();
       });
     });
     document.getElementById("spotifyIframe").addEventListener("pointerdown", stopSiteAudioForSpotify);
 
-    async function tryPlay() {
-      try { bgm.muted = false; await bgm.play(); syncAudioUi(); return true; }
-      catch { syncAudioUi(); return false; }
-    }
     window.addEventListener("load", async () => {
       enableIntro();
       const started = await tryPlay();
       setTimeout(() => { if (bgReady) showTopLoader("Loaded ✅", "loaded", 1800); if (started) playPopSound(680); }, 320);
       if (!started) {
-        const unlock = async () => { unlockPopCtx(); await tryPlay(); document.removeEventListener("click", unlock); document.removeEventListener("touchstart", unlock); };
+        const unlock = async () => { unlockPopCtx(); audioUnlocked = true; await tryPlay(); document.removeEventListener("click", unlock); document.removeEventListener("touchstart", unlock); };
         document.addEventListener("click", unlock, { once: true });
         document.addEventListener("touchstart", unlock, { once: true });
       }
@@ -762,8 +789,9 @@
         if (!dragging) return; dragging = false; audioFab.classList.remove("dragging");
         if (moved) return;
         unlockPopCtx();
+        pausedForSpotify = false;
         if (bgm.paused) await tryPlay();
-        else { bgm.muted = !bgm.muted; if (!bgm.muted && bgm.paused) await bgm.play().catch(() => {}); syncAudioUi(); }
+        else { bgm.muted = !bgm.muted; if (!bgm.muted && bgm.paused) await bgm.play().catch(() => {}); audioUnlocked = !bgm.muted; syncAudioUi(); }
       };
       audioFab.addEventListener("pointerup", finishDrag);
       audioFab.addEventListener("pointercancel", finishDrag);
