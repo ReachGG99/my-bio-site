@@ -71,10 +71,7 @@
                   border-color 0.25s ease,
                   box-shadow 0.25s ease;
     }
-    .top-loader.show {
-      transform: translate(-50%, 0) scale(1);
-      opacity: 1;
-    }
+    .top-loader.show { transform: translate(-50%, 0) scale(1); opacity: 1; }
     .top-loader.loading::after {
       content: "";
       position: absolute;
@@ -96,151 +93,62 @@
       box-shadow: 0 0 10px var(--light-blue);
       animation: topbarPulse 0.85s ease-in-out infinite;
     }
-    .top-loader.loaded .top-loader-dot {
-      background: #4ade80;
-      box-shadow: 0 0 12px #4ade80;
-      animation: none;
-    }
-    @keyframes topbarShimmer {
-      0% { transform: translateX(-100%); }
-      100% { transform: translateX(100%); }
-    }
-    @keyframes topbarPulse {
-      0%, 100% { transform: scale(0.8); opacity: 0.65; }
-      50% { transform: scale(1.25); opacity: 1; }
-    }
+    .top-loader.loaded .top-loader-dot { background: #4ade80; box-shadow: 0 0 12px #4ade80; animation: none; }
+    @keyframes topbarShimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+    @keyframes topbarPulse { 0%, 100% { transform: scale(0.8); opacity: 0.65; } 50% { transform: scale(1.25); opacity: 1; } }
     @keyframes topbarPop {
       0% { transform: translate(-50%, 0) scale(0.95); }
       60% { transform: translate(-50%, 0) scale(1.06); }
       100% { transform: translate(-50%, 0) scale(1); }
     }
 
-    .bg-video-wrap {
-      position: fixed;
-      inset: 0;
-      z-index: 0;
-      overflow: hidden;
-      pointer-events: none;
+    @keyframes touchBounce {
+      0%   { transform: scale(1); }
+      40%  { transform: scale(0.94); }
+      75%  { transform: scale(1.03); }
+      100% { transform: scale(1); }
     }
-    .bg-video-wrap img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
-    .bg-video-wrap::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(180deg, rgba(5, 8, 15, 0.18), rgba(5, 8, 15, 0.34));
-    }
+    .touch-pop { animation: touchBounce 0.28s cubic-bezier(0.22, 1.25, 0.36, 1); }
+
+    .bg-video-wrap { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+    .bg-video-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .bg-video-wrap::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5, 8, 15, 0.18), rgba(5, 8, 15, 0.34)); }
 
     @keyframes introCardDrop {
       0% { opacity: 0; transform: translate3d(0, -80px, 0) scale(0.95); }
       60% { opacity: 1; transform: translate3d(0, 10px, 0) scale(1.01); }
       100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
     }
-    @keyframes introSlideLeft {
-      0% { opacity: 0; transform: translate3d(-40px, 0, 0) scale(0.97); }
-      100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-    }
-    @keyframes introSlideRight {
-      0% { opacity: 0; transform: translate3d(40px, 0, 0) scale(0.97); }
-      100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-    }
-    @keyframes introFadeUp {
-      0% { opacity: 0; transform: translate3d(0, 24px, 0) scale(0.97); }
-      100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-    }
-    @keyframes introFabDrop {
-      0% { opacity: 0; transform: translate3d(-24px, -36px, 0) scale(0.6); }
-      100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-    }
+    @keyframes introSlideLeft { 0% { opacity: 0; transform: translate3d(-40px, 0, 0) scale(0.97); } 100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
+    @keyframes introSlideRight { 0% { opacity: 0; transform: translate3d(40px, 0, 0) scale(0.97); } 100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
+    @keyframes introFadeUp { 0% { opacity: 0; transform: translate3d(0, 24px, 0) scale(0.97); } 100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
+    @keyframes introFabDrop { 0% { opacity: 0; transform: translate3d(-24px, -36px, 0) scale(0.6); } 100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
 
-    html.intro-ready .audio-fab,
-    html.intro-ready .fx-controls {
-      animation: introFabDrop 0.9s cubic-bezier(0.22, 1.2, 0.36, 1) 0.1s both;
-    }
-    html.intro-ready .card {
-      animation: introCardDrop 1.4s cubic-bezier(0.22, 1.15, 0.36, 1) 0.25s both;
-    }
-    html.intro-ready .intro-item[data-from="left"] {
-      animation: introSlideLeft 0.95s cubic-bezier(0.22, 1.15, 0.36, 1) calc(var(--i, 0) * 260ms + 650ms) both;
-    }
-    html.intro-ready .intro-item[data-from="right"] {
-      animation: introSlideRight 0.95s cubic-bezier(0.22, 1.15, 0.36, 1) calc(var(--i, 0) * 260ms + 650ms) both;
-    }
-    html.intro-ready .intro-item[data-from="up"] {
-      animation: introFadeUp 0.95s cubic-bezier(0.22, 1.15, 0.36, 1) calc(var(--i, 0) * 260ms + 650ms) both;
-    }
-    .panel-pop .intro-item {
-      animation: introFadeUp 0.55s cubic-bezier(0.22, 1.2, 0.36, 1) calc(var(--i, 0) * 90ms) both;
-    }
+    html.intro-ready .audio-fab, html.intro-ready .fx-controls { animation: introFabDrop 0.9s cubic-bezier(0.22, 1.2, 0.36, 1) 0.1s both; }
+    html.intro-ready .card { animation: introCardDrop 1.4s cubic-bezier(0.22, 1.15, 0.36, 1) 0.25s both; }
+    html.intro-ready .intro-item[data-from="left"] { animation: introSlideLeft 0.95s cubic-bezier(0.22, 1.15, 0.36, 1) calc(var(--i, 0) * 260ms + 650ms) both; }
+    html.intro-ready .intro-item[data-from="right"] { animation: introSlideRight 0.95s cubic-bezier(0.22, 1.15, 0.36, 1) calc(var(--i, 0) * 260ms + 650ms) both; }
+    html.intro-ready .intro-item[data-from="up"] { animation: introFadeUp 0.95s cubic-bezier(0.22, 1.15, 0.36, 1) calc(var(--i, 0) * 260ms + 650ms) both; }
+    .panel-pop .intro-item { animation: introFadeUp 0.55s cubic-bezier(0.22, 1.2, 0.36, 1) calc(var(--i, 0) * 90ms) both; }
 
-    @keyframes chaseOrbit {
-      0%   { transform: translate3d(-50%, -50%, 0) rotate(0deg); }
-      100% { transform: translate3d(-50%, -50%, 0) rotate(360deg); }
-    }
-    @keyframes chasePulse {
-      0%, 100% { opacity: 0.72; }
-      50%      { opacity: 0.94; }
-    }
+    @keyframes chaseOrbit { 0% { transform: translate3d(-50%, -50%, 0) rotate(0deg); } 100% { transform: translate3d(-50%, -50%, 0) rotate(360deg); } }
+    @keyframes chasePulse { 0%, 100% { opacity: 0.72; } 50% { opacity: 0.94; } }
 
-    #snowCanvas {
-      position: fixed;
-      inset: 0;
-      width: 100vw;
-      height: 100vh;
-      z-index: 30;
-      pointer-events: none;
-      transition: opacity 0.25s ease;
-    }
+    #snowCanvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 30; pointer-events: none; transition: opacity 0.25s ease; }
     #snowCanvas.off { opacity: 0; }
 
-    button, .btn, .btn-ok, .open-pill {
-      position: relative;
-      overflow: hidden;
-      -webkit-tap-highlight-color: transparent;
-    }
+    button, .btn, .btn-ok, .open-pill { position: relative; overflow: hidden; -webkit-tap-highlight-color: transparent; }
     button::after, .btn::after, .btn-ok::after, .open-pill::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(
-        115deg,
-        transparent 20%,
-        rgba(var(--glow-rgb), 0.25) 48%,
-        rgba(var(--glow-rgb), 0.42) 52%,
-        transparent 80%
-      );
-      transform: translateX(-140%);
-      opacity: 0;
-      pointer-events: none;
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(115deg, transparent 20%, rgba(var(--glow-rgb), 0.25) 48%, rgba(var(--glow-rgb), 0.42) 52%, transparent 80%);
+      transform: translateX(-140%); opacity: 0; pointer-events: none;
     }
-    button:hover::after, .btn:hover::after, .btn-ok:hover::after, .open-pill:hover::after {
-      opacity: 1;
-      animation: btnSweepLTR 0.72s ease;
-    }
+    button:hover::after, .btn:hover::after, .btn-ok:hover::after, .open-pill:hover::after { opacity: 1; animation: btnSweepLTR 0.72s ease; }
     button:active, .btn:active, .btn-ok:active, .open-pill:active { transform: scale(0.96); }
-    @keyframes btnSweepLTR {
-      0%   { transform: translateX(-140%); }
-      100% { transform: translateX(140%); }
-    }
-    @keyframes waveBarLTR {
-      0%   { transform: translateX(-100%); opacity: 0.2; }
-      45%  { opacity: 0.85; }
-      100% { transform: translateX(100%); opacity: 0.2; }
-    }
-    @keyframes waveBarRTL {
-      0%   { transform: translateX(100%); opacity: 0.2; }
-      45%  { opacity: 0.85; }
-      100% { transform: translateX(-100%); opacity: 0.2; }
-    }
-    @keyframes cyanRunner {
-      0%   { transform: translateX(-120%); opacity: 0.25; }
-      50%  { opacity: 0.95; }
-      100% { transform: translateX(240%); opacity: 0.25; }
-    }
+    @keyframes btnSweepLTR { 0% { transform: translateX(-140%); } 100% { transform: translateX(140%); } }
+    @keyframes waveBarLTR { 0% { transform: translateX(-100%); opacity: 0.2; } 45% { opacity: 0.85; } 100% { transform: translateX(100%); opacity: 0.2; } }
+    @keyframes waveBarRTL { 0% { transform: translateX(100%); opacity: 0.2; } 45% { opacity: 0.85; } 100% { transform: translateX(-100%); opacity: 0.2; } }
+    @keyframes cyanRunner { 0% { transform: translateX(-120%); opacity: 0.25; } 50% { opacity: 0.95; } 100% { transform: translateX(240%); opacity: 0.25; } }
     @keyframes tabOrbitCW {
       0%   { box-shadow: 0 0 10px rgba(var(--glow-rgb), 0.55), 5px 0 16px rgba(2, 132, 199, 0.42), -3px -2px 12px rgba(29, 78, 216, 0.35); }
       50%  { box-shadow: 0 0 15px rgba(2, 132, 199, 0.65), -6px 0 18px rgba(var(--glow-rgb), 0.52), 3px 2px 13px rgba(29, 78, 216, 0.42); }
@@ -255,32 +163,15 @@
     @keyframes tabClickWaveRTL { 0% { background-position: 200% 50%; } 100% { background-position: 0% 50%; } }
 
     .audio-fab {
-      position: fixed;
-      top: max(14px, env(safe-area-inset-top));
-      left: max(14px, env(safe-area-inset-left));
-      z-index: 45;
-      width: 44px;
-      height: 44px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: rgba(10, 14, 24, 0.52);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      color: var(--text);
-      display: grid;
-      place-items: center;
-      cursor: grab;
-      touch-action: none;
-      user-select: none;
+      position: fixed; top: max(14px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); z-index: 45;
+      width: 44px; height: 44px; border-radius: 999px; border: 1px solid var(--border);
+      background: rgba(10, 14, 24, 0.52); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      color: var(--text); display: grid; place-items: center; cursor: grab; touch-action: none; user-select: none;
       box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35), 0 0 14px rgba(var(--glow-rgb), 0.25);
       transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease, box-shadow 0.2s ease;
     }
     .audio-fab.dragging { cursor: grabbing; transform: scale(1.06); }
-    .audio-fab:hover {
-      background: rgba(255, 255, 255, 0.14);
-      border-color: rgba(var(--glow-rgb), 0.75);
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38), 0 0 18px rgba(var(--glow-rgb), 0.45);
-    }
+    .audio-fab:hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(var(--glow-rgb), 0.75); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38), 0 0 18px rgba(var(--glow-rgb), 0.45); }
     .audio-fab svg { width: 20px; height: 20px; display: block; pointer-events: none; }
     .audio-fab .eq-bar { transform-origin: center bottom; transition: opacity 0.2s ease; }
     .audio-fab.playing .eq-1 { animation: eqBounce 0.9s ease-in-out infinite; }
@@ -290,60 +181,27 @@
     .audio-fab.muted .mute-slash { opacity: 1; }
     @keyframes eqBounce { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
 
-    .fx-controls {
-      position: fixed;
-      top: max(14px, env(safe-area-inset-top));
-      right: max(14px, env(safe-area-inset-right));
-      z-index: 45;
-      display: flex;
-      gap: 8px;
-    }
+    .fx-controls { position: fixed; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); z-index: 45; display: flex; gap: 8px; }
     .fx-btn {
-      border: 1px solid var(--border);
-      background: rgba(10, 14, 24, 0.56);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      color: var(--muted);
-      border-radius: 999px;
-      padding: 8px 12px;
-      font-size: 0.76rem;
-      font-weight: 700;
-      cursor: pointer;
-      user-select: none;
+      border: 1px solid var(--border); background: rgba(10, 14, 24, 0.56); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      color: var(--muted); border-radius: 999px; padding: 8px 12px; font-size: 0.76rem; font-weight: 700; cursor: pointer; user-select: none;
       box-shadow: 0 8px 22px rgba(0, 0, 0, 0.32);
     }
-    .fx-btn.is-on {
-      color: #e0f2fe;
-      border-color: rgba(var(--glow-rgb), 0.65);
-      background: rgba(var(--glow-rgb), 0.25);
-      box-shadow: 0 0 12px rgba(var(--glow-rgb), 0.32);
-    }
+    .fx-btn.is-on { color: #e0f2fe; border-color: rgba(var(--glow-rgb), 0.65); background: rgba(var(--glow-rgb), 0.25); box-shadow: 0 0 12px rgba(var(--glow-rgb), 0.32); }
 
     .card {
-      position: relative;
-      z-index: 20;
-      width: 100%;
-      max-width: 440px;
-      background: var(--card);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      border: 1.5px solid rgba(56, 189, 248, 0.38);
-      border-radius: 26px;
-      padding: 22px;
-      overflow: hidden;
+      position: relative; z-index: 20; width: 100%; max-width: 440px; background: var(--card);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1.5px solid rgba(56, 189, 248, 0.38);
+      border-radius: 26px; padding: 22px; overflow: hidden;
       box-shadow: 0 0 18px rgba(var(--glow-rgb), 0.28), 0 0 42px rgba(29, 78, 216, 0.22), 0 24px 64px rgba(0, 0, 0, 0.45), inset 0 0 16px rgba(var(--glow-rgb), 0.14);
       will-change: transform;
     }
     .card::before {
-      content: "";
-      position: absolute;
-      top: 50%; left: 50%; width: 260%; height: 260%;
+      content: ""; position: absolute; top: 50%; left: 50%; width: 260%; height: 260%;
       background: conic-gradient(from 0deg, transparent 0deg 16deg, rgba(30,58,138,0.95) 34deg, rgba(29,78,216,0.95) 60deg, rgba(var(--glow-rgb),0.92) 86deg, rgba(2,132,199,0.72) 108deg, transparent 138deg 180deg, rgba(15,118,110,0.92) 202deg, rgba(var(--glow-rgb),0.95) 232deg, rgba(3,105,161,0.95) 260deg, rgba(30,58,138,0.85) 284deg, transparent 316deg 360deg);
       -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 6.5px), #000 calc(100% - 4px));
       mask: radial-gradient(farthest-side, transparent calc(100% - 6.5px), #000 calc(100% - 4px));
-      pointer-events: none;
-      z-index: 2;
-      animation: chaseOrbit 6.8s linear infinite, chasePulse 3.2s ease-in-out infinite;
+      pointer-events: none; z-index: 2; animation: chaseOrbit 6.8s linear infinite, chasePulse 3.2s ease-in-out infinite;
     }
     .card > * { position: relative; z-index: 3; }
     @media (min-width: 900px) { .card { max-width: 520px; padding: 28px; } }
@@ -351,10 +209,8 @@
     .header { display: flex; align-items: center; gap: 14px; }
     @keyframes pfpChaseSpin { 0% { transform: translate3d(-50%, -50%, 0) rotate(0deg); } 100% { transform: translate3d(-50%, -50%, 0) rotate(360deg); } }
     .avatar-btn {
-      position: relative; padding: 3px; border: 0; background: rgba(8, 12, 22, 0.65);
-      cursor: zoom-in; border-radius: 22px; flex-shrink: 0; overflow: hidden;
-      box-shadow: 0 0 14px rgba(var(--glow-rgb), 0.35), 0 10px 24px rgba(0, 0, 0, 0.38);
-      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      position: relative; padding: 3px; border: 0; background: rgba(8, 12, 22, 0.65); cursor: zoom-in; border-radius: 22px; flex-shrink: 0; overflow: hidden;
+      box-shadow: 0 0 14px rgba(var(--glow-rgb), 0.35), 0 10px 24px rgba(0, 0, 0, 0.38); transition: transform 0.2s ease, box-shadow 0.2s ease;
     }
     .avatar-btn::before {
       content: ""; position: absolute; top: 50%; left: 50%; width: 240%; height: 240%;
@@ -367,13 +223,8 @@
     .bio { margin: 4px 0 0; color: var(--muted); font-size: 0.9rem; line-height: 1.35; }
 
     .tabs {
-      position: relative;
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
-      margin-top: 18px; padding: 4px; border-radius: 14px;
-      background: rgba(0, 0, 0, 0.24);
-      border: 1px solid rgba(56, 189, 248, 0.26);
-      overflow: hidden;
-      box-shadow: 0 0 12px rgba(var(--glow-rgb), 0.16);
+      position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 18px; padding: 4px; border-radius: 14px;
+      background: rgba(0, 0, 0, 0.24); border: 1px solid rgba(56, 189, 248, 0.26); overflow: hidden; box-shadow: 0 0 12px rgba(var(--glow-rgb), 0.16);
     }
     .tabs::before, .tabs::after {
       content: ""; position: absolute; left: 0; right: 0; height: 2px; pointer-events: none; z-index: 3;
@@ -385,18 +236,13 @@
     .tabs.wave-rtl::after { animation: waveBarRTL 0.65s ease-out 1, waveBarRTL 2.4s linear infinite 0.65s; }
 
     .tab-btn {
-      position: relative; z-index: 2; border: 1px solid transparent; border-radius: 10px;
-      padding: 9px 4px; font-size: 0.76rem; font-weight: 650; color: var(--muted);
-      background: transparent; cursor: pointer; white-space: nowrap;
-      transition: transform 0.18s ease, color 0.2s ease, border-color 0.2s ease;
+      position: relative; z-index: 2; border: 1px solid transparent; border-radius: 10px; padding: 9px 4px; font-size: 0.76rem; font-weight: 650;
+      color: var(--muted); background: transparent; cursor: pointer; white-space: nowrap; transition: transform 0.18s ease, color 0.2s ease, border-color 0.2s ease;
     }
     .tab-btn:hover { color: #bae6fd; border-color: rgba(56, 189, 248, 0.35); box-shadow: 0 0 10px rgba(var(--glow-rgb), 0.28); }
     .tab-btn.active {
-      color: #e0f2fe;
-      background: linear-gradient(110deg, var(--cyan) 0%, var(--accent) 38%, var(--deep-blue) 55%, var(--accent) 72%, var(--cyan) 100%);
-      background-size: 200% 100%;
-      border-color: rgba(56, 189, 248, 0.55);
-      animation: tabOrbitCW 2.2s ease-in-out infinite, tabOrbitCCW 2.2s ease-in-out infinite;
+      color: #e0f2fe; background: linear-gradient(110deg, var(--cyan) 0%, var(--accent) 38%, var(--deep-blue) 55%, var(--accent) 72%, var(--cyan) 100%);
+      background-size: 200% 100%; border-color: rgba(56, 189, 248, 0.55); animation: tabOrbitCW 2.2s ease-in-out infinite, tabOrbitCCW 2.2s ease-in-out infinite;
     }
     .tab-btn.wave-burst-ltr { animation: tabClickWaveLTR 0.7s ease-out 1, tabOrbitCW 2.2s ease-in-out infinite; }
     .tab-btn.wave-burst-rtl { animation: tabClickWaveRTL 0.7s ease-out 1, tabOrbitCW 2.2s ease-in-out infinite; }
@@ -414,26 +260,22 @@
     }
 
     .tab-box {
-      position: relative; overflow: hidden; border-radius: 16px;
-      border: 1px solid rgba(56, 189, 248, 0.24); background: rgba(8, 12, 22, 0.34);
-      box-shadow: 0 0 14px rgba(var(--glow-rgb), 0.12);
+      position: relative; overflow: hidden; border-radius: 16px; border: 1px solid rgba(56, 189, 248, 0.24);
+      background: rgba(8, 12, 22, 0.34); box-shadow: 0 0 14px rgba(var(--glow-rgb), 0.12);
     }
     .tab-box::before {
       content: ""; position: absolute; top: 0; left: 0; width: 38%; height: 2px;
-      background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.9), transparent);
-      pointer-events: none; animation: cyanRunner 3.8s linear infinite;
+      background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.9), transparent); pointer-events: none; animation: cyanRunner 3.8s linear infinite;
     }
 
     .links { display: grid; gap: 10px; }
     .link-card {
       position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      text-decoration: none; color: var(--text); background: var(--surface);
-      border: 1px solid var(--border); border-radius: 16px; padding: 13px 15px; transition: 0.18s ease;
+      text-decoration: none; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 13px 15px; transition: 0.18s ease;
     }
     .link-card::before {
       content: ""; position: absolute; top: 0; left: 0; width: 34%; height: 2px;
-      background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.72), transparent);
-      opacity: 0.55; pointer-events: none; animation: cyanRunner 4.4s linear infinite;
+      background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.72), transparent); opacity: 0.55; pointer-events: none; animation: cyanRunner 4.4s linear infinite;
     }
     .link-card:hover { background: var(--surface-hover); border-color: rgba(56, 189, 248, 0.45); transform: translateY(-1px); }
     .link-left { display: flex; flex-direction: column; gap: 2px; }
@@ -444,23 +286,18 @@
       color: #bae6fd; border-radius: 9px; padding: 5px 10px; font-size: 0.76rem; font-weight: 650; flex-shrink: 0;
     }
 
-    .tiktok-wrap {
-      margin-top: 12px; border-radius: 16px; overflow: hidden;
-      border: 1px solid var(--border); background: rgba(0, 0, 0, 0.22); display: none;
-    }
+    .tiktok-wrap { margin-top: 12px; border-radius: 16px; overflow: hidden; border: 1px solid var(--border); background: rgba(0, 0, 0, 0.22); display: none; }
     .tiktok-wrap.active { display: block; }
     .tiktok-wrap iframe { display: block; width: 100%; height: 540px; border: 0; }
 
     .btn {
-      border: 1px solid rgba(56, 189, 248, 0.5); border-radius: 11px; padding: 8px 14px; font-weight: 700;
-      cursor: pointer; color: #e0f2fe; background: linear-gradient(135deg, var(--cyan), var(--accent));
-      text-decoration: none; display: inline-block; box-shadow: 0 0 12px rgba(var(--glow-rgb), 0.3);
+      border: 1px solid rgba(56, 189, 248, 0.5); border-radius: 11px; padding: 8px 14px; font-weight: 700; cursor: pointer;
+      color: #e0f2fe; background: linear-gradient(135deg, var(--cyan), var(--accent)); text-decoration: none; display: inline-block; box-shadow: 0 0 12px rgba(var(--glow-rgb), 0.3);
     }
     .btn:disabled { opacity: 0.65; cursor: not-allowed; }
     .btn-ok {
-      border: 1px solid rgba(74, 222, 128, 0.55); border-radius: 11px; padding: 10px 14px; font-weight: 700;
-      cursor: pointer; color: #dcfce7; background: linear-gradient(135deg, #15803d, #16a34a);
-      width: 100%; margin-top: 10px; box-shadow: 0 0 12px rgba(22, 163, 74, 0.28);
+      border: 1px solid rgba(74, 222, 128, 0.55); border-radius: 11px; padding: 10px 14px; font-weight: 700; cursor: pointer;
+      color: #dcfce7; background: linear-gradient(135deg, #15803d, #16a34a); width: 100%; margin-top: 10px; box-shadow: 0 0 12px rgba(22, 163, 74, 0.28);
     }
     .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
     .btn-row .btn-ok { margin-top: 0; }
@@ -469,15 +306,9 @@
 
     .label { font-size: 0.82rem; color: var(--muted); margin-bottom: 8px; }
     .presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
-    .preset {
-      border: 1px solid var(--border); border-radius: 11px; padding: 9px 4px; font-size: 0.84rem;
-      font-weight: 650; color: var(--text); background: var(--surface); cursor: pointer;
-    }
+    .preset { border: 1px solid var(--border); border-radius: 11px; padding: 9px 4px; font-size: 0.84rem; font-weight: 650; color: var(--text); background: var(--surface); cursor: pointer; }
     .preset.active { background: rgba(var(--glow-rgb), 0.28); border-color: rgba(56, 189, 248, 0.72); color: #e0f2fe; }
-    .input-row {
-      display: flex; align-items: center; gap: 8px; background: rgba(0, 0, 0, 0.22);
-      border: 1px solid rgba(56, 189, 248, 0.28); border-radius: 13px; padding: 4px 12px;
-    }
+    .input-row { display: flex; align-items: center; gap: 8px; background: rgba(0, 0, 0, 0.22); border: 1px solid rgba(56, 189, 248, 0.28); border-radius: 13px; padding: 4px 12px; }
     .input-row span { color: var(--muted); font-weight: 700; }
     .input-row input { width: 100%; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 1rem; font-weight: 600; padding: 9px 0; }
     .note-box { margin-top: 10px; padding: 12px; border-radius: 14px; background: rgba(8, 12, 20, 0.36); border: 1px solid rgba(56, 189, 248, 0.22); text-align: left; }
@@ -486,11 +317,7 @@
     .note-status { margin-top: 6px; font-size: 0.78rem; color: #86efac; min-height: 16px; }
     .gen { width: 100%; padding: 12px; font-size: 0.95rem; border-radius: 13px; margin-top: 10px; }
 
-    @keyframes qrPopIn {
-      0% { opacity: 0; transform: translate3d(0, 22px, 0) scale(0.9); }
-      65% { opacity: 1; transform: translate3d(0, -4px, 0) scale(1.02); }
-      100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-    }
+    @keyframes qrPopIn { 0% { opacity: 0; transform: translate3d(0, 22px, 0) scale(0.9); } 65% { opacity: 1; transform: translate3d(0, -4px, 0) scale(1.02); } 100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
     .qr-box {
       position: relative; margin-top: 14px; text-align: center; display: none; padding: 14px;
       border-radius: 18px; background: rgba(8, 12, 22, 0.52); border: 1.5px solid rgba(56, 189, 248, 0.45); overflow: hidden;
@@ -528,18 +355,11 @@
     .receipt-val { font-weight: 650; text-align: right; word-break: break-all; font-variant-numeric: tabular-nums; }
 
     .discord-avatar-wrap { position: relative; width: 54px; height: 54px; flex-shrink: 0; }
-    .discord-status-dot {
-      position: absolute; right: -2px; bottom: -2px; width: 15px; height: 15px; border-radius: 999px;
-      background: #64748b; border: 2.5px solid #0b1220; box-shadow: 0 0 8px rgba(100, 116, 139, 0.6);
-    }
+    .discord-status-dot { position: absolute; right: -2px; bottom: -2px; width: 15px; height: 15px; border-radius: 999px; background: #64748b; border: 2.5px solid #0b1220; box-shadow: 0 0 8px rgba(100, 116, 139, 0.6); }
     .discord-status-dot.online { background: #4ade80; box-shadow: 0 0 10px #4ade80; }
     .discord-status-dot.dnd { background: #f87171; box-shadow: 0 0 10px #f87171; }
     .discord-status-dot.idle { background: #fbbf24; box-shadow: 0 0 10px #fbbf24; }
-    .skeleton-line {
-      display: inline-block; min-width: 78px; height: 13px; border-radius: 999px;
-      background: linear-gradient(90deg, rgba(255,255,255,0.06), rgba(56,189,248,0.22), rgba(255,255,255,0.06));
-      background-size: 200% 100%; animation: skeletonSweep 1.3s ease-in-out infinite;
-    }
+    .skeleton-line { display: inline-block; min-width: 78px; height: 13px; border-radius: 999px; background: linear-gradient(90deg, rgba(255,255,255,0.06), rgba(56,189,248,0.22), rgba(255,255,255,0.06)); background-size: 200% 100%; animation: skeletonSweep 1.3s ease-in-out infinite; }
     @keyframes skeletonSweep { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 
     .lightbox { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.85); display: none; place-items: center; padding: 20px; z-index: 50; cursor: zoom-out; }
@@ -547,7 +367,7 @@
     .lightbox img { max-width: min(92vw, 420px); max-height: 82vh; border-radius: 24px; border: 1px solid var(--border); }
 
     @media (prefers-reduced-motion: reduce) {
-      .top-loader, .top-loader::after, .top-loader-dot, .skeleton-line,
+      .top-loader, .top-loader::after, .top-loader-dot, .skeleton-line, .touch-pop,
       .tabs::before, .tabs::after, .tab-btn.active, .khqr-slip, button::after, .btn::after, .btn-ok::after, .open-pill::after,
       .card::before, .avatar-btn::before, .panel.active::after, .tab-box::before, .link-card::before,
       .qr-box::before, .qr-box.is-popping,
@@ -689,9 +509,16 @@
           <button class="btn" id="copyDiscordTagBtn" type="button" style="padding:7px 11px; font-size:0.76rem;">Copy Tag</button>
         </div>
         <div class="receipt-card" style="margin-top:0;">
+          <div class="receipt-row"><span class="receipt-key">Activity</span><span class="receipt-val" id="botActivity">Chilling</span></div>
+          <div class="receipt-row"><span class="receipt-key">Hour</span><span class="receipt-val" id="liveHour">--:--:--</span></div>
+          <div class="receipt-row"><span class="receipt-key">Updated</span><span class="receipt-val" id="botLastUpdated">Syncing…</span></div>
           <div class="receipt-row"><span class="receipt-key">Ping</span><span class="receipt-val" id="botPing"><span class="skeleton-line"></span></span></div>
           <div class="receipt-row"><span class="receipt-key">Bot Uptime</span><span class="receipt-val" id="botUptime">00:00:00</span></div>
           <div class="receipt-row"><span class="receipt-key">VC Timer</span><span class="receipt-val" id="botVcTimer">Not in VC</span></div>
+        </div>
+        <div style="margin-top:10px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <span class="link-sub">ID: <code>1058688233782902846</code></span>
+          <a class="btn" href="https://discord.com/users/1058688233782902846" target="_blank" rel="noopener" style="padding:6px 11px; font-size:0.76rem;">Profile ↗</a>
         </div>
       </div>
     </section>
@@ -702,10 +529,8 @@
   <div class="lightbox" id="lightbox" aria-hidden="true"><img src="/avatar.jpg" alt="ReachDawg full profile picture" /></div>
 
   <script>
-    const DISCORD_HANDLE = "reachdawgzz";
-    const VC_LABEL_OVERRIDES = {
-      "1409163859939557429": "Chill Zone"
-    };
+    const DISCORD_HANDLE = "reachdawg";
+    const VC_LABEL_OVERRIDES = { "1409163859939557429": "Chill Zone" };
 
     const topLoader = document.getElementById("topLoader");
     const topLoaderText = document.getElementById("topLoaderText");
@@ -721,6 +546,24 @@
       }
     }
     showTopLoader("Loading…", "loading", 0);
+
+    function pulseTouchTarget(el) {
+      if (!el || !el.classList) return;
+      el.classList.remove("touch-pop");
+      void el.offsetWidth;
+      el.classList.add("touch-pop");
+    }
+
+    document.addEventListener("pointerdown", (e) => {
+      const target = e.target.closest("button, a, input, .link-card, .tab-btn, .preset, .avatar-btn, .audio-fab, .fx-btn");
+      if (!target) return;
+      pulseTouchTarget(target);
+      if (target.id === "genBtn" && !target.disabled) showTopLoader("Generating KHQR…", "loading", 0);
+      else if (target.id === "downloadQrBtn") showTopLoader("Saving KHQR…", "loading", 0);
+      else if (target.classList.contains("tab-btn")) showTopLoader(`${target.textContent.trim()} tab`, "loaded", 950);
+      else if (target.classList.contains("preset")) showTopLoader(`Selected ${target.textContent.trim()}`, "loaded", 950);
+      else if (target.classList.contains("link-card")) showTopLoader(`Opening ${target.querySelector(".link-title")?.textContent || "link"} ↗`, "loaded", 1200);
+    }, { passive: true });
 
     function enableIntro() { document.documentElement.classList.add("intro-ready"); }
     window.addEventListener("DOMContentLoaded", () => setTimeout(enableIntro, 120));
@@ -804,9 +647,7 @@
       } catch {}
     }
 
-    document.querySelectorAll("#tab-links .link-card").forEach((el) => {
-      el.addEventListener("click", () => playPopSound(620));
-    });
+    document.querySelectorAll("#tab-links .link-card").forEach((el) => el.addEventListener("click", () => playPopSound(620)));
 
     const tabsBar = document.getElementById("tabsBar");
     const tabButtons = Array.from(document.querySelectorAll(".tab-btn"));
@@ -840,30 +681,15 @@
       audioFab.setAttribute("aria-pressed", String(isPlaying));
     }
     async function tryPlay() {
-      try {
-        bgm.muted = false;
-        await bgm.play();
-        syncAudioUi();
-        return true;
-      } catch {
-        syncAudioUi();
-        return false;
-      }
+      try { bgm.muted = false; await bgm.play(); syncAudioUi(); return true; }
+      catch { syncAudioUi(); return false; }
     }
     window.addEventListener("load", async () => {
       enableIntro();
       const started = await tryPlay();
-      setTimeout(() => {
-        showTopLoader("Loaded ✅", "loaded", 1800);
-        if (started) playPopSound(680);
-      }, 320);
+      setTimeout(() => { showTopLoader("Loaded ✅", "loaded", 1800); if (started) playPopSound(680); }, 320);
       if (!started) {
-        const unlock = async () => {
-          unlockPopCtx();
-          await tryPlay();
-          document.removeEventListener("click", unlock);
-          document.removeEventListener("touchstart", unlock);
-        };
+        const unlock = async () => { unlockPopCtx(); await tryPlay(); document.removeEventListener("click", unlock); document.removeEventListener("touchstart", unlock); };
         document.addEventListener("click", unlock, { once: true });
         document.addEventListener("touchstart", unlock, { once: true });
       }
@@ -872,25 +698,20 @@
     (() => {
       let dragging = false, moved = false, startX = 0, startY = 0, origX = 14, origY = 14;
       audioFab.addEventListener("pointerdown", (e) => {
-        dragging = true; moved = false;
-        audioFab.classList.add("dragging");
-        const rect = audioFab.getBoundingClientRect();
-        origX = rect.left; origY = rect.top; startX = e.clientX; startY = e.clientY;
+        dragging = true; moved = false; audioFab.classList.add("dragging");
+        const rect = audioFab.getBoundingClientRect(); origX = rect.left; origY = rect.top; startX = e.clientX; startY = e.clientY;
         audioFab.setPointerCapture(e.pointerId);
       });
       audioFab.addEventListener("pointermove", (e) => {
         if (!dragging) return;
         const dx = e.clientX - startX, dy = e.clientY - startY;
         if (Math.hypot(dx, dy) > 6) moved = true;
-        const maxX = window.innerWidth - audioFab.offsetWidth - 8;
-        const maxY = window.innerHeight - audioFab.offsetHeight - 8;
+        const maxX = window.innerWidth - audioFab.offsetWidth - 8, maxY = window.innerHeight - audioFab.offsetHeight - 8;
         audioFab.style.left = `${Math.max(8, Math.min(maxX, origX + dx))}px`;
         audioFab.style.top = `${Math.max(8, Math.min(maxY, origY + dy))}px`;
       });
       const finishDrag = async () => {
-        if (!dragging) return;
-        dragging = false;
-        audioFab.classList.remove("dragging");
+        if (!dragging) return; dragging = false; audioFab.classList.remove("dragging");
         if (moved) return;
         unlockPopCtx();
         if (bgm.paused) await tryPlay();
@@ -901,61 +722,28 @@
     })();
 
     (() => {
-      const canvas = document.getElementById("snowCanvas");
-      const ctx = canvas.getContext("2d");
-      const flakes = [], piles = [];
+      const canvas = document.getElementById("snowCanvas"), ctx = canvas.getContext("2d"), flakes = [], piles = [];
       let w = 0, h = 0;
-      function resize() {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        w = window.innerWidth; h = window.innerHeight;
-        canvas.width = Math.floor(w * dpr); canvas.height = Math.floor(h * dpr);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      }
+      function resize() { const dpr = Math.min(window.devicePixelRatio || 1, 2); w = window.innerWidth; h = window.innerHeight; canvas.width = Math.floor(w * dpr); canvas.height = Math.floor(h * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
       resize(); window.addEventListener("resize", resize);
-      window.addEventListener("reachdawg:snowchange", () => {
-        if (!snowEnabled) { piles.length = 0; ctx.clearRect(0, 0, w, h); }
-      });
-      for (let i = 0; i < 65; i++) {
-        flakes.push({ x: Math.random() * window.innerWidth, y: Math.random() * window.innerHeight, r: 1.4 + Math.random() * 2.4, vy: 0.65 + Math.random() * 1.15, vx: (Math.random() - 0.5) * 0.45, phase: Math.random() * Math.PI * 2 });
-      }
-      function getSurfaceTargets() {
-        return Array.from(document.querySelectorAll("button, .tab-btn, .link-card, .card"))
-          .filter((el) => getComputedStyle(el).display !== "none" && el.offsetParent !== null)
-          .map((el) => el.getBoundingClientRect());
-      }
-      function wipeAt(clientX, clientY) {
-        const radius = 34;
-        for (let i = piles.length - 1; i >= 0; i--) {
-          if (Math.hypot(piles[i].x - clientX, piles[i].y - clientY) < radius) piles.splice(i, 1);
-        }
-      }
+      window.addEventListener("reachdawg:snowchange", () => { if (!snowEnabled) { piles.length = 0; ctx.clearRect(0, 0, w, h); } });
+      for (let i = 0; i < 65; i++) flakes.push({ x: Math.random() * window.innerWidth, y: Math.random() * window.innerHeight, r: 1.4 + Math.random() * 2.4, vy: 0.65 + Math.random() * 1.15, vx: (Math.random() - 0.5) * 0.45, phase: Math.random() * Math.PI * 2 });
+      function getSurfaceTargets() { return Array.from(document.querySelectorAll("button, .tab-btn, .link-card, .card")).filter((el) => getComputedStyle(el).display !== "none" && el.offsetParent !== null).map((el) => el.getBoundingClientRect()); }
+      function wipeAt(clientX, clientY) { const radius = 34; for (let i = piles.length - 1; i >= 0; i--) if (Math.hypot(piles[i].x - clientX, piles[i].y - clientY) < radius) piles.splice(i, 1); }
       window.addEventListener("pointermove", (e) => { if (e.buttons || e.pointerType === "touch") wipeAt(e.clientX, e.clientY); }, { passive: true });
       window.addEventListener("pointerdown", (e) => wipeAt(e.clientX, e.clientY), { passive: true });
-
       function tick() {
         if (!snowEnabled) { requestAnimationFrame(tick); return; }
         ctx.clearRect(0, 0, w, h);
-        const targets = getSurfaceTargets();
-        const khqrSlip = document.querySelector(".khqr-slip");
-        const khqrRect = khqrSlip && khqrSlip.offsetParent !== null ? khqrSlip.getBoundingClientRect() : null;
-        const pad = 6;
-
-        for (let i = piles.length - 1; i >= 0; i--) {
-          const p = piles[i];
-          if (khqrRect && p.x >= khqrRect.left - pad && p.x <= khqrRect.right + pad && p.y >= khqrRect.top - pad && p.y <= khqrRect.bottom + pad) piles.splice(i, 1);
-        }
+        const targets = getSurfaceTargets(), khqrSlip = document.querySelector(".khqr-slip"), khqrRect = khqrSlip && khqrSlip.offsetParent !== null ? khqrSlip.getBoundingClientRect() : null, pad = 6;
+        for (let i = piles.length - 1; i >= 0; i--) { const p = piles[i]; if (khqrRect && p.x >= khqrRect.left - pad && p.x <= khqrRect.right + pad && p.y >= khqrRect.top - pad && p.y <= khqrRect.bottom + pad) piles.splice(i, 1); }
         for (const f of flakes) {
           f.phase += 0.02; f.x += f.vx + Math.sin(f.phase) * 0.28; f.y += f.vy;
           if (f.x < 0) f.x = w; if (f.x > w) f.x = 0;
           const overKhqr = khqrRect && f.x >= khqrRect.left - pad && f.x <= khqrRect.right + pad && f.y >= khqrRect.top - pad && f.y <= khqrRect.bottom + pad;
           let landed = false;
           if (!overKhqr && Math.random() < 0.035) {
-            for (const rect of targets) {
-              if (f.x >= rect.left + 4 && f.x <= rect.right - 4 && Math.abs(f.y - rect.top) <= 3.5 && piles.length < 260) {
-                piles.push({ x: f.x, y: rect.top + 1, r: Math.min(3.6, f.r + 0.6) });
-                landed = true; break;
-              }
-            }
+            for (const rect of targets) { if (f.x >= rect.left + 4 && f.x <= rect.right - 4 && Math.abs(f.y - rect.top) <= 3.5 && piles.length < 260) { piles.push({ x: f.x, y: rect.top + 1, r: Math.min(3.6, f.r + 0.6) }); landed = true; break; } }
           }
           if (landed || f.y > h) { f.y = -6; f.x = Math.random() * w; continue; }
           if (!overKhqr) { ctx.fillStyle = "rgba(255, 255, 255, 0.78)"; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill(); }
@@ -967,12 +755,32 @@
       tick();
     })();
 
-    // Discord tab live poller + green cumulative HHH:MM:SS VC timer
+    // Discord tab live poller + live hour + activity + last updated + VC timer
     let latestBotStatus = null;
+    let lastBotSyncAt = null;
     function formatTotalHms(ms) {
       const totalSec = Math.max(0, Math.floor(ms / 1000));
       const h = Math.floor(totalSec / 3600), m = Math.floor((totalSec % 3600) / 60), s = totalSec % 60;
       return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+    function formatAgo(ms) {
+      const sec = Math.max(0, Math.floor(ms / 1000));
+      if (sec < 5) return "just now";
+      if (sec < 60) return `${sec}s ago`;
+      const min = Math.floor(sec / 60);
+      return `${min}m ago`;
+    }
+    function renderActivity(data) {
+      const activityEl = document.getElementById("botActivity");
+      const list = Array.isArray(data.activities) ? data.activities : [];
+      const first = list[0];
+      if (data.activityText) activityEl.textContent = data.activityText;
+      else if (first) {
+        const prefix = first.type === 2 || /spotify/i.test(first.name || "") ? "Listening to" : first.type === 0 ? "Playing" : "";
+        activityEl.textContent = [prefix, first.details || first.name].filter(Boolean).join(" ") || "Active";
+      } else if (data.presence?.game || data.playing) activityEl.textContent = `Playing ${data.presence?.game || data.playing}`;
+      else if (data.listeningTo) activityEl.textContent = `Listening to ${data.listeningTo}`;
+      else activityEl.textContent = data.online ? "Chilling" : "Offline";
     }
     async function pollBotStatus() {
       try {
@@ -980,17 +788,18 @@
         if (!res.ok) throw new Error("bad");
         const data = await res.json();
         latestBotStatus = data;
+        lastBotSyncAt = Date.now();
         const dot = document.getElementById("discordStatusDot");
         dot.classList.remove("online", "dnd", "idle");
-        if (data.online) {
-          dot.classList.add("dnd");
-          document.getElementById("discordBotState").textContent = "Online · DND";
-        } else {
-          document.getElementById("discordBotState").textContent = "Offline";
-        }
+        const status = data.status || (data.online ? "dnd" : "offline");
+        if (status === "online") dot.classList.add("online");
+        else if (status === "idle") dot.classList.add("idle");
+        else if (status === "dnd") dot.classList.add("dnd");
+        document.getElementById("discordBotState").textContent = data.online ? `Online · ${status.toUpperCase()}` : "Offline";
         document.getElementById("botPing").textContent = typeof data.pingMs === "number" && data.pingMs >= 0 ? `${data.pingMs} ms` : "—";
         if (data.owner?.avatarUrl) document.getElementById("discordOwnerPfp").src = data.owner.avatarUrl;
         if (data.owner?.globalName || data.owner?.username) document.getElementById("discordOwnerName").textContent = data.owner.globalName || data.owner.username;
+        renderActivity(data);
       } catch {
         document.getElementById("discordBotState").textContent = "Link error / unreachable";
         document.getElementById("botPing").textContent = "—";
@@ -998,63 +807,53 @@
     }
     document.getElementById("copyDiscordTagBtn").addEventListener("click", async () => {
       playPopSound(660);
-      try {
-        await navigator.clipboard.writeText(DISCORD_HANDLE);
-        showTopLoader(`Copied @${DISCORD_HANDLE} ✅`, "loaded", 1600);
-      } catch {
-        showTopLoader(`Tag: @${DISCORD_HANDLE}`, "loaded", 1800);
-      }
+      try { await navigator.clipboard.writeText(DISCORD_HANDLE); showTopLoader(`Copied @${DISCORD_HANDLE} ✅`, "loaded", 1600); }
+      catch { showTopLoader(`Tag: @${DISCORD_HANDLE}`, "loaded", 1800); }
     });
-    setInterval(() => {
+    function tickClockAndTimers() {
+      const now = new Date();
+      document.getElementById("liveHour").textContent = now.toLocaleTimeString([], { hour12: true });
+      document.getElementById("botLastUpdated").textContent = lastBotSyncAt ? formatAgo(Date.now() - lastBotSyncAt) : "Syncing…";
       if (!latestBotStatus) return;
       if (latestBotStatus.startedAt) document.getElementById("botUptime").textContent = formatTotalHms(Date.now() - latestBotStatus.startedAt);
-      const vc = latestBotStatus.vc;
-      const vcEl = document.getElementById("botVcTimer");
+      const vc = latestBotStatus.vc, vcEl = document.getElementById("botVcTimer");
       if (vc?.connected) {
-        const elapsedSinceSync = vc.syncedAt ? Math.max(0, Date.now() - vc.syncedAt) : 0;
-        const liveTotalMs = (vc.totalMs || 0) + elapsedSinceSync;
-        const vcLabel = VC_LABEL_OVERRIDES[vc.channelId] || vc.channelName || "VC";
+        const liveTotalMs = (vc.totalMs || 0) + (vc.syncedAt ? Math.max(0, Date.now() - vc.syncedAt) : 0);
         vcEl.style.color = "#4ade80";
-        vcEl.textContent = `${formatTotalHms(liveTotalMs)} · ${vcLabel}`;
-      } else {
-        vcEl.style.color = "";
-        vcEl.textContent = "Not in VC";
-      }
-    }, 1000);
+        vcEl.textContent = `${formatTotalHms(liveTotalMs)} · ${VC_LABEL_OVERRIDES[vc.channelId] || vc.channelName || "VC"}`;
+      } else { vcEl.style.color = ""; vcEl.textContent = "Not in VC"; }
+    }
+    tickClockAndTimers();
+    setInterval(tickClockAndTimers, 1000);
     pollBotStatus();
     setInterval(pollBotStatus, 10000);
 
-    // Som Luy KHQR + cooldown + sessionStorage + visibilitychange + receipt
+    // Som Luy KHQR + real Blob/share download + note saved alert
     const thanksAudio = new Audio("/thanks.mp3");
     thanksAudio.preload = "auto";
-    function playThanksSound() {
-      unlockPopCtx();
-      thanksAudio.currentTime = 0;
-      thanksAudio.play().catch(() => {});
-    }
+    function playThanksSound() { unlockPopCtx(); thanksAudio.currentTime = 0; thanksAudio.play().catch(() => {}); }
 
-    let currentMd5 = null, currentDonation = null, pollTimer = null, pollStartedAt = 0, countdownTimer = null, cooldownTimer = null, thanked = false, noteAutoSent = false;
-    const POLL_INTERVAL_MS = 25_000;
-    const MAX_AUTO_POLL_MS = 5 * 60 * 1000;
-    const KHQR_COOLDOWN_MS = 30_000;
-    const COOLDOWN_STORAGE_KEY = "reachdawg_khqr_cooldown_until";
-    const LAST_QR_STORAGE_KEY = "reachdawg_last_khqr";
+    let currentMd5 = null, currentDonation = null, pollTimer = null, pollStartedAt = 0, countdownTimer = null, cooldownTimer = null, thanked = false, noteAutoSent = false, noteSaveTimer = null;
+    const POLL_INTERVAL_MS = 25_000, MAX_AUTO_POLL_MS = 5 * 60 * 1000, KHQR_COOLDOWN_MS = 30_000;
+    const COOLDOWN_STORAGE_KEY = "reachdawg_khqr_cooldown_until", LAST_QR_STORAGE_KEY = "reachdawg_last_khqr";
 
-    const amountInput = document.getElementById("amountInput");
-    const noteInput = document.getElementById("noteInput");
-    const preNoteStatus = document.getElementById("preNoteStatus");
-
+    const amountInput = document.getElementById("amountInput"), noteInput = document.getElementById("noteInput"), preNoteStatus = document.getElementById("preNoteStatus");
     function stopPolling() { clearInterval(pollTimer); pollTimer = null; }
 
     noteInput.addEventListener("input", () => {
       if (noteAutoSent) return;
       const trimmed = noteInput.value.replace(/\s+/g, " ").trim();
-      preNoteStatus.textContent = trimmed ? "Saved locally · will send to Reach after payment" : "";
+      preNoteStatus.textContent = trimmed ? "Typing…" : "";
+      clearTimeout(noteSaveTimer);
+      noteSaveTimer = setTimeout(() => {
+        if (!trimmed) { preNoteStatus.textContent = ""; return; }
+        preNoteStatus.textContent = "Saved ✅ · sends after payment";
+        showTopLoader("Note saved ✅", "loaded", 1100);
+      }, 380);
     });
 
     async function flushPendingNote(md5) {
-      const thanksStatus = document.getElementById("noteStatus");
-      const note = noteInput.value.replace(/\s+/g, " ").trim().slice(0, 140);
+      const thanksStatus = document.getElementById("noteStatus"), note = noteInput.value.replace(/\s+/g, " ").trim().slice(0, 140);
       if (!note || !md5 || noteAutoSent) return;
       thanksStatus.textContent = "Sending your note to Reach...";
       try {
@@ -1067,54 +866,30 @@
       } catch { thanksStatus.textContent = "Network error sending note."; }
     }
 
-    function formatTimeLeft(ms) {
-      const totalSec = Math.max(0, Math.floor(ms / 1000));
-      return `${String(Math.floor(totalSec / 60)).padStart(2, "0")}:${String(totalSec % 60).padStart(2, "0")}`;
-    }
+    function formatTimeLeft(ms) { const totalSec = Math.max(0, Math.floor(ms / 1000)); return `${String(Math.floor(totalSec / 60)).padStart(2, "0")}:${String(totalSec % 60).padStart(2, "0")}`; }
 
     function startCountdown(expiresAt) {
       clearInterval(countdownTimer);
-      const timerEl = document.getElementById("qrTimer");
-      const qrBox = document.getElementById("qrBox");
+      const timerEl = document.getElementById("qrTimer"), qrBox = document.getElementById("qrBox");
       qrBox.classList.remove("is-expired");
       const tick = () => {
         const left = expiresAt - Date.now();
         timerEl.classList.remove("expiring", "expired");
-        if (left <= 0) {
-          timerEl.textContent = "Expired"; timerEl.classList.add("expired"); qrBox.classList.add("is-expired");
-          document.getElementById("qrMeta").textContent = "QR expired · generate a new one";
-          stopPolling(); clearInterval(countdownTimer); return;
-        }
+        if (left <= 0) { timerEl.textContent = "Expired"; timerEl.classList.add("expired"); qrBox.classList.add("is-expired"); document.getElementById("qrMeta").textContent = "QR expired · generate a new one"; stopPolling(); clearInterval(countdownTimer); return; }
         timerEl.textContent = `${formatTimeLeft(left)} left`;
         if (left <= 60_000) timerEl.classList.add("expiring");
       };
-      tick();
-      countdownTimer = setInterval(tick, 1000);
+      tick(); countdownTimer = setInterval(tick, 1000);
     }
 
     function buildReceiptText(d) {
-      return [
-        "========================================",
-        "          LUY —  RECEIPT     ",
-        "========================================",
-        "Thank you for the Luy! Gamsahabnida",
-        `Recipient : ${d.merchantName || "ReachDawg"}`,
-        `Amount    : $${Number(d.amount).toFixed(2)} ${d.currency || "USD"}`,
-        "Status    : PAID",
-        `Reference : ${d.md5 || "-"}`,
-        `Paid At   : ${new Date(d.paidAt || Date.now()).toLocaleString()}`,
-        "========================================"
-      ].join("\n");
+      return ["========================================", "          LUY —  RECEIPT     ", "========================================", "Thank you for the Luy! Gamsahabnida", `Recipient : ${d.merchantName || "ReachDawg"}`, `Amount    : $${Number(d.amount).toFixed(2)} ${d.currency || "USD"}`, "Status    : PAID", `Reference : ${d.md5 || "-"}`, `Paid At   : ${new Date(d.paidAt || Date.now()).toLocaleString()}`, "========================================"].join("\n");
     }
 
     function showThanks(amount, info = {}) {
-      if (thanked) return;
-      thanked = true;
-      stopPolling(); clearInterval(countdownTimer);
+      if (thanked) return; thanked = true; stopPolling(); clearInterval(countdownTimer);
       try { sessionStorage.removeItem(LAST_QR_STORAGE_KEY); } catch {}
-      const qrBox = document.getElementById("qrBox");
-      qrBox.style.display = "none"; qrBox.classList.remove("is-expired", "is-popping");
-      document.getElementById("qrImg").removeAttribute("src");
+      const qrBox = document.getElementById("qrBox"); qrBox.style.display = "none"; qrBox.classList.remove("is-expired", "is-popping"); document.getElementById("qrImg").removeAttribute("src");
       const merged = { ...(currentDonation || {}), ...info, amount: amount ?? info.amount ?? currentDonation?.amount ?? amountInput.value, currency: info.currency ?? currentDonation?.currency ?? "USD", merchantName: info.merchantName ?? currentDonation?.merchantName ?? "ReachDawg", md5: info.md5 ?? currentDonation?.md5 ?? currentMd5 ?? "-", paidAt: info.paidAt || Date.now() };
       currentDonation = merged;
       document.getElementById("thanksDetail").textContent = `Received $${Number(merged.amount).toFixed(2)} · Som Luy complete.`;
@@ -1126,21 +901,14 @@
       document.getElementById("noteStatus").textContent = "";
       document.getElementById("thanksBox").classList.add("active");
       showTopLoader("Payment confirmed ✅", "loaded", 2400);
-      playThanksSound();
-      flushPendingNote(merged.md5);
+      playThanksSound(); flushPendingNote(merged.md5);
     }
 
     function startAutoPolling(md5, expiresAt) {
-      stopPolling();
-      pollStartedAt = Date.now();
+      stopPolling(); pollStartedAt = Date.now();
       const runCheck = async () => {
         if (thanked || !currentMd5 || currentMd5 !== md5) { stopPolling(); return; }
-        if (document.hidden) return;
-        if (Date.now() >= expiresAt || Date.now() - pollStartedAt >= MAX_AUTO_POLL_MS) {
-          stopPolling();
-          document.getElementById("qrMeta").textContent = "Auto-check paused · generate a new QR to keep checking";
-          return;
-        }
+        if (document.hidden || Date.now() >= expiresAt || Date.now() - pollStartedAt >= MAX_AUTO_POLL_MS) { stopPolling(); return; }
         try {
           const st = await fetch(`/api/donate/status/${md5}?verify=1`, { headers: { "x-verify-paid": "1" } });
           if (!st.ok) return;
@@ -1149,8 +917,7 @@
           else if (info.quotaExceeded) { stopPolling(); document.getElementById("qrMeta").textContent = "Daily Bakong limit hit · resets at 00:00 UTC"; }
         } catch {}
       };
-      runCheck();
-      pollTimer = setInterval(runCheck, POLL_INTERVAL_MS);
+      runCheck(); pollTimer = setInterval(runCheck, POLL_INTERVAL_MS);
     }
 
     document.addEventListener("visibilitychange", () => {
@@ -1158,15 +925,29 @@
       else if (currentMd5 && !thanked && currentDonation && Date.now() < currentDonation.expiresAt) startAutoPolling(currentMd5, currentDonation.expiresAt);
     });
 
-    document.getElementById("downloadQrBtn").addEventListener("click", () => {
+    document.getElementById("downloadQrBtn").addEventListener("click", async () => {
       const src = document.getElementById("qrImg").getAttribute("src");
-      if (!src) return;
+      if (!src) return showTopLoader("No QR to save", "loaded", 1300);
       playPopSound(640);
-      const a = document.createElement("a");
-      a.href = src;
-      a.download = `khqr-${String(currentDonation?.md5 || "reachdawg").slice(0, 8)}.png`;
-      document.body.appendChild(a); a.click(); a.remove();
-      showTopLoader("KHQR saved ✅", "loaded", 1500);
+      const fileName = `khqr-${String(currentDonation?.md5 || "reachdawg").slice(0, 8)}.png`;
+      try {
+        const blob = await (await fetch(src)).blob();
+        const file = new File([blob], fileName, { type: "image/png" });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: "ReachDawg KHQR" });
+          showTopLoader("KHQR shared / saved ✅", "loaded", 1600);
+          return;
+        }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = fileName;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        showTopLoader("KHQR saved ✅", "loaded", 1500);
+      } catch {
+        window.open(src, "_blank", "noopener");
+        showTopLoader("Opened QR — long press to save", "loaded", 2000);
+      }
     });
 
     document.getElementById("downloadReceiptBtn").addEventListener("click", () => {
@@ -1181,29 +962,21 @@
     });
 
     document.getElementById("copyRefBtn").addEventListener("click", async () => {
-      const ref = currentDonation?.md5;
-      if (!ref) return;
+      const ref = currentDonation?.md5; if (!ref) return;
       playPopSound(660);
-      try {
-        await navigator.clipboard.writeText(ref);
-        showTopLoader("Ref copied ✅", "loaded", 1500);
-      } catch {
-        showTopLoader(ref.slice(0, 12), "loaded", 1800);
-      }
+      try { await navigator.clipboard.writeText(ref); showTopLoader("Ref copied ✅", "loaded", 1500); }
+      catch { showTopLoader(ref.slice(0, 12), "loaded", 1800); }
     });
 
     document.querySelectorAll(".preset").forEach((btn) => btn.addEventListener("click", () => {
-      playPopSound(540);
-      document.querySelectorAll(".preset").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      amountInput.value = btn.dataset.amt;
+      playPopSound(540); document.querySelectorAll(".preset").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active"); amountInput.value = btn.dataset.amt;
     }));
     amountInput.addEventListener("input", () => document.querySelectorAll(".preset").forEach((b) => b.classList.remove("active")));
 
     function renderActiveQr(data) {
       currentMd5 = data.md5;
-      const expiresAt = data.expiresAt || (Date.now() + 15 * 60 * 1000);
-      const merchantName = data.merchantName || "ReachDawg";
+      const expiresAt = data.expiresAt || (Date.now() + 15 * 60 * 1000), merchantName = data.merchantName || "ReachDawg";
       currentDonation = { md5: data.md5, amount: data.amount, currency: data.currency || "USD", merchantName, expiresAt };
       document.getElementById("khqrName").textContent = merchantName.toUpperCase();
       document.getElementById("khqrAmount").textContent = `$${Number(data.amount).toFixed(2)} ${currentDonation.currency}`;
@@ -1211,60 +984,43 @@
       document.getElementById("qrMeta").textContent = `Auto-checking Bakong · ref ${data.md5.slice(0, 8)}`;
       const qrBox = document.getElementById("qrBox");
       qrBox.style.display = "block"; qrBox.classList.remove("is-popping"); void qrBox.offsetWidth; qrBox.classList.add("is-popping");
-      startCountdown(expiresAt);
-      startAutoPolling(currentMd5, expiresAt);
+      startCountdown(expiresAt); startAutoPolling(currentMd5, expiresAt);
     }
 
     function updateGenCooldownUi() {
-      const btn = document.getElementById("genBtn");
-      const until = Number(localStorage.getItem(COOLDOWN_STORAGE_KEY) || 0);
-      const leftMs = until - Date.now();
+      const btn = document.getElementById("genBtn"), until = Number(localStorage.getItem(COOLDOWN_STORAGE_KEY) || 0), leftMs = until - Date.now();
       if (leftMs > 0) { btn.disabled = true; btn.textContent = `Wait ${Math.ceil(leftMs / 1000)}s to regenerate`; return true; }
       btn.disabled = false; btn.textContent = "Generate KHQR"; clearInterval(cooldownTimer); cooldownTimer = null; return false;
     }
-    function startGenCooldown(ms = KHQR_COOLDOWN_MS) {
-      localStorage.setItem(COOLDOWN_STORAGE_KEY, String(Date.now() + ms));
-      updateGenCooldownUi(); clearInterval(cooldownTimer); cooldownTimer = setInterval(updateGenCooldownUi, 250);
-    }
+    function startGenCooldown(ms = KHQR_COOLDOWN_MS) { localStorage.setItem(COOLDOWN_STORAGE_KEY, String(Date.now() + ms)); updateGenCooldownUi(); clearInterval(cooldownTimer); cooldownTimer = setInterval(updateGenCooldownUi, 250); }
     updateGenCooldownUi();
     if (Number(localStorage.getItem(COOLDOWN_STORAGE_KEY) || 0) > Date.now()) cooldownTimer = setInterval(updateGenCooldownUi, 250);
 
     document.getElementById("genBtn").addEventListener("click", async () => {
       if (updateGenCooldownUi()) {
-        try {
-          const cached = JSON.parse(sessionStorage.getItem(LAST_QR_STORAGE_KEY) || "null");
-          if (cached && cached.expiresAt > Date.now() && !thanked) renderActiveQr(cached);
-        } catch {}
+        try { const cached = JSON.parse(sessionStorage.getItem(LAST_QR_STORAGE_KEY) || "null"); if (cached && cached.expiresAt > Date.now() && !thanked) renderActiveQr(cached); } catch {}
         return;
       }
       unlockPopCtx(); thanksAudio.load(); playPopSound(580);
       const amount = Number(amountInput.value);
       if (!Number.isFinite(amount) || amount < 0.01) return alert("Minimum amount is $0.01");
-      const btn = document.getElementById("genBtn");
-      btn.textContent = "Generating..."; btn.disabled = true;
+      const btn = document.getElementById("genBtn"); btn.textContent = "Generating..."; btn.disabled = true;
       showTopLoader("Generating KHQR…", "loading", 0);
-      thanked = false; noteAutoSent = false; noteInput.disabled = false;
-      stopPolling(); clearInterval(countdownTimer);
+      thanked = false; noteAutoSent = false; noteInput.disabled = false; stopPolling(); clearInterval(countdownTimer);
       document.getElementById("thanksBox").classList.remove("active");
       try {
         const res = await fetch("/api/donate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ amount, currency: "USD" }) });
         const data = await res.json();
         if (res.status === 429) {
-          startGenCooldown((data.retryAfterSec || 30) * 1000);
-          showTopLoader("Reusing active KHQR", "loaded", 1500);
-          if (data.reused && data.md5) {
-            const payload = { ...data, expiresAt: data.expiresAt || (Date.now() + 15 * 60 * 1000) };
-            try { sessionStorage.setItem(LAST_QR_STORAGE_KEY, JSON.stringify(payload)); } catch {}
-            renderActiveQr(payload);
-          } else alert(data.error || "Please wait before generating another KHQR.");
+          startGenCooldown((data.retryAfterSec || 30) * 1000); showTopLoader("Reusing active KHQR", "loaded", 1500);
+          if (data.reused && data.md5) { const payload = { ...data, expiresAt: data.expiresAt || (Date.now() + 15 * 60 * 1000) }; try { sessionStorage.setItem(LAST_QR_STORAGE_KEY, JSON.stringify(payload)); } catch {} renderActiveQr(payload); }
+          else alert(data.error || "Please wait before generating another KHQR.");
           return;
         }
         if (!res.ok) { showTopLoader("KHQR failed", "loaded", 1600); return alert(data.error || "Error generating KHQR"); }
         const payload = { ...data, expiresAt: data.expiresAt || (Date.now() + 15 * 60 * 1000) };
         try { sessionStorage.setItem(LAST_QR_STORAGE_KEY, JSON.stringify(payload)); } catch {}
-        renderActiveQr(payload);
-        startGenCooldown(KHQR_COOLDOWN_MS);
-        showTopLoader("KHQR Ready ✅", "loaded", 1600);
+        renderActiveQr(payload); startGenCooldown(KHQR_COOLDOWN_MS); showTopLoader("KHQR Ready ✅", "loaded", 1600);
       } catch { showTopLoader("Network error", "loaded", 1800); alert("Network error. Check if Railway is running."); }
       finally { if (!updateGenCooldownUi()) { btn.textContent = "Generate KHQR"; btn.disabled = false; } }
     });
