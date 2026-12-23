@@ -20,6 +20,14 @@
       --light-blue: #38bdf8;
       --deep-blue: #1d4ed8;
       --ok: #22c55e;
+      --glow-rgb: 8, 145, 178;
+    }
+    html[data-theme="mint"] {
+      --accent: #059669;
+      --cyan: #10b981;
+      --light-blue: #34d399;
+      --deep-blue: #0f766e;
+      --glow-rgb: 16, 185, 129;
     }
     * { box-sizing: border-box; }
     body {
@@ -32,6 +40,79 @@
       color: var(--text);
       background: #070a10;
       overflow-x: hidden;
+    }
+
+    /* Animated Loading Topbar / Action Toast */
+    .top-loader {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top));
+      left: 50%;
+      transform: translate(-50%, -160%) scale(0.94);
+      z-index: 60;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: rgba(8, 12, 22, 0.86);
+      border: 1px solid rgba(var(--glow-rgb), 0.55);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: #e0f2fe;
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), 0 0 18px rgba(var(--glow-rgb), 0.35);
+      opacity: 0;
+      pointer-events: none;
+      overflow: hidden;
+      transition: transform 0.36s cubic-bezier(0.22, 1.25, 0.36, 1),
+                  opacity 0.25s ease,
+                  border-color 0.25s ease,
+                  box-shadow 0.25s ease;
+    }
+    .top-loader.show {
+      transform: translate(-50%, 0) scale(1);
+      opacity: 1;
+    }
+    .top-loader.loading::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.26), transparent);
+      animation: topbarShimmer 1.05s linear infinite;
+    }
+    .top-loader.loaded {
+      border-color: rgba(74, 222, 128, 0.72);
+      color: #dcfce7;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), 0 0 22px rgba(34, 197, 94, 0.38);
+      animation: topbarPop 0.36s ease;
+    }
+    .top-loader-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: var(--light-blue);
+      box-shadow: 0 0 10px var(--light-blue);
+      animation: topbarPulse 0.85s ease-in-out infinite;
+    }
+    .top-loader.loaded .top-loader-dot {
+      background: #4ade80;
+      box-shadow: 0 0 12px #4ade80;
+      animation: none;
+    }
+    @keyframes topbarShimmer {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+    @keyframes topbarPulse {
+      0%, 100% { transform: scale(0.8); opacity: 0.65; }
+      50% { transform: scale(1.25); opacity: 1; }
+    }
+    @keyframes topbarPop {
+      0% { transform: translate(-50%, 0) scale(0.95); }
+      60% { transform: translate(-50%, 0) scale(1.06); }
+      100% { transform: translate(-50%, 0) scale(1); }
     }
 
     .bg-video-wrap {
@@ -128,8 +209,8 @@
       background: linear-gradient(
         115deg,
         transparent 20%,
-        rgba(2, 132, 199, 0.25) 48%,
-        rgba(8, 145, 178, 0.42) 52%,
+        rgba(var(--glow-rgb), 0.25) 48%,
+        rgba(var(--glow-rgb), 0.42) 52%,
         transparent 80%
       );
       transform: translateX(-140%);
@@ -161,13 +242,13 @@
       100% { transform: translateX(240%); opacity: 0.25; }
     }
     @keyframes tabOrbitCW {
-      0%   { box-shadow: 0 0 10px rgba(8, 145, 178, 0.55), 5px 0 16px rgba(2, 132, 199, 0.42), -3px -2px 12px rgba(29, 78, 216, 0.35); }
-      50%  { box-shadow: 0 0 15px rgba(2, 132, 199, 0.65), -6px 0 18px rgba(8, 145, 178, 0.52), 3px 2px 13px rgba(29, 78, 216, 0.42); }
-      100% { box-shadow: 0 0 10px rgba(8, 145, 178, 0.55), 5px 0 16px rgba(2, 132, 199, 0.42), -3px -2px 12px rgba(29, 78, 216, 0.35); }
+      0%   { box-shadow: 0 0 10px rgba(var(--glow-rgb), 0.55), 5px 0 16px rgba(2, 132, 199, 0.42), -3px -2px 12px rgba(29, 78, 216, 0.35); }
+      50%  { box-shadow: 0 0 15px rgba(2, 132, 199, 0.65), -6px 0 18px rgba(var(--glow-rgb), 0.52), 3px 2px 13px rgba(29, 78, 216, 0.42); }
+      100% { box-shadow: 0 0 10px rgba(var(--glow-rgb), 0.55), 5px 0 16px rgba(2, 132, 199, 0.42), -3px -2px 12px rgba(29, 78, 216, 0.35); }
     }
     @keyframes tabOrbitCCW {
       0%   { outline: 1px solid rgba(56, 189, 248, 0.55); outline-offset: 0px; }
-      50%  { outline: 1px solid rgba(8, 145, 178, 0.65); outline-offset: 2px; }
+      50%  { outline: 1px solid rgba(var(--glow-rgb), 0.65); outline-offset: 2px; }
       100% { outline: 1px solid rgba(56, 189, 248, 0.55); outline-offset: 0px; }
     }
     @keyframes tabClickWaveLTR { 0% { background-position: 0% 50%; } 100% { background-position: 200% 50%; } }
@@ -191,14 +272,14 @@
       cursor: grab;
       touch-action: none;
       user-select: none;
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35), 0 0 14px rgba(2, 132, 199, 0.25);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35), 0 0 14px rgba(var(--glow-rgb), 0.25);
       transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease, box-shadow 0.2s ease;
     }
     .audio-fab.dragging { cursor: grabbing; transform: scale(1.06); }
     .audio-fab:hover {
       background: rgba(255, 255, 255, 0.14);
-      border-color: rgba(8, 145, 178, 0.75);
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38), 0 0 18px rgba(8, 145, 178, 0.45);
+      border-color: rgba(var(--glow-rgb), 0.75);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38), 0 0 18px rgba(var(--glow-rgb), 0.45);
     }
     .audio-fab svg { width: 20px; height: 20px; display: block; pointer-events: none; }
     .audio-fab .eq-bar { transform-origin: center bottom; transition: opacity 0.2s ease; }
@@ -233,9 +314,9 @@
     }
     .fx-btn.is-on {
       color: #e0f2fe;
-      border-color: rgba(56, 189, 248, 0.65);
-      background: rgba(2, 132, 199, 0.25);
-      box-shadow: 0 0 12px rgba(8, 145, 178, 0.32);
+      border-color: rgba(var(--glow-rgb), 0.65);
+      background: rgba(var(--glow-rgb), 0.25);
+      box-shadow: 0 0 12px rgba(var(--glow-rgb), 0.32);
     }
 
     .card {
@@ -250,14 +331,14 @@
       border-radius: 26px;
       padding: 22px;
       overflow: hidden;
-      box-shadow: 0 0 18px rgba(8, 145, 178, 0.28), 0 0 42px rgba(29, 78, 216, 0.22), 0 24px 64px rgba(0, 0, 0, 0.45), inset 0 0 16px rgba(2, 132, 199, 0.14);
+      box-shadow: 0 0 18px rgba(var(--glow-rgb), 0.28), 0 0 42px rgba(29, 78, 216, 0.22), 0 24px 64px rgba(0, 0, 0, 0.45), inset 0 0 16px rgba(var(--glow-rgb), 0.14);
       will-change: transform;
     }
     .card::before {
       content: "";
       position: absolute;
       top: 50%; left: 50%; width: 260%; height: 260%;
-      background: conic-gradient(from 0deg, transparent 0deg 16deg, rgba(30,58,138,0.95) 34deg, rgba(29,78,216,0.95) 60deg, rgba(8,145,178,0.92) 86deg, rgba(2,132,199,0.72) 108deg, transparent 138deg 180deg, rgba(15,118,110,0.92) 202deg, rgba(8,145,178,0.95) 232deg, rgba(3,105,161,0.95) 260deg, rgba(30,58,138,0.85) 284deg, transparent 316deg 360deg);
+      background: conic-gradient(from 0deg, transparent 0deg 16deg, rgba(30,58,138,0.95) 34deg, rgba(29,78,216,0.95) 60deg, rgba(var(--glow-rgb),0.92) 86deg, rgba(2,132,199,0.72) 108deg, transparent 138deg 180deg, rgba(15,118,110,0.92) 202deg, rgba(var(--glow-rgb),0.95) 232deg, rgba(3,105,161,0.95) 260deg, rgba(30,58,138,0.85) 284deg, transparent 316deg 360deg);
       -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 6.5px), #000 calc(100% - 4px));
       mask: radial-gradient(farthest-side, transparent calc(100% - 6.5px), #000 calc(100% - 4px));
       pointer-events: none;
@@ -272,15 +353,15 @@
     .avatar-btn {
       position: relative; padding: 3px; border: 0; background: rgba(8, 12, 22, 0.65);
       cursor: zoom-in; border-radius: 22px; flex-shrink: 0; overflow: hidden;
-      box-shadow: 0 0 14px rgba(8, 145, 178, 0.35), 0 10px 24px rgba(0, 0, 0, 0.38);
+      box-shadow: 0 0 14px rgba(var(--glow-rgb), 0.35), 0 10px 24px rgba(0, 0, 0, 0.38);
       transition: transform 0.2s ease, box-shadow 0.2s ease;
     }
     .avatar-btn::before {
       content: ""; position: absolute; top: 50%; left: 50%; width: 240%; height: 240%;
-      background: conic-gradient(from 0deg, transparent 0deg 28deg, rgba(30,58,138,0.95) 56deg, rgba(8,145,178,1) 92deg, rgba(3,105,161,0.9) 128deg, transparent 168deg 210deg, rgba(15,118,110,0.95) 242deg, rgba(29,78,216,0.95) 282deg, transparent 325deg 360deg);
+      background: conic-gradient(from 0deg, transparent 0deg 28deg, rgba(30,58,138,0.95) 56deg, rgba(var(--glow-rgb),1) 92deg, rgba(3,105,161,0.9) 128deg, transparent 168deg 210deg, rgba(15,118,110,0.95) 242deg, rgba(29,78,216,0.95) 282deg, transparent 325deg 360deg);
       animation: pfpChaseSpin 4.2s linear infinite; pointer-events: none; z-index: 0;
     }
-    .avatar-btn:hover { transform: scale(1.05); box-shadow: 0 0 22px rgba(8, 145, 178, 0.62), 0 0 34px rgba(29, 78, 216, 0.35); }
+    .avatar-btn:hover { transform: scale(1.05); box-shadow: 0 0 22px rgba(var(--glow-rgb), 0.62), 0 0 34px rgba(29, 78, 216, 0.35); }
     .avatar { position: relative; z-index: 1; width: 72px; height: 72px; border-radius: 19px; object-fit: cover; display: block; border: 1px solid rgba(255, 255, 255, 0.16); }
     h1 { margin: 0; font-size: 1.3rem; letter-spacing: -0.02em; }
     .bio { margin: 4px 0 0; color: var(--muted); font-size: 0.9rem; line-height: 1.35; }
@@ -292,7 +373,7 @@
       background: rgba(0, 0, 0, 0.24);
       border: 1px solid rgba(56, 189, 248, 0.26);
       overflow: hidden;
-      box-shadow: 0 0 12px rgba(8, 145, 178, 0.16);
+      box-shadow: 0 0 12px rgba(var(--glow-rgb), 0.16);
     }
     .tabs::before, .tabs::after {
       content: ""; position: absolute; left: 0; right: 0; height: 2px; pointer-events: none; z-index: 3;
@@ -309,10 +390,10 @@
       background: transparent; cursor: pointer; white-space: nowrap;
       transition: transform 0.18s ease, color 0.2s ease, border-color 0.2s ease;
     }
-    .tab-btn:hover { color: #bae6fd; border-color: rgba(56, 189, 248, 0.35); box-shadow: 0 0 10px rgba(2, 132, 199, 0.28); }
+    .tab-btn:hover { color: #bae6fd; border-color: rgba(56, 189, 248, 0.35); box-shadow: 0 0 10px rgba(var(--glow-rgb), 0.28); }
     .tab-btn.active {
       color: #e0f2fe;
-      background: linear-gradient(110deg, #0e7490 0%, #0369a1 38%, #1d4ed8 55%, #0369a1 72%, #0e7490 100%);
+      background: linear-gradient(110deg, var(--cyan) 0%, var(--accent) 38%, var(--deep-blue) 55%, var(--accent) 72%, var(--cyan) 100%);
       background-size: 200% 100%;
       border-color: rgba(56, 189, 248, 0.55);
       animation: tabOrbitCW 2.2s ease-in-out infinite, tabOrbitCCW 2.2s ease-in-out infinite;
@@ -324,18 +405,18 @@
     .panel.active { display: block; }
     .panel.active::before {
       content: ""; position: relative; display: block; height: 3px; width: 100%; margin-bottom: 12px;
-      border-radius: 999px; background: rgba(56, 189, 248, 0.14); box-shadow: 0 0 10px rgba(8, 145, 178, 0.22);
+      border-radius: 999px; background: rgba(56, 189, 248, 0.14); box-shadow: 0 0 10px rgba(var(--glow-rgb), 0.22);
     }
     .panel.active::after {
       content: ""; position: absolute; top: 10px; left: 0; width: 44%; height: 3px; border-radius: 999px;
-      background: linear-gradient(90deg, transparent, #38bdf8, #0891b2, #e0f2fe, transparent);
-      box-shadow: 0 0 12px rgba(56, 189, 248, 0.85); pointer-events: none; animation: cyanRunner 2.8s ease-in-out infinite;
+      background: linear-gradient(90deg, transparent, var(--light-blue), var(--cyan), #e0f2fe, transparent);
+      box-shadow: 0 0 12px rgba(var(--glow-rgb), 0.85); pointer-events: none; animation: cyanRunner 2.8s ease-in-out infinite;
     }
 
     .tab-box {
       position: relative; overflow: hidden; border-radius: 16px;
       border: 1px solid rgba(56, 189, 248, 0.24); background: rgba(8, 12, 22, 0.34);
-      box-shadow: 0 0 14px rgba(8, 145, 178, 0.12);
+      box-shadow: 0 0 14px rgba(var(--glow-rgb), 0.12);
     }
     .tab-box::before {
       content: ""; position: absolute; top: 0; left: 0; width: 38%; height: 2px;
@@ -359,7 +440,7 @@
     .link-title { font-size: 0.94rem; font-weight: 650; }
     .link-sub { font-size: 0.78rem; color: var(--muted); }
     .open-pill {
-      border: 1px solid rgba(56, 189, 248, 0.35); background: rgba(2, 132, 199, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.35); background: rgba(var(--glow-rgb), 0.18);
       color: #bae6fd; border-radius: 9px; padding: 5px 10px; font-size: 0.76rem; font-weight: 650; flex-shrink: 0;
     }
 
@@ -372,8 +453,8 @@
 
     .btn {
       border: 1px solid rgba(56, 189, 248, 0.5); border-radius: 11px; padding: 8px 14px; font-weight: 700;
-      cursor: pointer; color: #e0f2fe; background: linear-gradient(135deg, #0e7490, #0369a1);
-      text-decoration: none; display: inline-block; box-shadow: 0 0 12px rgba(8, 145, 178, 0.3);
+      cursor: pointer; color: #e0f2fe; background: linear-gradient(135deg, var(--cyan), var(--accent));
+      text-decoration: none; display: inline-block; box-shadow: 0 0 12px rgba(var(--glow-rgb), 0.3);
     }
     .btn:disabled { opacity: 0.65; cursor: not-allowed; }
     .btn-ok {
@@ -381,6 +462,8 @@
       cursor: pointer; color: #dcfce7; background: linear-gradient(135deg, #15803d, #16a34a);
       width: 100%; margin-top: 10px; box-shadow: 0 0 12px rgba(22, 163, 74, 0.28);
     }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .btn-row .btn-ok { margin-top: 0; }
     .spotify-wrap { border-radius: 16px; overflow: hidden; border: 1px solid rgba(56, 189, 248, 0.32); }
     .spotify-profile-row { margin-top: 10px; display: flex; justify-content: center; }
 
@@ -390,7 +473,7 @@
       border: 1px solid var(--border); border-radius: 11px; padding: 9px 4px; font-size: 0.84rem;
       font-weight: 650; color: var(--text); background: var(--surface); cursor: pointer;
     }
-    .preset.active { background: rgba(8, 145, 178, 0.28); border-color: rgba(56, 189, 248, 0.72); color: #e0f2fe; }
+    .preset.active { background: rgba(var(--glow-rgb), 0.28); border-color: rgba(56, 189, 248, 0.72); color: #e0f2fe; }
     .input-row {
       display: flex; align-items: center; gap: 8px; background: rgba(0, 0, 0, 0.22);
       border: 1px solid rgba(56, 189, 248, 0.28); border-radius: 13px; padding: 4px 12px;
@@ -414,7 +497,7 @@
     }
     .qr-box::before {
       content: ""; position: absolute; top: 50%; left: 50%; width: 260%; height: 260%;
-      background: conic-gradient(from 0deg, transparent 0deg 16deg, rgba(30,58,138,0.95) 34deg, rgba(29,78,216,0.95) 60deg, rgba(8,145,178,0.96) 86deg, transparent 138deg 180deg, rgba(15,118,110,0.92) 202deg, rgba(8,145,178,0.98) 232deg, rgba(3,105,161,0.95) 260deg, transparent 316deg 360deg);
+      background: conic-gradient(from 0deg, transparent 0deg 16deg, rgba(30,58,138,0.95) 34deg, rgba(29,78,216,0.95) 60deg, rgba(var(--glow-rgb),0.96) 86deg, transparent 138deg 180deg, rgba(15,118,110,0.92) 202deg, rgba(var(--glow-rgb),0.98) 232deg, rgba(3,105,161,0.95) 260deg, transparent 316deg 360deg);
       -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5.5px), #000 calc(100% - 3.5px));
       mask: radial-gradient(farthest-side, transparent calc(100% - 5.5px), #000 calc(100% - 3.5px));
       pointer-events: none; z-index: 1; animation: chaseOrbit 5.6s linear infinite, chasePulse 3s ease-in-out infinite;
@@ -423,10 +506,10 @@
     .qr-box.is-popping { animation: qrPopIn 0.55s cubic-bezier(0.22, 1.25, 0.36, 1) both; }
     .qr-box.is-expired::before { animation: none; opacity: 0.15; }
     .qr-topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; text-align: left; }
-    .timer-pill { display: inline-flex; padding: 5px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; font-variant-numeric: tabular-nums; background: rgba(2, 132, 199, 0.18); border: 1px solid rgba(56, 189, 248, 0.42); color: #bae6fd; }
+    .timer-pill { display: inline-flex; padding: 5px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; font-variant-numeric: tabular-nums; background: rgba(var(--glow-rgb), 0.18); border: 1px solid rgba(56, 189, 248, 0.42); color: #bae6fd; }
     .timer-pill.expiring { background: rgba(245, 158, 11, 0.18); border-color: rgba(245, 158, 11, 0.55); color: #fde68a; }
     .timer-pill.expired { background: rgba(239, 68, 68, 0.2); border-color: rgba(239, 68, 68, 0.55); color: #fca5a5; }
-    .khqr-slip { margin: 0 auto; max-width: 290px; border-radius: 20px; overflow: hidden; background: #fff; color: #111827; border: 1px solid rgba(8, 145, 178, 0.65); box-shadow: 0 0 14px rgba(8, 145, 178, 0.42), 0 18px 36px rgba(0, 0, 0, 0.45); }
+    .khqr-slip { margin: 0 auto; max-width: 290px; border-radius: 20px; overflow: hidden; background: #fff; color: #111827; border: 1px solid rgba(var(--glow-rgb), 0.65); box-shadow: 0 0 14px rgba(var(--glow-rgb), 0.42), 0 18px 36px rgba(0, 0, 0, 0.45); }
     .khqr-header { background: #e11d2e; color: #fff; padding: 10px 14px; font-weight: 800; letter-spacing: 0.14em; font-size: 0.95rem; text-align: center; clip-path: polygon(0 0, 100% 0, 100% 74%, 87% 100%, 0 100%); }
     .khqr-meta { padding: 12px 16px 10px; text-align: left; border-bottom: 1.5px dashed #cbd5e1; }
     .khqr-merchant { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: #64748b; }
@@ -444,11 +527,27 @@
     .receipt-key { color: var(--muted); }
     .receipt-val { font-weight: 650; text-align: right; word-break: break-all; font-variant-numeric: tabular-nums; }
 
+    .discord-avatar-wrap { position: relative; width: 54px; height: 54px; flex-shrink: 0; }
+    .discord-status-dot {
+      position: absolute; right: -2px; bottom: -2px; width: 15px; height: 15px; border-radius: 999px;
+      background: #64748b; border: 2.5px solid #0b1220; box-shadow: 0 0 8px rgba(100, 116, 139, 0.6);
+    }
+    .discord-status-dot.online { background: #4ade80; box-shadow: 0 0 10px #4ade80; }
+    .discord-status-dot.dnd { background: #f87171; box-shadow: 0 0 10px #f87171; }
+    .discord-status-dot.idle { background: #fbbf24; box-shadow: 0 0 10px #fbbf24; }
+    .skeleton-line {
+      display: inline-block; min-width: 78px; height: 13px; border-radius: 999px;
+      background: linear-gradient(90deg, rgba(255,255,255,0.06), rgba(56,189,248,0.22), rgba(255,255,255,0.06));
+      background-size: 200% 100%; animation: skeletonSweep 1.3s ease-in-out infinite;
+    }
+    @keyframes skeletonSweep { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
     .lightbox { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.85); display: none; place-items: center; padding: 20px; z-index: 50; cursor: zoom-out; }
     .lightbox.open { display: grid; }
     .lightbox img { max-width: min(92vw, 420px); max-height: 82vh; border-radius: 24px; border: 1px solid var(--border); }
 
     @media (prefers-reduced-motion: reduce) {
+      .top-loader, .top-loader::after, .top-loader-dot, .skeleton-line,
       .tabs::before, .tabs::after, .tab-btn.active, .khqr-slip, button::after, .btn::after, .btn-ok::after, .open-pill::after,
       .card::before, .avatar-btn::before, .panel.active::after, .tab-box::before, .link-card::before,
       .qr-box::before, .qr-box.is-popping,
@@ -459,6 +558,11 @@
   </style>
 </head>
 <body>
+  <div id="topLoader" class="top-loader loading" role="status" aria-live="polite">
+    <span class="top-loader-dot"></span>
+    <span id="topLoaderText">Loading…</span>
+  </div>
+
   <div class="bg-video-wrap" aria-hidden="true"><img src="/bg.gif" alt="" /></div>
   <canvas id="snowCanvas" aria-hidden="true"></canvas>
 
@@ -471,6 +575,7 @@
   </button>
 
   <div class="fx-controls" role="group" aria-label="Visual effects toggles">
+    <button class="fx-btn is-on" id="themeToggleBtn" type="button" aria-pressed="false">Theme: Cyan</button>
     <button class="fx-btn is-on" id="snowToggleBtn" type="button" aria-pressed="true">Snow: On</button>
   </div>
 
@@ -548,6 +653,7 @@
           <div class="khqr-meta"><div class="khqr-merchant" id="khqrName">REACHDAWG</div><div class="khqr-amount" id="khqrAmount">$1.00 USD</div></div>
           <div class="khqr-body"><img id="qrImg" alt="Som Luy KHQR" /></div>
         </div>
+        <button class="btn-ok" id="downloadQrBtn" type="button">Save KHQR Image</button>
       </div>
       <div class="thanks-box" id="thanksBox">
         <div class="thanks-title">Thanks for Luy😳, Gamsahabnida!</div>
@@ -560,21 +666,30 @@
           <div class="receipt-row"><span class="receipt-key">Paid At</span><span class="receipt-val" id="rcptTime">-</span></div>
         </div>
         <div class="note-status" id="noteStatus" style="margin-top:8px; text-align:center;"></div>
-        <button class="btn-ok" id="downloadReceiptBtn" type="button">Download Receipt (.txt)</button>
+        <div class="btn-row">
+          <button class="btn-ok" id="downloadReceiptBtn" type="button">Receipt (.txt)</button>
+          <button class="btn-ok" id="copyRefBtn" type="button">Copy Ref</button>
+        </div>
       </div>
     </section>
 
     <section class="panel" id="tab-discord">
       <div class="tab-box intro-item" data-from="up" style="--i:0; padding:14px;">
-        <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
-          <img id="discordOwnerPfp" src="/avatar.jpg" alt="Discord PFP" style="width:54px; height:54px; border-radius:14px; object-fit:cover; border:1px solid rgba(56,189,248,0.45);" />
-          <div>
-            <div id="discordOwnerName" style="font-weight:700; font-size:0.98rem;">ReachDawg</div>
-            <div id="discordBotState" class="link-sub">Checking bot...</div>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px;">
+          <div style="display:flex; align-items:center; gap:12px;">
+            <div class="discord-avatar-wrap">
+              <img id="discordOwnerPfp" src="/avatar.jpg" alt="Discord PFP" style="width:54px; height:54px; border-radius:14px; object-fit:cover; border:1px solid rgba(56,189,248,0.45);" />
+              <span id="discordStatusDot" class="discord-status-dot" aria-hidden="true"></span>
+            </div>
+            <div>
+              <div id="discordOwnerName" style="font-weight:700; font-size:0.98rem;">ReachDawg</div>
+              <div id="discordBotState" class="link-sub"><span class="skeleton-line"></span></div>
+            </div>
           </div>
+          <button class="btn" id="copyDiscordTagBtn" type="button" style="padding:7px 11px; font-size:0.76rem;">Copy Tag</button>
         </div>
         <div class="receipt-card" style="margin-top:0;">
-          <div class="receipt-row"><span class="receipt-key">Ping</span><span class="receipt-val" id="botPing">—</span></div>
+          <div class="receipt-row"><span class="receipt-key">Ping</span><span class="receipt-val" id="botPing"><span class="skeleton-line"></span></span></div>
           <div class="receipt-row"><span class="receipt-key">Bot Uptime</span><span class="receipt-val" id="botUptime">00:00:00</span></div>
           <div class="receipt-row"><span class="receipt-key">VC Timer</span><span class="receipt-val" id="botVcTimer">Not in VC</span></div>
         </div>
@@ -587,9 +702,46 @@
   <div class="lightbox" id="lightbox" aria-hidden="true"><img src="/avatar.jpg" alt="ReachDawg full profile picture" /></div>
 
   <script>
+    const DISCORD_HANDLE = "reachdawgzz";
+    const VC_LABEL_OVERRIDES = {
+      "1409163859939557429": "Chill Zone"
+    };
+
+    const topLoader = document.getElementById("topLoader");
+    const topLoaderText = document.getElementById("topLoaderText");
+    let toastHideTimer = null;
+
+    function showTopLoader(message = "Loading…", mode = "loading", durationMs = 1700) {
+      clearTimeout(toastHideTimer);
+      topLoaderText.textContent = message;
+      topLoader.classList.remove("loading", "loaded");
+      topLoader.classList.add(mode, "show");
+      if (mode === "loaded" && durationMs > 0) {
+        toastHideTimer = setTimeout(() => topLoader.classList.remove("show"), durationMs);
+      }
+    }
+    showTopLoader("Loading…", "loading", 0);
+
     function enableIntro() { document.documentElement.classList.add("intro-ready"); }
     window.addEventListener("DOMContentLoaded", () => setTimeout(enableIntro, 120));
     setTimeout(enableIntro, 800);
+
+    const THEME_KEY = "reachdawg_theme";
+    const themeToggleBtn = document.getElementById("themeToggleBtn");
+    let currentTheme = localStorage.getItem(THEME_KEY) === "mint" ? "mint" : "cyan";
+    function applyTheme() {
+      document.documentElement.dataset.theme = currentTheme;
+      themeToggleBtn.textContent = currentTheme === "mint" ? "Theme: Mint" : "Theme: Cyan";
+      themeToggleBtn.classList.toggle("is-on", currentTheme === "mint");
+    }
+    applyTheme();
+    themeToggleBtn.addEventListener("click", () => {
+      currentTheme = currentTheme === "cyan" ? "mint" : "cyan";
+      localStorage.setItem(THEME_KEY, currentTheme);
+      applyTheme();
+      playPopSound(600);
+      showTopLoader(`Switched to ${currentTheme === "mint" ? "Mint" : "Cyan"} ✨`, "loaded", 1400);
+    });
 
     const SNOW_KEY = "reachdawg_snow_enabled";
     let snowEnabled = localStorage.getItem(SNOW_KEY) !== "0";
@@ -606,6 +758,8 @@
       snowEnabled = !snowEnabled;
       localStorage.setItem(SNOW_KEY, snowEnabled ? "1" : "0");
       syncFxButtons();
+      playPopSound(520);
+      showTopLoader(snowEnabled ? "Snow enabled ❄️" : "Snow paused", "loaded", 1200);
       window.dispatchEvent(new Event("reachdawg:snowchange"));
     });
 
@@ -699,6 +853,10 @@
     window.addEventListener("load", async () => {
       enableIntro();
       const started = await tryPlay();
+      setTimeout(() => {
+        showTopLoader("Loaded ✅", "loaded", 1800);
+        if (started) playPopSound(680);
+      }, 320);
       if (!started) {
         const unlock = async () => {
           unlockPopCtx();
@@ -822,14 +980,31 @@
         if (!res.ok) throw new Error("bad");
         const data = await res.json();
         latestBotStatus = data;
-        document.getElementById("discordBotState").textContent = data.online ? "Online · DND" : "Offline";
+        const dot = document.getElementById("discordStatusDot");
+        dot.classList.remove("online", "dnd", "idle");
+        if (data.online) {
+          dot.classList.add("dnd");
+          document.getElementById("discordBotState").textContent = "Online · DND";
+        } else {
+          document.getElementById("discordBotState").textContent = "Offline";
+        }
         document.getElementById("botPing").textContent = typeof data.pingMs === "number" && data.pingMs >= 0 ? `${data.pingMs} ms` : "—";
         if (data.owner?.avatarUrl) document.getElementById("discordOwnerPfp").src = data.owner.avatarUrl;
         if (data.owner?.globalName || data.owner?.username) document.getElementById("discordOwnerName").textContent = data.owner.globalName || data.owner.username;
       } catch {
         document.getElementById("discordBotState").textContent = "Link error / unreachable";
+        document.getElementById("botPing").textContent = "—";
       }
     }
+    document.getElementById("copyDiscordTagBtn").addEventListener("click", async () => {
+      playPopSound(660);
+      try {
+        await navigator.clipboard.writeText(DISCORD_HANDLE);
+        showTopLoader(`Copied @${DISCORD_HANDLE} ✅`, "loaded", 1600);
+      } catch {
+        showTopLoader(`Tag: @${DISCORD_HANDLE}`, "loaded", 1800);
+      }
+    });
     setInterval(() => {
       if (!latestBotStatus) return;
       if (latestBotStatus.startedAt) document.getElementById("botUptime").textContent = formatTotalHms(Date.now() - latestBotStatus.startedAt);
@@ -838,8 +1013,9 @@
       if (vc?.connected) {
         const elapsedSinceSync = vc.syncedAt ? Math.max(0, Date.now() - vc.syncedAt) : 0;
         const liveTotalMs = (vc.totalMs || 0) + elapsedSinceSync;
+        const vcLabel = VC_LABEL_OVERRIDES[vc.channelId] || vc.channelName || "VC";
         vcEl.style.color = "#4ade80";
-        vcEl.textContent = `${formatTotalHms(liveTotalMs)} · ${vc.channelName || "VC"}`;
+        vcEl.textContent = `${formatTotalHms(liveTotalMs)} · ${vcLabel}`;
       } else {
         vcEl.style.color = "";
         vcEl.textContent = "Not in VC";
@@ -949,6 +1125,7 @@
       document.getElementById("rcptTime").textContent = new Date(merged.paidAt).toLocaleString();
       document.getElementById("noteStatus").textContent = "";
       document.getElementById("thanksBox").classList.add("active");
+      showTopLoader("Payment confirmed ✅", "loaded", 2400);
       playThanksSound();
       flushPendingNote(merged.md5);
     }
@@ -981,6 +1158,17 @@
       else if (currentMd5 && !thanked && currentDonation && Date.now() < currentDonation.expiresAt) startAutoPolling(currentMd5, currentDonation.expiresAt);
     });
 
+    document.getElementById("downloadQrBtn").addEventListener("click", () => {
+      const src = document.getElementById("qrImg").getAttribute("src");
+      if (!src) return;
+      playPopSound(640);
+      const a = document.createElement("a");
+      a.href = src;
+      a.download = `khqr-${String(currentDonation?.md5 || "reachdawg").slice(0, 8)}.png`;
+      document.body.appendChild(a); a.click(); a.remove();
+      showTopLoader("KHQR saved ✅", "loaded", 1500);
+    });
+
     document.getElementById("downloadReceiptBtn").addEventListener("click", () => {
       if (!currentDonation) return;
       playPopSound(660);
@@ -989,6 +1177,19 @@
       const a = document.createElement("a");
       a.href = url; a.download = `som-luy-receipt-${String(currentDonation.md5 || "receipt").slice(0, 8)}.txt`;
       document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+      showTopLoader("Receipt saved ✅", "loaded", 1500);
+    });
+
+    document.getElementById("copyRefBtn").addEventListener("click", async () => {
+      const ref = currentDonation?.md5;
+      if (!ref) return;
+      playPopSound(660);
+      try {
+        await navigator.clipboard.writeText(ref);
+        showTopLoader("Ref copied ✅", "loaded", 1500);
+      } catch {
+        showTopLoader(ref.slice(0, 12), "loaded", 1800);
+      }
     });
 
     document.querySelectorAll(".preset").forEach((btn) => btn.addEventListener("click", () => {
@@ -1041,6 +1242,7 @@
       if (!Number.isFinite(amount) || amount < 0.01) return alert("Minimum amount is $0.01");
       const btn = document.getElementById("genBtn");
       btn.textContent = "Generating..."; btn.disabled = true;
+      showTopLoader("Generating KHQR…", "loading", 0);
       thanked = false; noteAutoSent = false; noteInput.disabled = false;
       stopPolling(); clearInterval(countdownTimer);
       document.getElementById("thanksBox").classList.remove("active");
@@ -1049,6 +1251,7 @@
         const data = await res.json();
         if (res.status === 429) {
           startGenCooldown((data.retryAfterSec || 30) * 1000);
+          showTopLoader("Reusing active KHQR", "loaded", 1500);
           if (data.reused && data.md5) {
             const payload = { ...data, expiresAt: data.expiresAt || (Date.now() + 15 * 60 * 1000) };
             try { sessionStorage.setItem(LAST_QR_STORAGE_KEY, JSON.stringify(payload)); } catch {}
@@ -1056,12 +1259,13 @@
           } else alert(data.error || "Please wait before generating another KHQR.");
           return;
         }
-        if (!res.ok) return alert(data.error || "Error generating KHQR");
+        if (!res.ok) { showTopLoader("KHQR failed", "loaded", 1600); return alert(data.error || "Error generating KHQR"); }
         const payload = { ...data, expiresAt: data.expiresAt || (Date.now() + 15 * 60 * 1000) };
         try { sessionStorage.setItem(LAST_QR_STORAGE_KEY, JSON.stringify(payload)); } catch {}
         renderActiveQr(payload);
         startGenCooldown(KHQR_COOLDOWN_MS);
-      } catch { alert("Network error. Check if Railway is running."); }
+        showTopLoader("KHQR Ready ✅", "loaded", 1600);
+      } catch { showTopLoader("Network error", "loaded", 1800); alert("Network error. Check if Railway is running."); }
       finally { if (!updateGenCooldownUi()) { btn.textContent = "Generate KHQR"; btn.disabled = false; } }
     });
   </script>
