@@ -5,7 +5,31 @@ import { BakongKHQR, khqrData, IndividualInfo } from "bakong-khqr";
 
 const app = express();
 app.set("trust proxy", 1);
+app.disable("x-powered-by");
+
+// Basic security headers
+app.use((_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "SAMEORIGIN");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  next();
+});
+
 app.use(express.json({ limit: "64kb" }));
+
+// Catch malformed / oversized JSON without dumping stack traces
+app.use((err, req, res, next) => {
+  if (err?.type === "entity.too.large") {
+    console.log(`Payload too large blocked on ${req.method} ${req.originalUrl}`);
+    return res.status(413).json({ error: "Payload too large." });
+  }
+  if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
+    console.log(`Bad JSON blocked on ${req.method} ${req.originalUrl}`);
+    return res.status(400).json({ error: "Invalid JSON body." });
+  }
+  next(err);
+});
+
 app.use(express.static("public"));
 
 const PORT = process.env.PORT || 3000;
@@ -43,6 +67,11 @@ const KHQR_COOLDOWN_MS = Number(process.env.KHQR_COOLDOWN_MS || 30_000);
 const KHQR_REUSE_WINDOW_MS = Number(process.env.KHQR_REUSE_WINDOW_MS || 2 * 60 * 1000);
 const donateCooldownByIp = new Map();
 
+// Lightweight in-memory rate limiter for /api/* (no extra package needed)
+const API_RATE_WINDOW_MS = 60 * 1000;
+const API_RATE_MAX = 30; // max 30 requests per IP per minute
+const apiRateHits = new Map();
+
 const BAKONG_DAILY_LIMIT = 100;
 const MAX_DAILY_BAKONG_CHECKS = 95;
 const CHECK_CACHE_MS = 15_000;
@@ -61,6 +90,27 @@ function getClientIp(req) {
   if (typeof xf === "string" && xf.length > 0) return xf.split(",")[0].trim();
   return req.ip || req.socket?.remoteAddress || "unknown";
 }
+
+function apiRateLimit(req, res, next) {
+  const ip = getClientIp(req);
+  const now = Date.now();
+  let entry = apiRateHits.get(ip);
+
+  if (!entry || now > entry.resetAt) {
+    entry = { count: 0, resetAt: now + API_RATE_WINDOW_MS };
+    apiRateHits.set(ip, entry);
+  }
+
+  entry.count += 1;
+  if (entry.count > API_RATE_MAX) {
+    const retryAfterSec = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
+    res.setHeader("Retry-After", String(retryAfterSec));
+    return res.status(429).json({ error: "Too many requests. Slow down.", retryAfterSec });
+  }
+  next();
+}
+
+app.use("/api/", apiRateLimit);
 
 function syncQuotaDay() {
   const today = new Date().toISOString().slice(0, 10);
@@ -97,6 +147,9 @@ function cleanupDonations() {
     if (now > Math.max(entry.expiresAt || 0, (entry.lastAt || 0) + KHQR_REUSE_WINDOW_MS)) {
       donateCooldownByIp.delete(ip);
     }
+  }
+  for (const [ip, entry] of apiRateHits.entries()) {
+    if (now > entry.resetAt) apiRateHits.delete(ip);
   }
 }
 
@@ -419,6 +472,12 @@ app.post("/api/donate/note", (req, res) => {
   });
 
   return res.json({ ok: true });
+});
+
+// Final fallback error handler
+app.use((err, req, res, _next) => {
+  sendRailwayLog("error", "Unhandled Route Error", { path: req.originalUrl, error: err?.message || err });
+  return res.status(500).json({ error: "Internal server error." });
 });
 
 process.on("uncaughtException", (err) => {
