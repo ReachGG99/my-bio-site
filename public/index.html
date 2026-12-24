@@ -223,6 +223,12 @@
     }
     .card > * { position: relative; z-index: 3; }
     @media (min-width: 900px) { .card { max-width: 560px; padding: 28px; } }
+    @media (max-width: 520px) {
+      body { padding: 12px; }
+      .card { padding: 16px; border-radius: 22px; }
+      .fx-controls { gap: 5px; }
+      .fx-btn { padding: 6px 9px; font-size: 0.7rem; }
+    }
 
     .header { display: flex; align-items: center; gap: 14px; }
     @keyframes pfpChaseSpin { 0% { transform: translate3d(-50%, -50%, 0) rotate(0deg); } 100% { transform: translate3d(-50%, -50%, 0) rotate(360deg); } }
@@ -400,13 +406,14 @@
     .receipt-key { color: var(--muted); }
     .receipt-val { font-weight: 650; text-align: right; word-break: break-all; font-variant-numeric: tabular-nums; }
 
-    /* Discord presence header + side-by-side activity card */
+    /* Discord presence header + side-by-side activity card (phone & PC safe) */
     .discord-top-row {
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       justify-content: space-between;
       gap: 10px;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
+      min-width: 0;
     }
     .discord-profile-cluster {
       display: flex;
@@ -424,6 +431,7 @@
       display: grid;
       gap: 8px;
       margin-bottom: 10px;
+      min-width: 0;
     }
     .discord-activity-card {
       display: flex;
@@ -433,6 +441,8 @@
       border-radius: 14px;
       background: rgba(255, 255, 255, 0.05);
       border: 1px solid rgba(56, 189, 248, 0.28);
+      min-width: 0;
+      overflow: hidden;
     }
     .discord-act-icon-wrap {
       position: relative;
@@ -453,16 +463,17 @@
       object-fit: cover;
       display: block;
     }
-    .discord-act-body { min-width: 0; flex: 1; }
+    .discord-act-body { min-width: 0; flex: 1; overflow: hidden; }
     .discord-act-prefix { font-size: 0.7rem; font-weight: 700; color: #7dd3fc; text-transform: uppercase; letter-spacing: 0.04em; }
     .discord-act-title { font-size: 0.88rem; font-weight: 750; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .discord-act-sub { font-size: 0.75rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .discord-act-timer {
-      font-size: 0.74rem;
+      font-size: 0.72rem;
       font-weight: 750;
       font-variant-numeric: tabular-nums;
       color: #86efac;
       white-space: nowrap;
+      flex-shrink: 0;
       padding: 4px 8px;
       border-radius: 999px;
       background: rgba(34, 197, 94, 0.14);
@@ -484,6 +495,10 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+    @media (max-width: 440px) {
+      .discord-activity-card { flex-wrap: wrap; }
+      .discord-act-timer { margin-left: 59px; }
     }
     .skeleton-line { display: inline-block; min-width: 78px; height: 13px; border-radius: 999px; background: linear-gradient(90deg, rgba(255,255,255,0.06), rgba(56,189,248,0.22), rgba(255,255,255,0.06)); background-size: 200% 100%; animation: skeletonSweep 1.3s ease-in-out infinite; }
     @keyframes skeletonSweep { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
@@ -673,7 +688,7 @@
               <span id="discordStatusDot" class="discord-status-dot" aria-hidden="true"></span>
             </div>
             <div style="min-width:0;">
-              <div id="discordOwnerName" style="font-weight:700; font-size:0.98rem;">ReachDawg</div>
+              <div id="discordOwnerName" style="font-weight:700; font-size:0.98rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">ReachDawg</div>
               <div id="discordBotState" class="link-sub"><span class="skeleton-line"></span></div>
               <div id="discordCustomStatus" class="discord-custom-status" style="display:none;"></div>
             </div>
@@ -684,7 +699,6 @@
         <div id="discordActivitiesList" class="discord-activities-panel"></div>
 
         <div class="receipt-card" style="margin-top:0;">
-          <div class="receipt-row"><span class="receipt-key">Activity</span><span class="receipt-val" id="botActivity">Chilling</span></div>
           <div class="receipt-row"><span class="receipt-key">Hour</span><span class="receipt-val" id="liveHour">--:--:--</span></div>
           <div class="receipt-row"><span class="receipt-key">Updated</span><span class="receipt-val" id="botLastUpdated">Syncing…</span></div>
           <div class="receipt-row"><span class="receipt-key">Ping</span><span class="receipt-val" id="botPing"><span class="skeleton-line"></span></span></div>
@@ -1127,8 +1141,9 @@
       tick();
     })();
 
-    // Discord tab live poller + activities next to profile + icon + status + elapsed/countdown timers
+    // Discord tab live poller + deduplicated activities + elapsed/countdown timers
     let latestBotStatus = null;
+    let activeRenderedActivities = [];
     let lastBotSyncAt = null;
     function formatTotalHms(ms) {
       const totalSec = Math.max(0, Math.floor(ms / 1000));
@@ -1161,15 +1176,32 @@
       }
       return "";
     }
+    function deduplicateActivities(data) {
+      const raw = Array.isArray(data?.activities) ? data.activities : [];
+      const spotifyItem = raw.find((a) => a && a.kind === "spotify");
+      const others = raw.filter((a) => {
+        if (!a) return false;
+        if (a.kind === "spotify") return false;
+        if (spotifyItem && (a.type === 2 || /^spotify$/i.test(String(a.name || "")))) return false;
+        return true;
+      });
+      const merged = [];
+      if (spotifyItem) merged.push(spotifyItem);
+      else if (others[0]) merged.push(others[0]);
+      const extra = others.find((a) => a !== merged[0]);
+      if (extra) merged.push(extra);
+      return merged.slice(0, 2);
+    }
     function renderActivitiesCards(data) {
       const container = document.getElementById("discordActivitiesList");
-      const list = Array.isArray(data?.activities) ? data.activities : [];
+      const list = deduplicateActivities(data);
+      activeRenderedActivities = list;
       if (!list.length) {
         container.innerHTML = "";
         return;
       }
       const nowMs = Date.now();
-      container.innerHTML = list.slice(0, 3).map((act, idx) => {
+      container.innerHTML = list.map((act, idx) => {
         const prefix = act.kind === "spotify" ? "Spotify" : (act.prefix || "Activity");
         const title = act.kind === "spotify" ? (act.title || "Listening") : (act.name || "Activity");
         const sub = act.kind === "spotify"
@@ -1205,18 +1237,6 @@
       el.textContent = `${emoji}${cs.text}`;
       el.style.display = "flex";
     }
-    function renderActivity(data) {
-      const activityEl = document.getElementById("botActivity");
-      const list = Array.isArray(data.activities) ? data.activities : [];
-      const first = list[0];
-      if (data.activityText) activityEl.textContent = data.activityText;
-      else if (first) {
-        const prefix = first.kind === "spotify" || first.type === 2 ? "Listening to" : first.type === 0 ? "Playing" : "";
-        activityEl.textContent = [prefix, first.details || first.name].filter(Boolean).join(" ") || "Active";
-      } else if (data.presence?.game || data.playing) activityEl.textContent = `Playing ${data.presence?.game || data.playing}`;
-      else if (data.listeningTo) activityEl.textContent = `Listening to ${data.listeningTo}`;
-      else activityEl.textContent = data.online ? "Chilling" : "Offline";
-    }
     async function pollBotStatus() {
       try {
         const res = await fetch("/api/bot-status", { cache: "no-store" });
@@ -1236,7 +1256,6 @@
         if (data.owner?.globalName || data.owner?.username) document.getElementById("discordOwnerName").textContent = data.owner.globalName || data.owner.username;
         renderCustomStatus(data);
         renderActivitiesCards(data);
-        renderActivity(data);
       } catch {
         document.getElementById("discordBotState").textContent = "Link error / unreachable";
         document.getElementById("botPing").textContent = "—";
@@ -1254,8 +1273,7 @@
       document.getElementById("botLastUpdated").textContent = lastBotSyncAt ? formatAgo(nowMs - lastBotSyncAt) : "Syncing…";
       if (!latestBotStatus) return;
 
-      const list = Array.isArray(latestBotStatus.activities) ? latestBotStatus.activities : [];
-      list.slice(0, 3).forEach((act, idx) => {
+      activeRenderedActivities.forEach((act, idx) => {
         const badge = document.querySelector(`[data-act-timer="${idx}"]`);
         if (!badge) return;
         const t = formatActivityTimer(act, nowMs);
@@ -1700,4 +1718,3 @@
   </script>
 </body>
 </html>
-
