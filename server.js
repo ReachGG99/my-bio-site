@@ -63,6 +63,8 @@ const LEADERBOARD_FILE = path.join(DATA_DIR, "leaderboard.json");
 const DAILY_VIEWS_FILE = path.join(DATA_DIR, "daily_views.json");
 const GEO_CACHE_FILE = path.join(DATA_DIR, "geo_cache.json");
 
+const FX_RATE = 4000;
+
 function readJsonSafe(filePath, fallback) {
   try {
     const raw = fs.readFileSync(filePath, "utf8");
@@ -519,12 +521,14 @@ function recordPaidLeaderboard(donation, txData) {
     existing.donationsCount = (existing.donationsCount || 1) + 1;
     existing.lastPaidAt = paidAt;
     existing.bankName = meta.bankName || existing.bankName;
+    if (donation.countryFlag) existing.countryFlag = donation.countryFlag;
   } else {
     leaderboardState.entries.push({
       key,
       name: isAnon ? "Anonymous" : meta.senderName.toLowerCase(),
       anonymous: isAnon,
       bankName: meta.bankName,
+      countryFlag: donation.countryFlag || "🌐",
       totalUsd: currency === "KHR" ? 0 : amountNum,
       totalKhr: currency === "KHR" ? amountNum : 0,
       donationsCount: 1,
@@ -534,8 +538,8 @@ function recordPaidLeaderboard(donation, txData) {
   }
 
   leaderboardState.entries.sort((a, b) => {
-    const aScore = (Number(a.totalUsd) || 0) + (Number(a.totalKhr) || 0) / 4000;
-    const bScore = (Number(b.totalUsd) || 0) + (Number(b.totalKhr) || 0) / 4000;
+    const aScore = (Number(a.totalUsd) || 0) + (Number(a.totalKhr) || 0) / FX_RATE;
+    const bScore = (Number(b.totalUsd) || 0) + (Number(b.totalKhr) || 0) / FX_RATE;
     return bScore - aScore;
   });
 
@@ -689,35 +693,43 @@ app.get("/api/leaderboard/check", (req, res) => {
     totalUsd: Number((entry.totalUsd || 0).toFixed(2)),
     totalKhr: Math.round(entry.totalKhr || 0),
     donationsCount: entry.donationsCount || 1,
-    bankName: entry.bankName || "Bakong"
+    bankName: entry.bankName || "Bakong",
+    countryFlag: entry.countryFlag || "🌐"
   });
 });
 
-// Global Leaderboard + Total Luy + Total Views
-app.get("/api/leaderboard", (_req, res) => {
-  const topCountries = Object.entries(statsState.byCountry)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 5)
-    .map(([country, count]) => ({
-      country,
-      flag: countryFlagEmoji(country),
-      label: formatCountryWithFlag(country),
-      count
-    }));
+// Global Leaderboard + Total Luy + Total Views (weekly / monthly / alltime)
+app.get("/api/leaderboard", (req, res) => {
+  const range = ["weekly", "monthly", "alltime"].includes(String(req.query?.range || ""))
+    ? String(req.query.range)
+    : "alltime";
+  const now = Date.now();
+  const cutoff =
+    range === "weekly" ? now - 7 * 24 * 60 * 60 * 1000 :
+    range === "monthly" ? now - 30 * 24 * 60 * 60 * 1000 :
+    0;
+
+  const filtered = cutoff
+    ? leaderboardState.entries.filter((e) => (e.lastPaidAt || 0) >= cutoff)
+    : leaderboardState.entries;
+
+  const rangeUsd = filtered.reduce((sum, e) => sum + (Number(e.totalUsd) || 0), 0);
+  const rangeKhr = filtered.reduce((sum, e) => sum + (Number(e.totalKhr) || 0), 0);
 
   return res.json({
+    range,
     totalViews: statsState.totalViews,
     uniqueVisitors: visitorsSet.size,
-    totalReceivedUsd: Number(leaderboardState.totalReceivedUsd.toFixed(2)),
-    totalReceivedKhr: Math.round(leaderboardState.totalReceivedKhr),
-    paidCount: leaderboardState.paidCount,
-    topCountries,
+    totalReceivedUsd: Number(rangeUsd.toFixed(2)),
+    totalReceivedKhr: Math.round(rangeKhr),
+    paidCount: filtered.length,
     byDevice: statsState.byDevice,
-    entries: leaderboardState.entries.slice(0, 25).map((e, idx) => ({
+    entries: filtered.slice(0, 25).map((e, idx) => ({
       rank: idx + 1,
       name: e.anonymous ? "Anonymous" : String(e.name || "supporter").toLowerCase(),
       anonymous: Boolean(e.anonymous),
       bankName: e.bankName,
+      countryFlag: e.countryFlag || "🌐",
       totalUsd: Number((e.totalUsd || 0).toFixed(2)),
       totalKhr: Math.round(e.totalKhr || 0),
       donationsCount: e.donationsCount || 1,
@@ -747,18 +759,24 @@ app.get("/api/bot-status", async (_req, res) => {
 app.post("/api/donate", async (req, res) => {
   try {
     cleanupDonations();
-    const amount = Number(req.body?.amount);
+    const rawAmount = Number(req.body?.amount);
     const currency = req.body?.currency === "KHR" ? "KHR" : "USD";
+    const amount = currency === "KHR" ? Math.round(rawAmount) : rawAmount;
     const donor = normalizeDonorName(req.body?.donorName, Boolean(req.body?.anonymous));
 
     if (!BAKONG_ACCOUNT_ID) {
       return res.status(500).json({ error: "BAKONG_ACCOUNT_ID is not set in Railway variables." });
     }
-    if (!Number.isFinite(amount) || amount < 0.01 || amount > 100000) {
+    if (currency === "KHR") {
+      if (!Number.isFinite(amount) || amount < 100 || amount > 400000000) {
+        return res.status(400).json({ error: "Minimum amount is 100 ៛." });
+      }
+    } else if (!Number.isFinite(amount) || amount < 0.01 || amount > 100000) {
       return res.status(400).json({ error: "Minimum amount is $0.01." });
     }
 
     const ip = getClientIp(req);
+    const countryFlag = countryFlagEmoji(getHeaderCountry(req) || "KH");
     const now = Date.now();
     const cooldownEntry = donateCooldownByIp.get(ip);
 
@@ -802,6 +820,7 @@ app.post("/api/donate", async (req, res) => {
     const record = {
       md5, amount, currency, merchantName: BAKONG_MERCHANT_NAME, qrDataUrl,
       donorName: donor.name, donorKey: donor.key, anonymous: donor.anonymous,
+      countryFlag,
       status: "pending", createdAt: now, expiresAt, paidAt: null,
       lastCheckedAt: 0, discordSent: false, noteSent: false, entryKey: ""
     };
@@ -810,7 +829,7 @@ app.post("/api/donate", async (req, res) => {
 
     return res.json({
       md5, amount, currency, merchantName: BAKONG_MERCHANT_NAME, expiresAt, qrDataUrl,
-      donorName: donor.name, anonymous: donor.anonymous
+      donorName: donor.name, anonymous: donor.anonymous, countryFlag
     });
   } catch (err) {
     sendRailwayLog("error", "KHQR Generation Failed", { message: err?.message || err });
@@ -919,6 +938,10 @@ app.post("/api/donate/note", (req, res) => {
 
   donation.noteSent = true;
   attachNoteToLeaderboard(md5, note);
+  const formattedAmt = donation.currency === "KHR"
+    ? `${Number(donation.amount).toLocaleString("en-US")} ៛`
+    : `$${Number(donation.amount).toFixed(2)} USD`;
+
   enqueueWebhook(DISCORD_PAID_WEBHOOK_URL, {
     username: "ReachDawg Tip Jar",
     embeds: [{
@@ -927,7 +950,7 @@ app.post("/api/donate/note", (req, res) => {
       color: 0x38bdf8,
       fields: [
         { name: "👤 From", value: `\`${donation.anonymous ? "Anonymous" : (donation.donorName || "supporter")}\``, inline: true },
-        { name: "💵 Amount", value: `$${Number(donation.amount).toFixed(2)} ${donation.currency}`, inline: true },
+        { name: "💵 Amount", value: formattedAmt, inline: true },
         { name: "🔑 Ref", value: `\`${md5.slice(0, 12)}\``, inline: true }
       ],
       timestamp: new Date().toISOString()
