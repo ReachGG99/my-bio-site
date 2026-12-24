@@ -1,5 +1,7 @@
 import express from "express";
 import crypto from "crypto";
+import fs from "fs";
+import path from "path";
 import QRCode from "qrcode";
 import { BakongKHQR, khqrData, IndividualInfo } from "bakong-khqr";
 
@@ -47,6 +49,91 @@ const BOT_STATUS_SECRET = (process.env.BOT_STATUS_SECRET || "").trim();
 
 const DISCORD_PAID_WEBHOOK_URL = (process.env.DISCORD_PAID_WEBHOOK_URL || "").trim();
 const DISCORD_LOG_WEBHOOK_URL = (process.env.DISCORD_LOG_WEBHOOK_URL || "").trim();
+const DISCORD_VISIT_WEBHOOK_URL = (
+  process.env.DISCORD_VISIT_WEBHOOK_URL ||
+  DISCORD_LOG_WEBHOOK_URL ||
+  DISCORD_PAID_WEBHOOK_URL
+).trim();
+
+// Persistent Railway Volume storage (/data)
+const DATA_DIR = (process.env.RAILWAY_VOLUME_MOUNT_PATH || "/data").trim() || "/data";
+const STATS_FILE = path.join(DATA_DIR, "stats.json");
+const VISITORS_FILE = path.join(DATA_DIR, "visitors.json");
+const LEADERBOARD_FILE = path.join(DATA_DIR, "leaderboard.json");
+
+function readJsonSafe(filePath, fallback) {
+  try {
+    const raw = fs.readFileSync(filePath, "utf8");
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJsonSafe(filePath, data) {
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    const tmp = `${filePath}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(data, null, 2));
+    fs.renameSync(tmp, filePath);
+  } catch (err) {
+    console.error(`Failed writing ${filePath}:`, err?.message || err);
+  }
+}
+
+const statsState = (() => {
+  const saved = readJsonSafe(STATS_FILE, { totalViews: 0, byCountry: {}, byDevice: {} });
+  return {
+    totalViews: Number(saved.totalViews) || 0,
+    byCountry: saved.byCountry && typeof saved.byCountry === "object" ? saved.byCountry : {},
+    byDevice: saved.byDevice && typeof saved.byDevice === "object" ? saved.byDevice : {}
+  };
+})();
+
+const visitorsSet = (() => {
+  const saved = readJsonSafe(VISITORS_FILE, { ids: [] });
+  return new Set(Array.isArray(saved.ids) ? saved.ids.slice(0, 50000) : []);
+})();
+
+const leaderboardState = (() => {
+  const saved = readJsonSafe(LEADERBOARD_FILE, {
+    totalReceivedUsd: 0,
+    totalReceivedKhr: 0,
+    paidCount: 0,
+    recordedMd5: [],
+    entries: []
+  });
+  return {
+    totalReceivedUsd: Number(saved.totalReceivedUsd) || 0,
+    totalReceivedKhr: Number(saved.totalReceivedKhr) || 0,
+    paidCount: Number(saved.paidCount) || 0,
+    recordedMd5: new Set(Array.isArray(saved.recordedMd5) ? saved.recordedMd5 : []),
+    entries: Array.isArray(saved.entries) ? saved.entries : []
+  };
+})();
+
+function persistStats() {
+  writeJsonSafe(STATS_FILE, {
+    totalViews: statsState.totalViews,
+    byCountry: statsState.byCountry,
+    byDevice: statsState.byDevice
+  });
+}
+
+function persistVisitors() {
+  writeJsonSafe(VISITORS_FILE, { ids: Array.from(visitorsSet).slice(-50000) });
+}
+
+function persistLeaderboard() {
+  writeJsonSafe(LEADERBOARD_FILE, {
+    totalReceivedUsd: leaderboardState.totalReceivedUsd,
+    totalReceivedKhr: leaderboardState.totalReceivedKhr,
+    paidCount: leaderboardState.paidCount,
+    recordedMd5: Array.from(leaderboardState.recordedMd5).slice(-5000),
+    entries: leaderboardState.entries.slice(0, 200)
+  });
+}
 
 const BANK_CODES = {
   aclb: "ACLEDA",
@@ -69,7 +156,7 @@ const donateCooldownByIp = new Map();
 
 // Lightweight in-memory rate limiter for /api/* (no extra package needed)
 const API_RATE_WINDOW_MS = 60 * 1000;
-const API_RATE_MAX = 30; // max 30 requests per IP per minute
+const API_RATE_MAX = 45; // max 45 requests per IP per minute
 const apiRateHits = new Map();
 
 const BAKONG_DAILY_LIMIT = 100;
@@ -89,6 +176,50 @@ function getClientIp(req) {
   const xf = req.get("x-forwarded-for");
   if (typeof xf === "string" && xf.length > 0) return xf.split(",")[0].trim();
   return req.ip || req.socket?.remoteAddress || "unknown";
+}
+
+function getCountry(req) {
+  const raw =
+    req.get("cf-ipcountry") ||
+    req.get("x-country-code") ||
+    req.get("x-vercel-ip-country") ||
+    req.get("fly-client-country") ||
+    "";
+  const cleaned = String(raw).trim().toUpperCase();
+  if (!cleaned || cleaned === "XX" || cleaned === "T1") return "Unknown";
+  return cleaned;
+}
+
+function parseDeviceInfo(uaRaw) {
+  const ua = String(uaRaw || "");
+  const isTablet = /ipad|tablet|playbook|silk|(android(?!.*mobile))/i.test(ua);
+  const isMobile = !isTablet && /iphone|ipod|android.*mobile|windows phone|blackberry|opera mini|mobile/i.test(ua);
+  const formFactor = isTablet ? "Tablet" : isMobile ? "Mobile" : "Desktop";
+
+  let os = "Other";
+  if (/iphone|ipad|ipod/i.test(ua)) os = "iOS";
+  else if (/android/i.test(ua)) os = "Android";
+  else if (/windows/i.test(ua)) os = "Windows";
+  else if (/mac os x|macintosh/i.test(ua)) os = "macOS";
+  else if (/linux/i.test(ua)) os = "Linux";
+
+  let browser = "Browser";
+  if (/edg\//i.test(ua)) browser = "Edge";
+  else if (/opr\//i.test(ua)) browser = "Opera";
+  else if (/chrome|crios/i.test(ua)) browser = "Chrome";
+  else if (/firefox|fxios/i.test(ua)) browser = "Firefox";
+  else if (/safari/i.test(ua)) browser = "Safari";
+
+  return { formFactor, os, browser, label: `${formFactor} · ${os} · ${browser}` };
+}
+
+function readCookie(req, name) {
+  const header = req.headers.cookie || "";
+  for (const part of header.split(";")) {
+    const [k, ...v] = part.trim().split("=");
+    if (k === name) return decodeURIComponent(v.join("="));
+  }
+  return "";
 }
 
 function apiRateLimit(req, res, next) {
@@ -228,7 +359,62 @@ function extractPaymentMeta(txData, donation) {
   };
 }
 
+function recordPaidLeaderboard(donation, txData) {
+  if (!donation || leaderboardState.recordedMd5.has(donation.md5)) return;
+  const meta = extractPaymentMeta(txData, donation);
+  const amountNum = Number(meta.amountVal ?? donation.amount) || 0;
+  const currency = meta.currencyVal === "KHR" ? "KHR" : "USD";
+  const paidAt = donation.paidAt || Date.now();
+
+  leaderboardState.recordedMd5.add(donation.md5);
+  leaderboardState.paidCount += 1;
+  if (currency === "KHR") leaderboardState.totalReceivedKhr += amountNum;
+  else leaderboardState.totalReceivedUsd += amountNum;
+
+  const key = (meta.fromId || meta.senderName || donation.md5).toLowerCase();
+  const existing = leaderboardState.entries.find((e) => e.key === key);
+  if (existing) {
+    if (currency === "KHR") existing.totalKhr = (existing.totalKhr || 0) + amountNum;
+    else existing.totalUsd = (existing.totalUsd || 0) + amountNum;
+    existing.donationsCount = (existing.donationsCount || 1) + 1;
+    existing.lastPaidAt = paidAt;
+    existing.bankName = meta.bankName || existing.bankName;
+  } else {
+    leaderboardState.entries.push({
+      key,
+      name: meta.senderName,
+      bankName: meta.bankName,
+      totalUsd: currency === "KHR" ? 0 : amountNum,
+      totalKhr: currency === "KHR" ? amountNum : 0,
+      donationsCount: 1,
+      lastPaidAt: paidAt,
+      note: ""
+    });
+  }
+
+  leaderboardState.entries.sort((a, b) => {
+    const aScore = (Number(a.totalUsd) || 0) + (Number(a.totalKhr) || 0) / 4000;
+    const bScore = (Number(b.totalUsd) || 0) + (Number(b.totalKhr) || 0) / 4000;
+    return bScore - aScore;
+  });
+
+  persistLeaderboard();
+}
+
+function attachNoteToLeaderboard(md5, note) {
+  const donation = donations.get(md5);
+  if (!donation) return;
+  const meta = extractPaymentMeta(null, donation);
+  const key = (meta.fromId || meta.senderName || md5).toLowerCase();
+  const entry = leaderboardState.entries.find((e) => e.key === key);
+  if (entry) {
+    entry.note = note;
+    persistLeaderboard();
+  }
+}
+
 function sendPaidAlert(donation, txData) {
+  recordPaidLeaderboard(donation, txData);
   if (donation.discordSent) return;
   donation.discordSent = true;
   const { senderName, bankName, fromId, txId, amountVal, currencyVal } = extractPaymentMeta(txData, donation);
@@ -269,6 +455,88 @@ function generateKhqrPayload(info) {
   } catch {}
   return null;
 }
+
+// Visitor counter (+1 every visit) + country & device + Discord webhook log
+app.post("/api/visit", (req, res) => {
+  const country = getCountry(req);
+  const device = parseDeviceInfo(req.get("user-agent"));
+  const tab = String(req.body?.tab || "links").slice(0, 24);
+
+  let vid = readCookie(req, "rd_vid");
+  let isNewVisitor = false;
+  if (!vid) {
+    vid = crypto.randomBytes(16).toString("hex");
+    const isSecure = req.secure || req.get("x-forwarded-proto") === "https";
+    res.setHeader(
+      "Set-Cookie",
+      `rd_vid=${vid}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${isSecure ? "; Secure" : ""}`
+    );
+  }
+  if (!visitorsSet.has(vid)) {
+    visitorsSet.add(vid);
+    isNewVisitor = true;
+    persistVisitors();
+  }
+
+  statsState.totalViews += 1;
+  statsState.byCountry[country] = (statsState.byCountry[country] || 0) + 1;
+  statsState.byDevice[device.formFactor] = (statsState.byDevice[device.formFactor] || 0) + 1;
+  persistStats();
+
+  enqueueWebhook(DISCORD_VISIT_WEBHOOK_URL, {
+    username: "ReachDawg Visits",
+    embeds: [{
+      title: isNewVisitor ? "🆕 New Visitor Entered" : "👀 Website Visit (+1)",
+      color: isNewVisitor ? 0x38bdf8 : 0x0284c7,
+      fields: [
+        { name: "📊 Total Views", value: `**${statsState.totalViews.toLocaleString("en-US")}**`, inline: true },
+        { name: "🌍 Country", value: `\`${country}\``, inline: true },
+        { name: "📱 Device", value: `\`${device.label}\``, inline: false },
+        { name: "📑 Tab", value: `\`${tab}\``, inline: true },
+        { name: "👥 Unique", value: `\`${visitorsSet.size.toLocaleString("en-US")}\``, inline: true }
+      ],
+      timestamp: new Date().toISOString(),
+      footer: { text: "reachdawg.devs.surf • /data" }
+    }]
+  });
+
+  return res.json({
+    ok: true,
+    totalViews: statsState.totalViews,
+    uniqueVisitors: visitorsSet.size,
+    isNewVisitor,
+    country,
+    device: device.label
+  });
+});
+
+// Global Leaderboard + Total Luy + Total Views
+app.get("/api/leaderboard", (_req, res) => {
+  const topCountries = Object.entries(statsState.byCountry)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([country, count]) => ({ country, count }));
+
+  return res.json({
+    totalViews: statsState.totalViews,
+    uniqueVisitors: visitorsSet.size,
+    totalReceivedUsd: Number(leaderboardState.totalReceivedUsd.toFixed(2)),
+    totalReceivedKhr: Math.round(leaderboardState.totalReceivedKhr),
+    paidCount: leaderboardState.paidCount,
+    topCountries,
+    byDevice: statsState.byDevice,
+    entries: leaderboardState.entries.slice(0, 25).map((e, idx) => ({
+      rank: idx + 1,
+      name: e.name,
+      bankName: e.bankName,
+      totalUsd: Number((e.totalUsd || 0).toFixed(2)),
+      totalKhr: Math.round(e.totalKhr || 0),
+      donationsCount: e.donationsCount || 1,
+      note: e.note || "",
+      lastPaidAt: e.lastPaidAt || null
+    }))
+  });
+});
 
 app.get("/api/bot-status", async (_req, res) => {
   if (cachedBotStatus && Date.now() - cachedBotStatusAt < 5000) {
@@ -457,6 +725,7 @@ app.post("/api/donate/note", (req, res) => {
   if (donation.noteSent) return res.json({ ok: true, duplicate: true });
 
   donation.noteSent = true;
+  attachNoteToLeaderboard(md5, note);
   enqueueWebhook(DISCORD_PAID_WEBHOOK_URL, {
     username: "ReachDawg Tip Jar",
     embeds: [{
@@ -490,6 +759,6 @@ process.on("unhandledRejection", (reason) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`ReachDawg server running on port ${PORT}`);
-  sendRailwayLog("info", "Service Started", { port: PORT, merchant: BAKONG_MERCHANT_NAME, tokenLoaded: Boolean(BAKONG_API_TOKEN) });
+  console.log(`ReachDawg server running on port ${PORT} (data dir: ${DATA_DIR})`);
+  sendRailwayLog("info", "Service Started", { port: PORT, merchant: BAKONG_MERCHANT_NAME, tokenLoaded: Boolean(BAKONG_API_TOKEN), dataDir: DATA_DIR });
 });
