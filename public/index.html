@@ -191,7 +191,7 @@
     .fx-btn.is-on { color: #e0f2fe; border-color: rgba(var(--glow-rgb), 0.65); background: rgba(var(--glow-rgb), 0.25); box-shadow: 0 0 12px rgba(var(--glow-rgb), 0.32); }
 
     .card {
-      position: relative; z-index: 20; width: 100%; max-width: 440px; background: var(--card);
+      position: relative; z-index: 20; width: 100%; max-width: 460px; background: var(--card);
       backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1.5px solid rgba(56, 189, 248, 0.38);
       border-radius: 26px; padding: 22px; overflow: hidden;
       box-shadow: 0 0 18px rgba(var(--glow-rgb), 0.28), 0 0 42px rgba(29, 78, 216, 0.22), 0 24px 64px rgba(0, 0, 0, 0.45), inset 0 0 16px rgba(var(--glow-rgb), 0.14);
@@ -205,7 +205,7 @@
       pointer-events: none; z-index: 2; animation: chaseOrbit 6.8s linear infinite, chasePulse 3.2s ease-in-out infinite;
     }
     .card > * { position: relative; z-index: 3; }
-    @media (min-width: 900px) { .card { max-width: 520px; padding: 28px; } }
+    @media (min-width: 900px) { .card { max-width: 560px; padding: 28px; } }
 
     .header { display: flex; align-items: center; gap: 14px; }
     @keyframes pfpChaseSpin { 0% { transform: translate3d(-50%, -50%, 0) rotate(0deg); } 100% { transform: translate3d(-50%, -50%, 0) rotate(360deg); } }
@@ -224,7 +224,7 @@
     .bio { margin: 4px 0 0; color: var(--muted); font-size: 0.9rem; line-height: 1.35; }
 
     .tabs {
-      position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 18px; padding: 4px; border-radius: 14px;
+      position: relative; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 18px; padding: 4px; border-radius: 14px;
       background: rgba(0, 0, 0, 0.24); border: 1px solid rgba(56, 189, 248, 0.26); overflow: hidden; box-shadow: 0 0 12px rgba(var(--glow-rgb), 0.16);
     }
     .tabs::before, .tabs::after {
@@ -237,7 +237,7 @@
     .tabs.wave-rtl::after { animation: waveBarRTL 0.65s ease-out 1, waveBarRTL 2.4s linear infinite 0.65s; }
 
     .tab-btn {
-      position: relative; z-index: 2; border: 1px solid transparent; border-radius: 10px; padding: 9px 4px; font-size: 0.76rem; font-weight: 650;
+      position: relative; z-index: 2; border: 1px solid transparent; border-radius: 10px; padding: 9px 2px; font-size: 0.7rem; font-weight: 650;
       color: var(--muted); background: transparent; cursor: pointer; white-space: nowrap; transition: transform 0.18s ease, color 0.2s ease, border-color 0.2s ease;
     }
     .tab-btn:hover { color: #bae6fd; border-color: rgba(56, 189, 248, 0.35); box-shadow: 0 0 10px rgba(var(--glow-rgb), 0.28); }
@@ -268,6 +268,16 @@
       content: ""; position: absolute; top: 0; left: 0; width: 38%; height: 2px;
       background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.9), transparent); pointer-events: none; animation: cyanRunner 3.8s linear infinite;
     }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+    .stat-tile { padding: 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border); text-align: center; }
+    .stat-label { font-size: 0.7rem; color: var(--muted); }
+    .stat-num { margin-top: 3px; font-size: 0.98rem; font-weight: 800; color: #e0f2fe; font-variant-numeric: tabular-nums; }
+    .lb-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
+    .lb-row:last-child { border-bottom: 0; }
+    .lb-name { font-size: 0.86rem; font-weight: 700; }
+    .lb-sub { font-size: 0.72rem; color: var(--muted); }
+    .lb-amt { font-size: 0.88rem; font-weight: 800; color: #86efac; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
     .links { display: grid; gap: 10px; }
     .link-card {
@@ -416,6 +426,7 @@
       <button class="tab-btn active" data-tab="links" type="button">Links</button>
       <button class="tab-btn" data-tab="music" type="button">Spotify</button>
       <button class="tab-btn" data-tab="somluy" type="button">Som Luy</button>
+      <button class="tab-btn" data-tab="leaderboard" type="button">Board</button>
       <button class="tab-btn" data-tab="discord" type="button">Discord</button>
     </div>
 
@@ -491,6 +502,28 @@
         <div class="btn-row">
           <button class="btn-ok" id="downloadReceiptBtn" type="button">Receipt (.txt)</button>
           <button class="btn-ok" id="copyRefBtn" type="button">Copy Ref</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="tab-leaderboard">
+      <div class="tab-box intro-item" data-from="up" style="--i:0; padding:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <div style="font-weight:700; font-size:0.95rem;">🏆 Global Som Luy Leaderboard</div>
+          <button class="btn" id="refreshLbBtn" type="button" style="padding:5px 10px; font-size:0.74rem;">Refresh</button>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-tile"><div class="stat-label">Total Views</div><div class="stat-num" id="lbTotalViews">—</div></div>
+          <div class="stat-tile"><div class="stat-label">Total Luy (USD)</div><div class="stat-num" id="lbTotalUsd">$0.00</div></div>
+          <div class="stat-tile"><div class="stat-label">Unique Users</div><div class="stat-num" id="lbUniqueUsers">—</div></div>
+        </div>
+        <div class="receipt-card" style="margin-top:0; margin-bottom:10px;">
+          <div class="receipt-row"><span class="receipt-key">Total Luy (KHR)</span><span class="receipt-val" id="lbTotalKhr">0 ៛</span></div>
+          <div class="receipt-row"><span class="receipt-key">Top Countries</span><span class="receipt-val" id="lbCountries">—</span></div>
+          <div class="receipt-row"><span class="receipt-key">Devices</span><span class="receipt-val" id="lbDevices">—</span></div>
+        </div>
+        <div id="lbList" class="receipt-card" style="margin-top:0;">
+          <div class="link-sub" style="text-align:center;">Loading leaderboard…</div>
         </div>
       </div>
     </section>
@@ -727,6 +760,56 @@
       }
     }
 
+    async function loadLeaderboard() {
+      try {
+        const res = await fetch("/api/leaderboard", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        document.getElementById("lbTotalViews").textContent = Number(data.totalViews || 0).toLocaleString("en-US");
+        document.getElementById("lbTotalUsd").textContent = `$${Number(data.totalReceivedUsd || 0).toFixed(2)}`;
+        document.getElementById("lbUniqueUsers").textContent = Number(data.uniqueVisitors || 0).toLocaleString("en-US");
+        document.getElementById("lbTotalKhr").textContent = `${Number(data.totalReceivedKhr || 0).toLocaleString("en-US")} ៛`;
+
+        const countries = Array.isArray(data.topCountries) && data.topCountries.length
+          ? data.topCountries.map((c) => `${c.country} (${c.count})`).join(", ")
+          : "—";
+        document.getElementById("lbCountries").textContent = countries;
+
+        const devs = data.byDevice && typeof data.byDevice === "object"
+          ? Object.entries(data.byDevice).map(([k, v]) => `${k}: ${v}`).join(", ") || "—"
+          : "—";
+        document.getElementById("lbDevices").textContent = devs;
+
+        const listEl = document.getElementById("lbList");
+        const entries = Array.isArray(data.entries) ? data.entries : [];
+        if (!entries.length) {
+          listEl.innerHTML = `<div class="link-sub" style="text-align:center;">No paid Luy yet — be #1!</div>`;
+        } else {
+          listEl.innerHTML = entries.slice(0, 10).map((e) => {
+            const amt = e.totalKhr > 0 && e.totalUsd === 0
+              ? `${Number(e.totalKhr).toLocaleString("en-US")} ៛`
+              : `$${Number(e.totalUsd || 0).toFixed(2)}`;
+            const noteLine = e.note ? ` · “${String(e.note).replace(/</g, "&lt;")}”` : "";
+            return `
+              <div class="lb-row">
+                <div>
+                  <div class="lb-name">#${e.rank} ${String(e.name || "Supporter").replace(/</g, "&lt;")}</div>
+                  <div class="lb-sub">${String(e.bankName || "Bakong").replace(/</g, "&lt;")}${noteLine}</div>
+                </div>
+                <div class="lb-amt">${amt}</div>
+              </div>
+            `;
+          }).join("");
+        }
+      } catch {}
+    }
+
+    document.getElementById("refreshLbBtn").addEventListener("click", async () => {
+      playPopSound(600);
+      await loadLeaderboard();
+      showTopLoader("Leaderboard updated ✅", "loaded", 1200);
+    });
+
     const tabsBar = document.getElementById("tabsBar");
     const tabButtons = Array.from(document.querySelectorAll(".tab-btn"));
     let prevTabIndex = Math.max(0, tabButtons.findIndex((b) => b.classList.contains("active")));
@@ -755,12 +838,21 @@
         showTopLoader(`${btn.textContent.trim()} tab`, "loaded", 950);
         if (targetTab === "music") stopSiteAudioForSpotify();
         else resumeSiteAudioAfterSpotify();
+        if (targetTab === "leaderboard") loadLeaderboard();
       });
     });
     document.getElementById("spotifyIframe").addEventListener("pointerdown", stopSiteAudioForSpotify);
 
     window.addEventListener("load", async () => {
       enableIntro();
+      // Record +1 total view & log visit with country/device
+      fetch("/api/visit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ tab: activeTabName })
+      }).then(() => loadLeaderboard()).catch(() => {});
+
       const started = await tryPlay();
       setTimeout(() => { if (bgReady) showTopLoader("Loaded ✅", "loaded", 1800); if (started) playPopSound(680); }, 320);
       if (!started) {
@@ -939,6 +1031,7 @@
         noteAutoSent = true; noteInput.disabled = true;
         preNoteStatus.textContent = "Sent to Reach after payment!";
         thanksStatus.textContent = "Note sent to Reach!";
+        loadLeaderboard();
       } catch { thanksStatus.textContent = "Network error sending note."; }
     }
 
@@ -977,7 +1070,7 @@
       document.getElementById("noteStatus").textContent = "";
       document.getElementById("thanksBox").classList.add("active");
       showTopLoader("Payment confirmed ✅", "loaded", 2400);
-      playThanksSound(); flushPendingNote(merged.md5);
+      playThanksSound(); flushPendingNote(merged.md5); loadLeaderboard();
     }
 
     function startAutoPolling(md5, expiresAt) {
