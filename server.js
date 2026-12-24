@@ -41,6 +41,9 @@ const BAKONG_API_TOKEN = (process.env.BAKONG_API_TOKEN || process.env.BAKONG_AIP
 const BAKONG_API_URL = (process.env.BAKONG_API_URL || "https://api-bakong.nbc.gov.kh").replace(/\/+$/, "");
 const ADMIN_CONFIRM_SECRET = (process.env.ADMIN_CONFIRM_SECRET || "").trim();
 
+const DISCORD_USER_ID = (process.env.DISCORD_USER_ID || "1058688233782902846").trim();
+const LANYARD_API_URL = (process.env.LANYARD_API_URL || "https://api.lanyard.rest").replace(/\/+$/, "");
+
 const BOT_STATUS_URL = (
   process.env.BOT_STATUS_URL ||
   "https://discord-rich-presence-production.up.railway.app/bot-status"
@@ -603,6 +606,98 @@ function generateKhqrPayload(info) {
   return null;
 }
 
+function buildActivityIconUrl(activity) {
+  if (!activity || typeof activity !== "object") return null;
+  const appId = activity.application_id;
+  const assets = activity.assets;
+  if (appId && assets?.large_image) {
+    const img = String(assets.large_image);
+    if (img.startsWith("mp:external/")) {
+      return `https://media.discordapp.net/external/${img.slice("mp:external/".length)}`;
+    }
+    return `https://cdn.discordapp.com/app-assets/${appId}/${img}.png?size=128`;
+  }
+  if (appId && assets?.small_image) {
+    const img = String(assets.small_image);
+    if (img.startsWith("mp:external/")) {
+      return `https://media.discordapp.net/external/${img.slice("mp:external/".length)}`;
+    }
+    return `https://cdn.discordapp.com/app-assets/${appId}/${img}.png?size=128`;
+  }
+  return null;
+}
+
+function formatLanyardActivities(d) {
+  const rawList = Array.isArray(d?.activities) ? d.activities : [];
+  const items = [];
+
+  if (d?.listening_to_spotify && d?.spotify) {
+    items.push({
+      id: "spotify",
+      type: 2,
+      kind: "spotify",
+      name: "Spotify",
+      title: d.spotify.song || "Listening to Spotify",
+      details: d.spotify.song || "",
+      state: d.spotify.artist ? `by ${d.spotify.artist}` : "",
+      album: d.spotify.album || "",
+      iconUrl: d.spotify.album_art_url || null,
+      startTimestamp: d.spotify.timestamps?.start || null,
+      endTimestamp: d.spotify.timestamps?.end || null
+    });
+  }
+
+  for (const act of rawList) {
+    if (!act || act.type === 4) continue; // type 4 is custom status (surfaced separately)
+    const kind =
+      act.type === 2 ? "listening" :
+      act.type === 1 ? "streaming" :
+      act.type === 3 ? "watching" :
+      act.type === 5 ? "competing" :
+      "playing";
+    const prefix =
+      kind === "listening" ? "Listening to" :
+      kind === "streaming" ? "Streaming" :
+      kind === "watching" ? "Watching" :
+      kind === "competing" ? "Competing in" :
+      "Playing";
+
+    items.push({
+      id: act.id || `${act.name || "act"}-${act.type}`,
+      type: act.type,
+      kind,
+      prefix,
+      name: act.name || "Activity",
+      title: act.name || "Activity",
+      details: act.details || "",
+      state: act.state || "",
+      iconUrl: buildActivityIconUrl(act),
+      startTimestamp: act.timestamps?.start || null,
+      endTimestamp: act.timestamps?.end || null
+    });
+  }
+
+  return items;
+}
+
+async function fetchOptionalBotTelemetry() {
+  if (!BOT_STATUS_URL) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 1600);
+  try {
+    const resp = await fetch(BOT_STATUS_URL, {
+      signal: controller.signal,
+      headers: BOT_STATUS_SECRET ? { "x-bot-secret": BOT_STATUS_SECRET } : {}
+    });
+    if (!resp.ok) return null;
+    return await resp.json().catch(() => null);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // Visitor counter (1 per IP + phone/device per day) + country flag & device + Discord webhook log
 app.post("/api/visit", async (req, res) => {
   const ip = getClientIp(req);
@@ -738,21 +833,82 @@ app.get("/api/leaderboard", (req, res) => {
   });
 });
 
+// Personal Discord presence via Lanyard + optional bot VC/uptime telemetry
 app.get("/api/bot-status", async (_req, res) => {
   if (cachedBotStatus && Date.now() - cachedBotStatusAt < 5000) {
     return res.json(cachedBotStatus);
   }
+  if (!DISCORD_USER_ID) {
+    return res.status(500).json({ online: false, error: "DISCORD_USER_ID not set" });
+  }
+
   try {
-    const resp = await fetch(BOT_STATUS_URL, {
-      headers: BOT_STATUS_SECRET ? { "x-bot-secret": BOT_STATUS_SECRET } : {}
-    });
-    if (!resp.ok) return res.status(502).json({ online: false, error: "Bot status HTTP error" });
-    const data = await resp.json();
+    const [lanyardResp, botExtra] = await Promise.all([
+      fetch(`${LANYARD_API_URL}/v1/users/${encodeURIComponent(DISCORD_USER_ID)}`),
+      fetchOptionalBotTelemetry()
+    ]);
+
+    if (!lanyardResp.ok) {
+      if (botExtra) return res.json(botExtra);
+      return res.status(502).json({ online: false, error: "Lanyard HTTP error" });
+    }
+
+    const json = await lanyardResp.json().catch(() => null);
+    const d = json?.data;
+    if (!json?.success || !d) {
+      if (botExtra) return res.json(botExtra);
+      return res.status(502).json({ online: false, error: "User not tracked by Lanyard" });
+    }
+
+    const status = d.discord_status || "offline";
+    const user = d.discord_user || {};
+    const avatarUrl = user.avatar
+      ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.${user.avatar.startsWith("a_") ? "gif" : "png"}?size=128`
+      : null;
+
+    const rawActivities = Array.isArray(d.activities) ? d.activities : [];
+    const customActivity = rawActivities.find((a) => a.type === 4) || null;
+    const customStatus = customActivity?.state || "";
+    const formattedActivities = formatLanyardActivities(d);
+    const primary = formattedActivities[0] || null;
+
+    const activityText = primary
+      ? (primary.kind === "spotify"
+          ? `Listening to ${primary.title}${primary.state ? ` ${primary.state}` : ""}`
+          : `${primary.prefix} ${primary.name}${primary.details ? ` · ${primary.details}` : ""}`)
+      : (customStatus || (status !== "offline" ? "Chilling" : "Offline"));
+
+    const data = {
+      source: "lanyard",
+      online: status !== "offline",
+      status,
+      customStatus: customStatus ? {
+        text: customStatus,
+        emoji: customActivity?.emoji?.name || "",
+        emojiId: customActivity?.emoji?.id || null,
+        emojiAnimated: Boolean(customActivity?.emoji?.animated)
+      } : null,
+      activityText,
+      listeningTo: d.listening_to_spotify && d.spotify ? `${d.spotify.song} — ${d.spotify.artist}` : "",
+      spotify: d.listening_to_spotify && d.spotify ? d.spotify : null,
+      activities: formattedActivities,
+      owner: {
+        id: user.id || DISCORD_USER_ID,
+        username: user.username || "reachdawg",
+        globalName: user.global_name || user.username || "ReachDawg",
+        avatarUrl
+      },
+      // Optional telemetry preserved from bot if available
+      pingMs: typeof botExtra?.pingMs === "number" ? botExtra.pingMs : null,
+      startedAt: botExtra?.startedAt || null,
+      vc: botExtra?.vc || null
+    };
+
     cachedBotStatus = data;
     cachedBotStatusAt = Date.now();
     return res.json(data);
   } catch {
-    return res.status(502).json({ online: false, error: "Bot unreachable" });
+    return res.status(502).json({ online: false, error: "Lanyard unreachable" });
   }
 });
 
