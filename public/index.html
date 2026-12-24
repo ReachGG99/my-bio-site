@@ -1,3 +1,4 @@
+Here is your updated public/index.html with all your existing features, styles, animations, Som Luy KHQR, leaderboard, and Discord live activities next to your profile (with activity icon, status indicator, and live elapsed/countdown timer) wired to the /api/bot-status Lanyard payload.
 <!doctype html>
 <html lang="en">
 <head>
@@ -42,7 +43,7 @@
       overflow-x: hidden;
     }
 
-    /* Animated Loading Topbar / Action Toast (lower + semi-transparent + red alert state) */
+    /* Animated Loading Topbar / Action Toast */
     .top-loader {
       position: fixed;
       top: max(58px, calc(env(safe-area-inset-top) + 46px));
@@ -400,11 +401,91 @@
     .receipt-key { color: var(--muted); }
     .receipt-val { font-weight: 650; text-align: right; word-break: break-all; font-variant-numeric: tabular-nums; }
 
+    /* Discord presence header + side-by-side activity card */
+    .discord-top-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .discord-profile-cluster {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+      flex: 1;
+    }
     .discord-avatar-wrap { position: relative; width: 54px; height: 54px; flex-shrink: 0; }
     .discord-status-dot { position: absolute; right: -2px; bottom: -2px; width: 15px; height: 15px; border-radius: 999px; background: #ef4444; border: 2.5px solid #0b1220; box-shadow: 0 0 10px #ef4444; }
     .discord-status-dot.online { background: #4ade80; box-shadow: 0 0 10px #4ade80; }
     .discord-status-dot.dnd { background: #f87171; box-shadow: 0 0 10px #f87171; }
     .discord-status-dot.idle { background: #fbbf24; box-shadow: 0 0 10px #fbbf24; }
+    .discord-activities-panel {
+      display: grid;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .discord-activity-card {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+    }
+    .discord-act-icon-wrap {
+      position: relative;
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      flex-shrink: 0;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      font-size: 1.2rem;
+    }
+    .discord-act-icon-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .discord-act-body { min-width: 0; flex: 1; }
+    .discord-act-prefix { font-size: 0.7rem; font-weight: 700; color: #7dd3fc; text-transform: uppercase; letter-spacing: 0.04em; }
+    .discord-act-title { font-size: 0.88rem; font-weight: 750; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .discord-act-sub { font-size: 0.75rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .discord-act-timer {
+      font-size: 0.74rem;
+      font-weight: 750;
+      font-variant-numeric: tabular-nums;
+      color: #86efac;
+      white-space: nowrap;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.14);
+      border: 1px solid rgba(74, 222, 128, 0.35);
+    }
+    .discord-act-timer.countdown {
+      color: #bae6fd;
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.4);
+    }
+    .discord-custom-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 3px;
+      font-size: 0.76rem;
+      color: #dbeafe;
+      max-width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
     .skeleton-line { display: inline-block; min-width: 78px; height: 13px; border-radius: 999px; background: linear-gradient(90deg, rgba(255,255,255,0.06), rgba(56,189,248,0.22), rgba(255,255,255,0.06)); background-size: 200% 100%; animation: skeletonSweep 1.3s ease-in-out infinite; }
     @keyframes skeletonSweep { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 
@@ -586,19 +667,23 @@
 
     <section class="panel" id="tab-discord">
       <div class="tab-box intro-item" data-from="up" style="--i:0; padding:14px;">
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px;">
-          <div style="display:flex; align-items:center; gap:12px;">
+        <div class="discord-top-row">
+          <div class="discord-profile-cluster">
             <div class="discord-avatar-wrap">
               <img id="discordOwnerPfp" src="/avatar.jpg" alt="Discord PFP" style="width:54px; height:54px; border-radius:14px; object-fit:cover; border:1px solid rgba(56,189,248,0.45);" />
               <span id="discordStatusDot" class="discord-status-dot" aria-hidden="true"></span>
             </div>
-            <div>
+            <div style="min-width:0;">
               <div id="discordOwnerName" style="font-weight:700; font-size:0.98rem;">ReachDawg</div>
               <div id="discordBotState" class="link-sub"><span class="skeleton-line"></span></div>
+              <div id="discordCustomStatus" class="discord-custom-status" style="display:none;"></div>
             </div>
           </div>
-          <button class="btn" id="copyDiscordTagBtn" type="button" style="padding:7px 11px; font-size:0.76rem;">Copy Tag</button>
+          <button class="btn" id="copyDiscordTagBtn" type="button" style="padding:7px 11px; font-size:0.76rem; flex-shrink:0;">Copy Tag</button>
         </div>
+
+        <div id="discordActivitiesList" class="discord-activities-panel"></div>
+
         <div class="receipt-card" style="margin-top:0;">
           <div class="receipt-row"><span class="receipt-key">Activity</span><span class="receipt-val" id="botActivity">Chilling</span></div>
           <div class="receipt-row"><span class="receipt-key">Hour</span><span class="receipt-val" id="liveHour">--:--:--</span></div>
@@ -1043,13 +1128,15 @@
       tick();
     })();
 
-    // Discord tab live poller + live hour + activity + last updated + VC timer
+    // Discord tab live poller + activities next to profile + icon + status + elapsed/countdown timers
     let latestBotStatus = null;
     let lastBotSyncAt = null;
     function formatTotalHms(ms) {
       const totalSec = Math.max(0, Math.floor(ms / 1000));
       const h = Math.floor(totalSec / 3600), m = Math.floor((totalSec % 3600) / 60), s = totalSec % 60;
-      return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+      return h > 0
+        ? `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
+        : `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
     }
     function formatAgo(ms) {
       const sec = Math.max(0, Math.floor(ms / 1000));
@@ -1058,13 +1145,74 @@
       const min = Math.floor(sec / 60);
       return `${min}m ago`;
     }
+    function fallbackActivityIcon(kind) {
+      if (kind === "spotify" || kind === "listening") return "🎧";
+      if (kind === "streaming") return "📡";
+      if (kind === "watching") return "📺";
+      if (kind === "competing") return "🏆";
+      return "🎮";
+    }
+    function formatActivityTimer(act, nowMs) {
+      if (!act) return "";
+      if (act.endTimestamp && act.endTimestamp > nowMs) {
+        return `-${formatTotalHms(act.endTimestamp - nowMs)}`;
+      }
+      if (act.startTimestamp && act.startTimestamp <= nowMs) {
+        return `${formatTotalHms(nowMs - act.startTimestamp)} elapsed`;
+      }
+      return "";
+    }
+    function renderActivitiesCards(data) {
+      const container = document.getElementById("discordActivitiesList");
+      const list = Array.isArray(data?.activities) ? data.activities : [];
+      if (!list.length) {
+        container.innerHTML = "";
+        return;
+      }
+      const nowMs = Date.now();
+      container.innerHTML = list.slice(0, 3).map((act, idx) => {
+        const prefix = act.kind === "spotify" ? "Spotify" : (act.prefix || "Activity");
+        const title = act.kind === "spotify" ? (act.title || "Listening") : (act.name || "Activity");
+        const sub = act.kind === "spotify"
+          ? [act.state, act.album].filter(Boolean).join(" · ")
+          : [act.details, act.state].filter(Boolean).join(" · ");
+        const timerText = formatActivityTimer(act, nowMs);
+        const isCountdown = Boolean(act.endTimestamp && act.endTimestamp > nowMs);
+        const iconHtml = act.iconUrl
+          ? `<img src="${escapeHtml(act.iconUrl)}" alt="${escapeHtml(title)}" onerror="this.remove();this.parentElement.textContent='${fallbackActivityIcon(act.kind)}';" />`
+          : fallbackActivityIcon(act.kind);
+        return `
+          <div class="discord-activity-card" data-act-idx="${idx}">
+            <div class="discord-act-icon-wrap">${iconHtml}</div>
+            <div class="discord-act-body">
+              <div class="discord-act-prefix">${escapeHtml(prefix)}</div>
+              <div class="discord-act-title">${escapeHtml(title)}</div>
+              ${sub ? `<div class="discord-act-sub">${escapeHtml(sub)}</div>` : ""}
+            </div>
+            ${timerText ? `<span class="discord-act-timer${isCountdown ? " countdown" : ""}" data-act-timer="${idx}">${escapeHtml(timerText)}</span>` : ""}
+          </div>
+        `;
+      }).join("");
+    }
+    function renderCustomStatus(data) {
+      const el = document.getElementById("discordCustomStatus");
+      const cs = data?.customStatus;
+      if (!cs || !cs.text) {
+        el.style.display = "none";
+        el.textContent = "";
+        return;
+      }
+      const emoji = cs.emoji ? `${cs.emoji} ` : "";
+      el.textContent = `${emoji}${cs.text}`;
+      el.style.display = "flex";
+    }
     function renderActivity(data) {
       const activityEl = document.getElementById("botActivity");
       const list = Array.isArray(data.activities) ? data.activities : [];
       const first = list[0];
       if (data.activityText) activityEl.textContent = data.activityText;
       else if (first) {
-        const prefix = first.type === 2 || /spotify/i.test(first.name || "") ? "Listening to" : first.type === 0 ? "Playing" : "";
+        const prefix = first.kind === "spotify" || first.type === 2 ? "Listening to" : first.type === 0 ? "Playing" : "";
         activityEl.textContent = [prefix, first.details || first.name].filter(Boolean).join(" ") || "Active";
       } else if (data.presence?.game || data.playing) activityEl.textContent = `Playing ${data.presence?.game || data.playing}`;
       else if (data.listeningTo) activityEl.textContent = `Listening to ${data.listeningTo}`;
@@ -1087,6 +1235,8 @@
         document.getElementById("botPing").textContent = typeof data.pingMs === "number" && data.pingMs >= 0 ? `${data.pingMs} ms` : "—";
         if (data.owner?.avatarUrl) document.getElementById("discordOwnerPfp").src = data.owner.avatarUrl;
         if (data.owner?.globalName || data.owner?.username) document.getElementById("discordOwnerName").textContent = data.owner.globalName || data.owner.username;
+        renderCustomStatus(data);
+        renderActivitiesCards(data);
         renderActivity(data);
       } catch {
         document.getElementById("discordBotState").textContent = "Link error / unreachable";
@@ -1100,13 +1250,23 @@
     });
     function tickClockAndTimers() {
       const now = new Date();
+      const nowMs = now.getTime();
       document.getElementById("liveHour").textContent = now.toLocaleTimeString([], { hour12: true });
-      document.getElementById("botLastUpdated").textContent = lastBotSyncAt ? formatAgo(Date.now() - lastBotSyncAt) : "Syncing…";
+      document.getElementById("botLastUpdated").textContent = lastBotSyncAt ? formatAgo(nowMs - lastBotSyncAt) : "Syncing…";
       if (!latestBotStatus) return;
-      if (latestBotStatus.startedAt) document.getElementById("botUptime").textContent = formatTotalHms(Date.now() - latestBotStatus.startedAt);
+
+      const list = Array.isArray(latestBotStatus.activities) ? latestBotStatus.activities : [];
+      list.slice(0, 3).forEach((act, idx) => {
+        const badge = document.querySelector(`[data-act-timer="${idx}"]`);
+        if (!badge) return;
+        const t = formatActivityTimer(act, nowMs);
+        if (t) badge.textContent = t;
+      });
+
+      if (latestBotStatus.startedAt) document.getElementById("botUptime").textContent = formatTotalHms(nowMs - latestBotStatus.startedAt);
       const vc = latestBotStatus.vc, vcEl = document.getElementById("botVcTimer");
       if (vc?.connected) {
-        const liveTotalMs = (vc.totalMs || 0) + (vc.syncedAt ? Math.max(0, Date.now() - vc.syncedAt) : 0);
+        const liveTotalMs = (vc.totalMs || 0) + (vc.syncedAt ? Math.max(0, nowMs - vc.syncedAt) : 0);
         vcEl.style.color = "#4ade80";
         vcEl.textContent = `${formatTotalHms(liveTotalMs)} · ${VC_LABEL_OVERRIDES[vc.channelId] || vc.channelName || "VC"}`;
       } else { vcEl.style.color = ""; vcEl.textContent = "Not in VC"; }
@@ -1541,3 +1701,4 @@
   </script>
 </body>
 </html>
+
