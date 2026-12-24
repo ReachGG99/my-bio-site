@@ -42,10 +42,10 @@
       overflow-x: hidden;
     }
 
-    /* Animated Loading Topbar / Action Toast */
+    /* Animated Loading Topbar / Action Toast (lower + semi-transparent + red alert state) */
     .top-loader {
       position: fixed;
-      top: max(14px, env(safe-area-inset-top));
+      top: max(58px, calc(env(safe-area-inset-top) + 46px));
       left: 50%;
       transform: translate(-50%, -160%) scale(0.94);
       z-index: 60;
@@ -54,15 +54,15 @@
       gap: 10px;
       padding: 10px 18px;
       border-radius: 999px;
-      background: rgba(8, 12, 22, 0.86);
+      background: rgba(8, 12, 22, 0.66);
       border: 1px solid rgba(var(--glow-rgb), 0.55);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       color: #e0f2fe;
       font-size: 0.82rem;
       font-weight: 700;
       letter-spacing: 0.01em;
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), 0 0 18px rgba(var(--glow-rgb), 0.35);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35), 0 0 18px rgba(var(--glow-rgb), 0.3);
       opacity: 0;
       pointer-events: none;
       overflow: hidden;
@@ -82,7 +82,14 @@
     .top-loader.loaded {
       border-color: rgba(74, 222, 128, 0.72);
       color: #dcfce7;
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), 0 0 22px rgba(34, 197, 94, 0.38);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35), 0 0 22px rgba(34, 197, 94, 0.35);
+      animation: topbarPop 0.36s ease;
+    }
+    .top-loader.error {
+      border-color: rgba(248, 113, 113, 0.85);
+      background: rgba(38, 10, 14, 0.74);
+      color: #fecaca;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4), 0 0 22px rgba(239, 68, 68, 0.52);
       animation: topbarPop 0.36s ease;
     }
     .top-loader-dot {
@@ -94,6 +101,7 @@
       animation: topbarPulse 0.85s ease-in-out infinite;
     }
     .top-loader.loaded .top-loader-dot { background: #4ade80; box-shadow: 0 0 12px #4ade80; animation: none; }
+    .top-loader.error .top-loader-dot { background: #ef4444; box-shadow: 0 0 14px #ef4444, 0 0 22px rgba(239, 68, 68, 0.85); animation: topbarPulse 0.9s ease-in-out infinite; }
     @keyframes topbarShimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
     @keyframes topbarPulse { 0%, 100% { transform: scale(0.8); opacity: 0.65; } 50% { transform: scale(1.25); opacity: 1; } }
     @keyframes topbarPop {
@@ -149,7 +157,7 @@
     @keyframes btnSweepLTR { 0% { transform: translateX(-140%); } 100% { transform: translateX(140%); } }
     @keyframes waveBarLTR { 0% { transform: translateX(-100%); opacity: 0.2; } 45% { opacity: 0.85; } 100% { transform: translateX(100%); opacity: 0.2; } }
     @keyframes waveBarRTL { 0% { transform: translateX(100%); opacity: 0.2; } 45% { opacity: 0.85; } 100% { transform: translateX(-100%); opacity: 0.2; } }
-    @keyframes cyanRunner { 0% { transform: translateX(-120%); opacity: 0.25; } 50% { opacity: 0.95; } 100% { transform: translateX(240%); opacity: 0.25; } }
+    @keyframes cyanRunner { 0% { transform: translateX(-120%); opacity: 0.25; } 50% { transform: translateX(240%); opacity: 0.95; } 100% { transform: translateX(240%); opacity: 0.25; } }
     @keyframes tabOrbitCW {
       0%   { box-shadow: 0 0 10px rgba(var(--glow-rgb), 0.55), 5px 0 16px rgba(2, 132, 199, 0.42), -3px -2px 12px rgba(29, 78, 216, 0.35); }
       50%  { box-shadow: 0 0 15px rgba(2, 132, 199, 0.65), -6px 0 18px rgba(var(--glow-rgb), 0.52), 3px 2px 13px rgba(29, 78, 216, 0.42); }
@@ -173,6 +181,15 @@
     }
     .audio-fab.dragging { cursor: grabbing; transform: scale(1.06); }
     .audio-fab:hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(var(--glow-rgb), 0.75); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38), 0 0 18px rgba(var(--glow-rgb), 0.45); }
+    .audio-fab.muted {
+      border-color: rgba(248, 113, 113, 0.85);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38), 0 0 16px rgba(239, 68, 68, 0.65);
+      animation: redLightPulse 1.8s ease-in-out infinite;
+    }
+    @keyframes redLightPulse {
+      0%, 100% { box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38), 0 0 10px rgba(239, 68, 68, 0.45); }
+      50% { box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38), 0 0 22px rgba(239, 68, 68, 0.9); }
+    }
     .audio-fab svg { width: 20px; height: 20px; display: block; pointer-events: none; }
     .audio-fab .eq-bar { transform-origin: center bottom; transition: opacity 0.2s ease; }
     .audio-fab.playing .eq-1 { animation: eqBounce 0.9s ease-in-out infinite; }
@@ -272,12 +289,20 @@
     .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
     .stat-tile { padding: 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border); text-align: center; }
     .stat-label { font-size: 0.7rem; color: var(--muted); }
-    .stat-num { margin-top: 3px; font-size: 0.98rem; font-weight: 800; color: #e0f2fe; font-variant-numeric: tabular-nums; }
+    .stat-num { margin-top: 3px; font-size: 0.95rem; font-weight: 800; color: #e0f2fe; font-variant-numeric: tabular-nums; }
+    .lb-range-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+    .lb-range-btn {
+      border: 1px solid var(--border); border-radius: 10px; padding: 6px 4px; font-size: 0.75rem; font-weight: 700;
+      color: var(--muted); background: rgba(0, 0, 0, 0.22); cursor: pointer;
+    }
+    .lb-range-btn.active {
+      color: #e0f2fe; border-color: rgba(56, 189, 248, 0.72); background: rgba(var(--glow-rgb), 0.28);
+    }
     .lb-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
     .lb-row:last-child { border-bottom: 0; }
     .lb-name { font-size: 0.86rem; font-weight: 700; }
     .lb-sub { font-size: 0.72rem; color: var(--muted); }
-    .lb-amt { font-size: 0.88rem; font-weight: 800; color: #86efac; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .lb-amt { font-size: 0.84rem; font-weight: 800; color: #86efac; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
 
     .links { display: grid; gap: 10px; }
     .link-card {
@@ -316,6 +341,12 @@
     .spotify-profile-row { margin-top: 10px; display: flex; justify-content: center; }
 
     .label { font-size: 0.82rem; color: var(--muted); margin-bottom: 8px; }
+    .currency-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+    .curr-btn {
+      border: 1px solid var(--border); border-radius: 10px; padding: 7px 0; font-size: 0.82rem; font-weight: 700;
+      color: var(--muted); background: rgba(0, 0, 0, 0.22); cursor: pointer;
+    }
+    .curr-btn.active { background: rgba(var(--glow-rgb), 0.28); border-color: rgba(56, 189, 248, 0.72); color: #e0f2fe; }
     .presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
     .preset { border: 1px solid var(--border); border-radius: 11px; padding: 9px 4px; font-size: 0.84rem; font-weight: 650; color: var(--text); background: var(--surface); cursor: pointer; }
     .preset.active { background: rgba(var(--glow-rgb), 0.28); border-color: rgba(56, 189, 248, 0.72); color: #e0f2fe; }
@@ -324,7 +355,7 @@
     .input-row input { width: 100%; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 1rem; font-weight: 600; padding: 9px 0; }
     .donor-check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 0.83rem; color: var(--muted); cursor: pointer; user-select: none; }
     .donor-check input { width: 16px; height: 16px; accent-color: var(--light-blue); cursor: pointer; }
-    .donor-warn { display: none; margin-top: 8px; padding: 8px 10px; border-radius: 10px; font-size: 0.78rem; color: #fde68a; background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.45); }
+    .donor-warn { display: none; margin-top: 8px; padding: 8px 10px; border-radius: 10px; font-size: 0.78rem; color: #fecaca; background: rgba(239, 68, 68, 0.16); border: 1px solid rgba(248, 113, 113, 0.65); }
     .note-box { margin-top: 10px; padding: 12px; border-radius: 14px; background: rgba(8, 12, 20, 0.36); border: 1px solid rgba(56, 189, 248, 0.22); text-align: left; }
     .note-input { width: 100%; border: 1px solid var(--border); border-radius: 10px; background: rgba(0, 0, 0, 0.24); color: var(--text); padding: 9px 11px; font-size: 0.88rem; outline: none; }
     .note-input:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -345,16 +376,17 @@
     }
     .qr-box > * { position: relative; z-index: 2; }
     .qr-box.is-popping { animation: qrPopIn 0.55s cubic-bezier(0.22, 1.25, 0.36, 1) both; }
+    .qr-box.is-expired { border-color: rgba(248, 113, 113, 0.85); box-shadow: 0 0 18px rgba(239, 68, 68, 0.45); }
     .qr-box.is-expired::before { animation: none; opacity: 0.15; }
     .qr-topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; text-align: left; }
     .timer-pill { display: inline-flex; padding: 5px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; font-variant-numeric: tabular-nums; background: rgba(var(--glow-rgb), 0.18); border: 1px solid rgba(56, 189, 248, 0.42); color: #bae6fd; }
     .timer-pill.expiring { background: rgba(245, 158, 11, 0.18); border-color: rgba(245, 158, 11, 0.55); color: #fde68a; }
-    .timer-pill.expired { background: rgba(239, 68, 68, 0.2); border-color: rgba(239, 68, 68, 0.55); color: #fca5a5; }
+    .timer-pill.expired { background: rgba(239, 68, 68, 0.25); border-color: rgba(248, 113, 113, 0.85); color: #fca5a5; box-shadow: 0 0 10px rgba(239, 68, 68, 0.6); }
     .khqr-slip { margin: 0 auto; max-width: 290px; border-radius: 20px; overflow: hidden; background: #fff; color: #111827; border: 1px solid rgba(var(--glow-rgb), 0.65); box-shadow: 0 0 14px rgba(var(--glow-rgb), 0.42), 0 18px 36px rgba(0, 0, 0, 0.45); }
     .khqr-header { background: #e11d2e; color: #fff; padding: 10px 14px; font-weight: 800; letter-spacing: 0.14em; font-size: 0.95rem; text-align: center; clip-path: polygon(0 0, 100% 0, 100% 74%, 87% 100%, 0 100%); }
     .khqr-meta { padding: 12px 16px 10px; text-align: left; border-bottom: 1.5px dashed #cbd5e1; }
     .khqr-merchant { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: #64748b; }
-    .khqr-amount { margin-top: 2px; font-size: 1.25rem; font-weight: 800; color: #0f172a; }
+    .khqr-amount { margin-top: 2px; font-size: 1.15rem; font-weight: 800; color: #0f172a; }
     .khqr-body { padding: 14px 16px 16px; display: grid; place-items: center; background: #fff; }
     .khqr-body img { width: 220px; height: 220px; border-radius: 10px; display: block; max-width: 100%; }
     .qr-box.is-expired .khqr-slip { opacity: 0.45; filter: grayscale(1); box-shadow: none; }
@@ -369,7 +401,7 @@
     .receipt-val { font-weight: 650; text-align: right; word-break: break-all; font-variant-numeric: tabular-nums; }
 
     .discord-avatar-wrap { position: relative; width: 54px; height: 54px; flex-shrink: 0; }
-    .discord-status-dot { position: absolute; right: -2px; bottom: -2px; width: 15px; height: 15px; border-radius: 999px; background: #64748b; border: 2.5px solid #0b1220; box-shadow: 0 0 8px rgba(100, 116, 139, 0.6); }
+    .discord-status-dot { position: absolute; right: -2px; bottom: -2px; width: 15px; height: 15px; border-radius: 999px; background: #ef4444; border: 2.5px solid #0b1220; box-shadow: 0 0 10px #ef4444; }
     .discord-status-dot.online { background: #4ade80; box-shadow: 0 0 10px #4ade80; }
     .discord-status-dot.dnd { background: #f87171; box-shadow: 0 0 10px #f87171; }
     .discord-status-dot.idle { background: #fbbf24; box-shadow: 0 0 10px #fbbf24; }
@@ -384,7 +416,7 @@
       .top-loader, .top-loader::after, .top-loader-dot, .skeleton-line, .touch-pop,
       .tabs::before, .tabs::after, .tab-btn.active, .khqr-slip, button::after, .btn::after, .btn-ok::after, .open-pill::after,
       .card::before, .avatar-btn::before, .panel.active::after, .tab-box::before, .link-card::before,
-      .qr-box::before, .qr-box.is-popping,
+      .qr-box::before, .qr-box.is-popping, .audio-fab.muted,
       html.intro-ready .audio-fab, html.intro-ready .fx-controls, html.intro-ready .card, html.intro-ready .intro-item, .panel-pop .intro-item {
         animation: none !important;
       }
@@ -467,14 +499,21 @@
 
     <section class="panel" id="tab-somluy">
       <div class="tab-box intro-item" data-from="left" style="--i:0; padding:12px; margin-bottom:10px;">
-        <div class="label">Som Luy 🥺 — KHQR (USD, min $0.01)</div>
-        <div class="presets">
+        <div class="label" id="amountLabel">Som Luy 🥺 — KHQR ($1 = 4,000៛)</div>
+        <div class="currency-toggle" role="group" aria-label="Currency">
+          <button class="curr-btn active" data-curr="USD" type="button">USD ($)</button>
+          <button class="curr-btn" data-curr="KHR" type="button">KHR (៛)</button>
+        </div>
+        <div class="presets" id="presetsWrap">
           <button class="preset" data-amt="0.01" type="button">$0.01</button>
           <button class="preset" data-amt="0.10" type="button">$0.10</button>
           <button class="preset active" data-amt="1" type="button">$1</button>
           <button class="preset" data-amt="5" type="button">$5</button>
         </div>
-        <div class="input-row"><span>$</span><input id="amountInput" type="number" inputmode="decimal" min="0.01" step="0.01" value="1" placeholder="0.01 or higher" /></div>
+        <div class="input-row">
+          <span id="currencyPrefix">$</span>
+          <input id="amountInput" type="number" inputmode="decimal" min="0.01" step="0.01" value="1" placeholder="0.01 or higher" />
+        </div>
 
         <div class="label" style="margin-top:10px; margin-bottom:6px;">Username (optional · lowercase merged)</div>
         <div class="input-row"><span>@</span><input id="donorNameInput" type="text" maxlength="24" placeholder="e.g. reachdawg" autocomplete="off" /></div>
@@ -495,7 +534,7 @@
         <div class="qr-topbar"><div class="link-sub" id="qrMeta">Auto-checking Bakong...</div><span class="timer-pill" id="qrTimer">15:00 left</span></div>
         <div class="khqr-slip">
           <div class="khqr-header">KHQR</div>
-          <div class="khqr-meta"><div class="khqr-merchant" id="khqrName">REACHDAWG</div><div class="khqr-amount" id="khqrAmount">$1.00 USD</div></div>
+          <div class="khqr-meta"><div class="khqr-merchant" id="khqrName">REACHDAWG</div><div class="khqr-amount" id="khqrAmount">$1 / 4,000៛</div></div>
           <div class="khqr-body"><img id="qrImg" alt="Som Luy KHQR" crossorigin="anonymous" /></div>
         </div>
         <button class="btn-ok" id="downloadQrBtn" type="button">Save KHQR Image</button>
@@ -506,7 +545,7 @@
         <div class="receipt-card">
           <div class="receipt-row"><span class="receipt-key">Recipient</span><span class="receipt-val" id="rcptMerchant">ReachDawg</span></div>
           <div class="receipt-row"><span class="receipt-key">From</span><span class="receipt-val" id="rcptDonor">Anonymous</span></div>
-          <div class="receipt-row"><span class="receipt-key">Amount</span><span class="receipt-val" id="rcptAmount">$1.00 USD</span></div>
+          <div class="receipt-row"><span class="receipt-key">Amount</span><span class="receipt-val" id="rcptAmount">$1 / 4,000៛</span></div>
           <div class="receipt-row"><span class="receipt-key">Status</span><span class="receipt-val" id="rcptStatus">PAID</span></div>
           <div class="receipt-row"><span class="receipt-key">Reference</span><span class="receipt-val" id="rcptRef">-</span></div>
           <div class="receipt-row"><span class="receipt-key">Paid At</span><span class="receipt-val" id="rcptTime">-</span></div>
@@ -525,14 +564,18 @@
           <div style="font-weight:700; font-size:0.95rem;">🏆 Global Som Luy Leaderboard</div>
           <button class="btn" id="refreshLbBtn" type="button" style="padding:5px 10px; font-size:0.74rem;">Refresh</button>
         </div>
+        <div class="lb-range-tabs" role="tablist" aria-label="Leaderboard timeframe">
+          <button class="lb-range-btn" data-range="weekly" type="button">Weekly</button>
+          <button class="lb-range-btn" data-range="monthly" type="button">Monthly</button>
+          <button class="lb-range-btn active" data-range="alltime" type="button">All-Time</button>
+        </div>
         <div class="stats-grid">
           <div class="stat-tile"><div class="stat-label">Total Views</div><div class="stat-num" id="lbTotalViews">—</div></div>
-          <div class="stat-tile"><div class="stat-label">Total Luy (USD)</div><div class="stat-num" id="lbTotalUsd">$0.00</div></div>
-          <div class="stat-tile"><div class="stat-label">Unique Users</div><div class="stat-num" id="lbUniqueUsers">—</div></div>
+          <div class="stat-tile"><div class="stat-label">Total USD</div><div class="stat-num" id="lbTotalUsd">$0.00</div></div>
+          <div class="stat-tile"><div class="stat-label">Total KHR</div><div class="stat-num" id="lbTotalKhr">0៛</div></div>
         </div>
         <div class="receipt-card" style="margin-top:0; margin-bottom:10px;">
-          <div class="receipt-row"><span class="receipt-key">Total Luy (KHR)</span><span class="receipt-val" id="lbTotalKhr">0 ៛</span></div>
-          <div class="receipt-row"><span class="receipt-key">Top Countries</span><span class="receipt-val" id="lbCountries">—</span></div>
+          <div class="receipt-row"><span class="receipt-key">Unique Users</span><span class="receipt-val" id="lbUniqueUsers">—</span></div>
           <div class="receipt-row"><span class="receipt-key">Devices</span><span class="receipt-val" id="lbDevices">—</span></div>
         </div>
         <div id="lbList" class="receipt-card" style="margin-top:0;">
@@ -579,6 +622,27 @@
   <script>
     const DISCORD_HANDLE = "reachdawg";
     const VC_LABEL_OVERRIDES = { "1409163859939557429": "Chill Zone" };
+    const FX_RATE = 4000;
+
+    function toUsdAndKhr(amount, currency = "USD") {
+      const n = Number(amount) || 0;
+      const usd = currency === "KHR" ? n / FX_RATE : n;
+      const khr = currency === "KHR" ? Math.round(n) : Math.round(n * FX_RATE);
+      return { usd, khr };
+    }
+
+    function formatPairFromTotals(totalUsd = 0, totalKhr = 0) {
+      const combinedUsd = (Number(totalUsd) || 0) + (Number(totalKhr) || 0) / FX_RATE;
+      const combinedKhr = Math.round(combinedUsd * FX_RATE);
+      const usdStr = combinedUsd % 1 === 0 ? `$${combinedUsd.toFixed(0)}` : `$${combinedUsd.toFixed(2)}`;
+      return `${usdStr} / ${combinedKhr.toLocaleString("en-US")}៛`;
+    }
+
+    function formatPairFromAmount(amount, currency = "USD") {
+      const { usd, khr } = toUsdAndKhr(amount, currency);
+      const usdStr = usd % 1 === 0 ? `$${usd.toFixed(0)}` : `$${usd.toFixed(2)}`;
+      return `${usdStr} / ${khr.toLocaleString("en-US")}៛`;
+    }
 
     const topLoader = document.getElementById("topLoader");
     const topLoaderText = document.getElementById("topLoaderText");
@@ -587,9 +651,9 @@
     function showTopLoader(message = "Loading…", mode = "loading", durationMs = 1700) {
       clearTimeout(toastHideTimer);
       topLoaderText.textContent = message;
-      topLoader.classList.remove("loading", "loaded");
+      topLoader.classList.remove("loading", "loaded", "error");
       topLoader.classList.add(mode, "show");
-      if (mode === "loaded" && durationMs > 0) {
+      if ((mode === "loaded" || mode === "error") && durationMs > 0) {
         toastHideTimer = setTimeout(() => topLoader.classList.remove("show"), durationMs);
       }
     }
@@ -642,7 +706,7 @@
       (bgGifEl.decode ? bgGifEl.decode().catch(() => {}) : Promise.resolve()).then(() => markBgReady("Loaded ✅"));
     } else {
       bgGifEl.addEventListener("load", () => (bgGifEl.decode ? bgGifEl.decode().catch(() => {}) : Promise.resolve()).then(() => markBgReady("Loaded ✅")), { once: true });
-      bgGifEl.addEventListener("error", () => markBgReady("BG failed · Ready"), { once: true });
+      bgGifEl.addEventListener("error", () => { bgReady = true; showTopLoader("BG failed · Red alert", "error", 2200); }, { once: true });
     }
 
     bgToggleBtn.addEventListener("click", () => {
@@ -650,7 +714,7 @@
       localStorage.setItem(BG_KEY, bgEnabled ? "1" : "0");
       syncBgUi();
       playPopSound(540);
-      showTopLoader(bgEnabled ? "Background enabled" : "Background disabled", "loaded", 1300);
+      showTopLoader(bgEnabled ? "Background enabled" : "Background disabled", bgEnabled ? "loaded" : "error", 1300);
     });
 
     const THEME_KEY = "reachdawg_theme";
@@ -686,7 +750,7 @@
       localStorage.setItem(SNOW_KEY, snowEnabled ? "1" : "0");
       syncFxButtons();
       playPopSound(520);
-      showTopLoader(snowEnabled ? "Snow enabled ❄️" : "Snow paused", "loaded", 1200);
+      showTopLoader(snowEnabled ? "Snow enabled ❄️" : "Snow paused", snowEnabled ? "loaded" : "error", 1200);
       window.dispatchEvent(new Event("reachdawg:snowchange"));
     });
 
@@ -762,7 +826,7 @@
       if (!bgm.paused) bgm.pause();
       bgm.muted = true;
       syncAudioUi();
-      showTopLoader("Paused site song for Spotify", "loaded", 1500);
+      showTopLoader("Music paused (red alert)", "error", 1600);
     }
     async function resumeSiteAudioAfterSpotify() {
       if (!pausedForSpotify) return;
@@ -781,20 +845,27 @@
         .replace(/"/g, "&quot;");
     }
 
-    async function loadLeaderboard() {
+    let currentLbRange = "alltime";
+    let latestVisitorFlag = "🌐";
+
+    async function loadLeaderboard(range = currentLbRange) {
+      currentLbRange = range;
+      document.querySelectorAll(".lb-range-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.range === currentLbRange);
+      });
       try {
-        const res = await fetch("/api/leaderboard", { cache: "no-store" });
+        const res = await fetch(`/api/leaderboard?range=${encodeURIComponent(currentLbRange)}`, { cache: "no-store" });
         if (!res.ok) return;
         const data = await res.json();
         document.getElementById("lbTotalViews").textContent = Number(data.totalViews || 0).toLocaleString("en-US");
-        document.getElementById("lbTotalUsd").textContent = `$${Number(data.totalReceivedUsd || 0).toFixed(2)}`;
-        document.getElementById("lbUniqueUsers").textContent = Number(data.uniqueVisitors || 0).toLocaleString("en-US");
-        document.getElementById("lbTotalKhr").textContent = `${Number(data.totalReceivedKhr || 0).toLocaleString("en-US")} ៛`;
 
-        const countries = Array.isArray(data.topCountries) && data.topCountries.length
-          ? data.topCountries.map((c) => `${c.label || c.country} (${c.count})`).join(", ")
-          : "—";
-        document.getElementById("lbCountries").textContent = countries;
+        const totals = toUsdAndKhr(Number(data.totalReceivedUsd || 0), "USD");
+        const combinedUsd = totals.usd + (Number(data.totalReceivedKhr || 0) / FX_RATE);
+        const combinedKhr = Math.round(combinedUsd * FX_RATE);
+        document.getElementById("lbTotalUsd").textContent = `$${combinedUsd.toFixed(2)}`;
+        document.getElementById("lbTotalKhr").textContent = `${combinedKhr.toLocaleString("en-US")}៛`;
+
+        document.getElementById("lbUniqueUsers").textContent = Number(data.uniqueVisitors || 0).toLocaleString("en-US");
 
         const devs = data.byDevice && typeof data.byDevice === "object"
           ? Object.entries(data.byDevice).map(([k, v]) => `${k}: ${v}`).join(", ") || "—"
@@ -804,17 +875,16 @@
         const listEl = document.getElementById("lbList");
         const entries = Array.isArray(data.entries) ? data.entries : [];
         if (!entries.length) {
-          listEl.innerHTML = `<div class="link-sub" style="text-align:center;">No paid Luy yet — be #1!</div>`;
+          listEl.innerHTML = `<div class="link-sub" style="text-align:center;">No paid Luy in ${escapeHtml(currentLbRange)} — be #1!</div>`;
         } else {
-          listEl.innerHTML = entries.slice(0, 10).map((e) => {
-            const amt = e.totalKhr > 0 && e.totalUsd === 0
-              ? `${Number(e.totalKhr).toLocaleString("en-US")} ៛`
-              : `$${Number(e.totalUsd || 0).toFixed(2)}`;
+          listEl.innerHTML = entries.slice(0, 10).map((e, idx) => {
+            const amt = formatPairFromTotals(e.totalUsd || 0, e.totalKhr || 0);
             const displayName = e.anonymous ? "Anonymous" : String(e.name || "supporter").toLowerCase();
+            const flagPrefix = idx === 1 ? `${escapeHtml(e.countryFlag || latestVisitorFlag)} ` : "";
             return `
               <div class="lb-row">
                 <div>
-                  <div class="lb-name">#${e.rank} ${escapeHtml(displayName)}</div>
+                  <div class="lb-name">#${e.rank} ${flagPrefix}${escapeHtml(displayName)}</div>
                   <div class="lb-sub">${escapeHtml(e.bankName || "Bakong")}</div>
                 </div>
                 <div class="lb-amt">${amt}</div>
@@ -825,9 +895,16 @@
       } catch {}
     }
 
+    document.querySelectorAll(".lb-range-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        playPopSound(560);
+        await loadLeaderboard(btn.dataset.range);
+      });
+    });
+
     document.getElementById("refreshLbBtn").addEventListener("click", async () => {
       playPopSound(600);
-      await loadLeaderboard();
+      await loadLeaderboard(currentLbRange);
       showTopLoader("Leaderboard updated ✅", "loaded", 1200);
     });
 
@@ -859,7 +936,7 @@
         showTopLoader(`${btn.textContent.trim()} tab`, "loaded", 950);
         if (targetTab === "music") stopSiteAudioForSpotify();
         else resumeSiteAudioAfterSpotify();
-        if (targetTab === "leaderboard") loadLeaderboard();
+        if (targetTab === "leaderboard") loadLeaderboard(currentLbRange);
       });
     });
     document.getElementById("spotifyIframe").addEventListener("pointerdown", stopSiteAudioForSpotify);
@@ -871,12 +948,27 @@
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
         body: JSON.stringify({ tab: activeTabName })
-      }).then(() => loadLeaderboard()).catch(() => {});
+      })
+        .then((r) => r.ok ? r.json() : null)
+        .then((v) => {
+          if (v?.countryFlag) latestVisitorFlag = v.countryFlag;
+          return loadLeaderboard(currentLbRange);
+        })
+        .catch(() => {});
 
       const started = await tryPlay();
-      setTimeout(() => { if (bgReady) showTopLoader("Loaded ✅", "loaded", 1800); if (started) playPopSound(680); }, 320);
+      setTimeout(() => {
+        if (!started) showTopLoader("Music not playing · tap speaker", "error", 2400);
+        else if (bgReady) showTopLoader("Loaded ✅", "loaded", 1800);
+        if (started) playPopSound(680);
+      }, 320);
       if (!started) {
-        const unlock = async () => { unlockPopCtx(); audioUnlocked = true; await tryPlay(); document.removeEventListener("click", unlock); document.removeEventListener("touchstart", unlock); };
+        const unlock = async () => {
+          unlockPopCtx(); audioUnlocked = true;
+          const ok = await tryPlay();
+          if (ok) showTopLoader("Music playing ♪", "loaded", 1400);
+          document.removeEventListener("click", unlock); document.removeEventListener("touchstart", unlock);
+        };
         document.addEventListener("click", unlock, { once: true });
         document.addEventListener("touchstart", unlock, { once: true });
       }
@@ -902,8 +994,16 @@
         if (moved) return;
         unlockPopCtx();
         pausedForSpotify = false;
-        if (bgm.paused) await tryPlay();
-        else { bgm.muted = !bgm.muted; if (!bgm.muted && bgm.paused) await bgm.play().catch(() => {}); audioUnlocked = !bgm.muted; syncAudioUi(); }
+        if (bgm.paused) {
+          const ok = await tryPlay();
+          showTopLoader(ok ? "Music playing ♪" : "Music blocked · red alert", ok ? "loaded" : "error", 1600);
+        } else {
+          bgm.muted = !bgm.muted;
+          if (!bgm.muted && bgm.paused) await bgm.play().catch(() => {});
+          audioUnlocked = !bgm.muted;
+          syncAudioUi();
+          showTopLoader(bgm.muted ? "Music muted (red alert)" : "Music unmuted ♪", bgm.muted ? "error" : "loaded", 1500);
+        }
       };
       audioFab.addEventListener("pointerup", finishDrag);
       audioFab.addEventListener("pointercancel", finishDrag);
@@ -1016,7 +1116,7 @@
     pollBotStatus();
     setInterval(pollBotStatus, 10000);
 
-    // Som Luy KHQR + donor name / anonymous / duplicate check
+    // Som Luy KHQR + USD/KHR unified display + donor name / anonymous / duplicate check
     const thanksAudio = new Audio("/thanks.mp3");
     thanksAudio.preload = "auto";
     function playThanksSound() { unlockPopCtx(); thanksAudio.currentTime = 0; thanksAudio.play().catch(() => {}); }
@@ -1031,6 +1131,75 @@
     const donorNameWarning = document.getElementById("donorNameWarning");
     const noteInput = document.getElementById("noteInput");
     const preNoteStatus = document.getElementById("preNoteStatus");
+
+    let selectedCurrency = "USD";
+    const CURRENCY_CONFIG = {
+      USD: {
+        prefix: "$",
+        label: "Som Luy 🥺 — KHQR ($1 = 4,000៛)",
+        min: "0.01",
+        step: "0.01",
+        placeholder: "0.01 or higher",
+        defaultVal: "1",
+        presets: [
+          { amt: "0.01", text: "$0.01" },
+          { amt: "0.10", text: "$0.10" },
+          { amt: "1", text: "$1" },
+          { amt: "5", text: "$5" }
+        ]
+      },
+      KHR: {
+        prefix: "៛",
+        label: "Som Luy 🥺 — KHQR (4,000៛ = $1)",
+        min: "100",
+        step: "100",
+        placeholder: "100 or higher",
+        defaultVal: "4000",
+        presets: [
+          { amt: "500", text: "500៛" },
+          { amt: "1000", text: "1,000៛" },
+          { amt: "4000", text: "4,000៛" },
+          { amt: "20000", text: "20,000៛" }
+        ]
+      }
+    };
+
+    function bindPresetButtons() {
+      document.querySelectorAll(".preset").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          playPopSound(540);
+          document.querySelectorAll(".preset").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          amountInput.value = btn.dataset.amt;
+        });
+      });
+    }
+
+    function setCurrency(curr) {
+      selectedCurrency = curr === "KHR" ? "KHR" : "USD";
+      const cfg = CURRENCY_CONFIG[selectedCurrency];
+      document.querySelectorAll(".curr-btn").forEach((b) => b.classList.toggle("active", b.dataset.curr === selectedCurrency));
+      document.getElementById("amountLabel").textContent = cfg.label;
+      document.getElementById("currencyPrefix").textContent = cfg.prefix;
+      amountInput.min = cfg.min;
+      amountInput.step = cfg.step;
+      amountInput.placeholder = cfg.placeholder;
+      amountInput.value = cfg.defaultVal;
+      amountInput.inputMode = selectedCurrency === "KHR" ? "numeric" : "decimal";
+      document.getElementById("presetsWrap").innerHTML = cfg.presets
+        .map((p, i) => `<button class="preset${i === 2 ? " active" : ""}" data-amt="${p.amt}" type="button">${p.text}</button>`)
+        .join("");
+      bindPresetButtons();
+    }
+
+    document.querySelectorAll(".curr-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        playPopSound(560);
+        setCurrency(btn.dataset.curr);
+      });
+    });
+    bindPresetButtons();
+    amountInput.addEventListener("input", () => document.querySelectorAll(".preset").forEach((b) => b.classList.remove("active")));
 
     let nameCheckTimer = null;
     let matchedExistingName = "";
@@ -1055,11 +1224,8 @@
         const data = await res.json().catch(() => null);
         if (data?.exists) {
           matchedExistingName = data.name;
-          const totals = [
-            data.totalUsd ? `$${Number(data.totalUsd).toFixed(2)}` : "",
-            data.totalKhr ? `${Number(data.totalKhr).toLocaleString("en-US")} ៛` : ""
-          ].filter(Boolean).join(" + ") || "$0.00";
-          donorNameWarning.textContent = `⚠️ "${data.name}" is already on the leaderboard (${totals}, ${data.donationsCount} tips). If that's not you, change your name or check Anonymous — continuing will add to their total.`;
+          const pair = formatPairFromTotals(data.totalUsd || 0, data.totalKhr || 0);
+          donorNameWarning.textContent = `⚠️ "${data.name}" is already on the leaderboard (${pair}, ${data.donationsCount} tips). If that's not you, change your name or check Anonymous — continuing will add to their total.`;
           donorNameWarning.style.display = "block";
         } else {
           donorNameWarning.style.display = "none";
@@ -1104,7 +1270,7 @@
         noteAutoSent = true; noteInput.disabled = true;
         preNoteStatus.textContent = "Sent to Reach after payment!";
         thanksStatus.textContent = "Note sent to Reach!";
-        loadLeaderboard();
+        loadLeaderboard(currentLbRange);
       } catch { thanksStatus.textContent = "Network error sending note."; }
     }
 
@@ -1117,7 +1283,12 @@
       const tick = () => {
         const left = expiresAt - Date.now();
         timerEl.classList.remove("expiring", "expired");
-        if (left <= 0) { timerEl.textContent = "Expired"; timerEl.classList.add("expired"); qrBox.classList.add("is-expired"); document.getElementById("qrMeta").textContent = "QR expired · generate a new one"; stopPolling(); clearInterval(countdownTimer); return; }
+        if (left <= 0) {
+          timerEl.textContent = "Expired"; timerEl.classList.add("expired"); qrBox.classList.add("is-expired");
+          document.getElementById("qrMeta").textContent = "QR expired · generate a new one";
+          showTopLoader("KHQR expired (red alert)", "error", 2000);
+          stopPolling(); clearInterval(countdownTimer); return;
+        }
         timerEl.textContent = `${formatTimeLeft(left)} left`;
         if (left <= 60_000) timerEl.classList.add("expiring");
       };
@@ -1125,7 +1296,19 @@
     }
 
     function buildReceiptText(d) {
-      return ["========================================", "          LUY —  RECEIPT     ", "========================================", "Thank you for the Luy! Gamsahabnida", `Recipient : ${d.merchantName || "ReachDawg"}`, `From      : ${d.anonymous ? "Anonymous" : (d.donorName || "supporter")}`, `Amount    : $${Number(d.amount).toFixed(2)} ${d.currency || "USD"}`, "Status    : PAID", `Reference : ${d.md5 || "-"}`, `Paid At   : ${new Date(d.paidAt || Date.now()).toLocaleString()}`, "========================================"].join("\n");
+      return [
+        "========================================",
+        "          LUY —  RECEIPT     ",
+        "========================================",
+        "Thank you for the Luy! Gamsahabnida",
+        `Recipient : ${d.merchantName || "ReachDawg"}`,
+        `From      : ${d.anonymous ? "Anonymous" : (d.donorName || "supporter")}`,
+        `Amount    : ${formatPairFromAmount(d.amount, d.currency || "USD")}`,
+        "Status    : PAID",
+        `Reference : ${d.md5 || "-"}`,
+        `Paid At   : ${new Date(d.paidAt || Date.now()).toLocaleString()}`,
+        "========================================"
+      ].join("\n");
     }
 
     function showThanks(amount, info = {}) {
@@ -1134,17 +1317,18 @@
       const qrBox = document.getElementById("qrBox"); qrBox.style.display = "none"; qrBox.classList.remove("is-expired", "is-popping"); document.getElementById("qrImg").removeAttribute("src");
       const merged = { ...(currentDonation || {}), ...info, amount: amount ?? info.amount ?? currentDonation?.amount ?? amountInput.value, currency: info.currency ?? currentDonation?.currency ?? "USD", merchantName: info.merchantName ?? currentDonation?.merchantName ?? "ReachDawg", md5: info.md5 ?? currentDonation?.md5 ?? currentMd5 ?? "-", paidAt: info.paidAt || Date.now() };
       currentDonation = merged;
-      document.getElementById("thanksDetail").textContent = `Received $${Number(merged.amount).toFixed(2)} · Som Luy complete.`;
+      const pair = formatPairFromAmount(merged.amount, merged.currency);
+      document.getElementById("thanksDetail").textContent = `Received ${pair} · Som Luy complete.`;
       document.getElementById("rcptMerchant").textContent = merged.merchantName;
       document.getElementById("rcptDonor").textContent = merged.anonymous ? "Anonymous" : (merged.donorName || "supporter");
-      document.getElementById("rcptAmount").textContent = `$${Number(merged.amount).toFixed(2)} ${merged.currency}`;
+      document.getElementById("rcptAmount").textContent = pair;
       document.getElementById("rcptStatus").textContent = "PAID";
       document.getElementById("rcptRef").textContent = merged.md5;
       document.getElementById("rcptTime").textContent = new Date(merged.paidAt).toLocaleString();
       document.getElementById("noteStatus").textContent = "";
       document.getElementById("thanksBox").classList.add("active");
       showTopLoader("Payment confirmed ✅", "loaded", 2400);
-      playThanksSound(); flushPendingNote(merged.md5); loadLeaderboard();
+      playThanksSound(); flushPendingNote(merged.md5); loadLeaderboard(currentLbRange);
     }
 
     function startAutoPolling(md5, expiresAt) {
@@ -1157,7 +1341,7 @@
           if (!st.ok) return;
           const info = await st.json().catch(() => ({}));
           if (info.status === "paid" || info.paid === true) { stopPolling(); showThanks(info.amount ?? currentDonation?.amount, { ...info, md5 }); }
-          else if (info.quotaExceeded) { stopPolling(); document.getElementById("qrMeta").textContent = "Daily Bakong limit hit · resets at 00:00 UTC"; }
+          else if (info.quotaExceeded) { stopPolling(); document.getElementById("qrMeta").textContent = "Daily Bakong limit hit · resets at 00:00 UTC"; showTopLoader("Bakong quota hit", "error", 2400); }
         } catch {}
       };
       runCheck(); pollTimer = setInterval(runCheck, POLL_INTERVAL_MS);
@@ -1171,7 +1355,7 @@
     async function renderKhqrSlipBlob(qrSrc) {
       const qrImgEl = document.getElementById("qrImg");
       const merchant = (currentDonation?.merchantName || "REACHDAWG").toUpperCase();
-      const amountText = `$${Number(currentDonation?.amount || amountInput.value || 0).toFixed(2)} ${currentDonation?.currency || "USD"}`;
+      const amountText = formatPairFromAmount(currentDonation?.amount || amountInput.value || 0, currentDonation?.currency || selectedCurrency);
 
       const loadImg = (src) => new Promise((resolve, reject) => {
         const img = new Image();
@@ -1192,24 +1376,15 @@
 
       ctx.fillStyle = "#e11d2e";
       ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(580, 0);
-      ctx.lineTo(580, 74);
-      ctx.lineTo(504, 100);
-      ctx.lineTo(0, 100);
-      ctx.closePath();
-      ctx.fill();
+      ctx.moveTo(0, 0); ctx.lineTo(580, 0); ctx.lineTo(580, 74); ctx.lineTo(504, 100); ctx.lineTo(0, 100);
+      ctx.closePath(); ctx.fill();
 
       ctx.fillStyle = "#ffffff";
       ctx.font = "800 34px system-ui, -apple-system, sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText("KHQR", 290, 52);
 
-      try {
-        const logo = await loadImg("/favicon.png");
-        ctx.drawImage(logo, 24, 22, 56, 56);
-      } catch {}
+      try { const logo = await loadImg("/favicon.png"); ctx.drawImage(logo, 24, 22, 56, 56); } catch {}
 
       ctx.textAlign = "left";
       ctx.fillStyle = "#64748b";
@@ -1217,22 +1392,15 @@
       ctx.fillText(merchant, 36, 152);
 
       ctx.fillStyle = "#0f172a";
-      ctx.font = "800 40px system-ui, -apple-system, sans-serif";
+      ctx.font = "800 34px system-ui, -apple-system, sans-serif";
       ctx.fillText(amountText, 36, 202);
 
-      ctx.strokeStyle = "#cbd5e1";
-      ctx.setLineDash([10, 8]);
-      ctx.beginPath();
-      ctx.moveTo(28, 236);
-      ctx.lineTo(552, 236);
-      ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.strokeStyle = "#cbd5e1"; ctx.setLineDash([10, 8]);
+      ctx.beginPath(); ctx.moveTo(28, 236); ctx.lineTo(552, 236); ctx.stroke(); ctx.setLineDash([]);
 
       ctx.drawImage(qrBitmap, 110, 272, 360, 360);
 
-      ctx.fillStyle = "#64748b";
-      ctx.font = "600 18px system-ui, -apple-system, sans-serif";
-      ctx.textAlign = "center";
+      ctx.fillStyle = "#64748b"; ctx.font = "600 18px system-ui, -apple-system, sans-serif"; ctx.textAlign = "center";
       ctx.fillText(`Ref: ${String(currentDonation?.md5 || "reachdawg").slice(0, 16)}`, 290, 690);
 
       return await new Promise((resolve, reject) => {
@@ -1242,20 +1410,15 @@
 
     document.getElementById("downloadQrBtn").addEventListener("click", async () => {
       const src = document.getElementById("qrImg").getAttribute("src");
-      if (!src) return showTopLoader("No QR to save", "loaded", 1300);
+      if (!src) return showTopLoader("No QR to save", "error", 1300);
       playPopSound(640);
       const refShort = String(currentDonation?.md5 || "reachdawg").slice(0, 8);
       const slipFileName = `Khqr-${refShort}.png`;
       const rawFileName = `khqr-${refShort}.png`;
       try {
-        let blob;
-        let fileName = slipFileName;
-        try {
-          blob = await renderKhqrSlipBlob(src);
-        } catch {
-          blob = await (await fetch(src)).blob();
-          fileName = rawFileName;
-        }
+        let blob, fileName = slipFileName;
+        try { blob = await renderKhqrSlipBlob(src); }
+        catch { blob = await (await fetch(src)).blob(); fileName = rawFileName; }
         const file = new File([blob], fileName, { type: "image/png" });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
           await navigator.share({ files: [file], title: "ReachDawg KHQR" });
@@ -1263,8 +1426,7 @@
           return;
         }
         const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url; a.download = fileName;
+        const a = document.createElement("a"); a.href = url; a.download = fileName;
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1500);
         showTopLoader(`Saved ${fileName} ✅`, "loaded", 1600);
@@ -1279,8 +1441,7 @@
       playPopSound(660);
       const blob = new Blob([buildReceiptText(currentDonation)], { type: "text/plain;charset=utf-8" });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url; a.download = `som-luy-receipt-${String(currentDonation.md5 || "receipt").slice(0, 8)}.txt`;
+      const a = document.createElement("a"); a.href = url; a.download = `som-luy-receipt-${String(currentDonation.md5 || "receipt").slice(0, 8)}.txt`;
       document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
       showTopLoader("Receipt saved ✅", "loaded", 1500);
     });
@@ -1291,12 +1452,6 @@
       try { await navigator.clipboard.writeText(ref); showTopLoader("Ref copied ✅", "loaded", 1500); }
       catch { showTopLoader(ref.slice(0, 12), "loaded", 1800); }
     });
-
-    document.querySelectorAll(".preset").forEach((btn) => btn.addEventListener("click", () => {
-      playPopSound(540); document.querySelectorAll(".preset").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active"); amountInput.value = btn.dataset.amt;
-    }));
-    amountInput.addEventListener("input", () => document.querySelectorAll(".preset").forEach((b) => b.classList.remove("active")));
 
     function renderActiveQr(data) {
       currentMd5 = data.md5;
@@ -1311,7 +1466,7 @@
         anonymous: Boolean(data.anonymous)
       };
       document.getElementById("khqrName").textContent = merchantName.toUpperCase();
-      document.getElementById("khqrAmount").textContent = `$${Number(data.amount).toFixed(2)} ${currentDonation.currency}`;
+      document.getElementById("khqrAmount").textContent = formatPairFromAmount(data.amount, currentDonation.currency);
       document.getElementById("qrImg").src = data.qrDataUrl;
       document.getElementById("qrMeta").textContent = `Auto-checking Bakong · ref ${data.md5.slice(0, 8)}`;
       const qrBox = document.getElementById("qrBox");
@@ -1334,8 +1489,17 @@
         return;
       }
       unlockPopCtx(); thanksAudio.load(); playPopSound(580);
-      const amount = Number(amountInput.value);
-      if (!Number.isFinite(amount) || amount < 0.01) return alert("Minimum amount is $0.01");
+      const rawAmount = Number(amountInput.value);
+      const amount = selectedCurrency === "KHR" ? Math.round(rawAmount) : rawAmount;
+      if (selectedCurrency === "KHR") {
+        if (!Number.isFinite(amount) || amount < 100) {
+          showTopLoader("Min 100៛ (cancelled)", "error", 1700);
+          return alert("Minimum amount is 100 ៛");
+        }
+      } else if (!Number.isFinite(amount) || amount < 0.01) {
+        showTopLoader("Min $0.01 (cancelled)", "error", 1700);
+        return alert("Minimum amount is $0.01");
+      }
 
       const anonymous = Boolean(anonToggle.checked);
       const donorName = cleanDonorInput();
@@ -1343,7 +1507,10 @@
         await checkExistingDonorName();
         if (matchedExistingName) {
           const ok = confirm(`"${matchedExistingName}" is already on the leaderboard. If that's you, click OK to add to their total. Otherwise click Cancel to change your name or use Anonymous.`);
-          if (!ok) return;
+          if (!ok) {
+            showTopLoader("Cancelled", "error", 1500);
+            return;
+          }
         }
       }
 
@@ -1355,7 +1522,7 @@
         const res = await fetch("/api/donate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ amount, currency: "USD", donorName, anonymous })
+          body: JSON.stringify({ amount, currency: selectedCurrency, donorName, anonymous })
         });
         const data = await res.json();
         if (res.status === 429) {
@@ -1364,11 +1531,11 @@
           else alert(data.error || "Please wait before generating another KHQR.");
           return;
         }
-        if (!res.ok) { showTopLoader("KHQR failed", "loaded", 1600); return alert(data.error || "Error generating KHQR"); }
+        if (!res.ok) { showTopLoader("KHQR failed", "error", 1800); return alert(data.error || "Error generating KHQR"); }
         const payload = { ...data, expiresAt: data.expiresAt || (Date.now() + 15 * 60 * 1000) };
         try { sessionStorage.setItem(LAST_QR_STORAGE_KEY, JSON.stringify(payload)); } catch {}
         renderActiveQr(payload); startGenCooldown(KHQR_COOLDOWN_MS); showTopLoader("KHQR Ready ✅", "loaded", 1600);
-      } catch { showTopLoader("Network error", "loaded", 1800); alert("Network error. Check if Railway is running."); }
+      } catch { showTopLoader("Network error", "error", 2000); alert("Network error. Check if Railway is running."); }
       finally { if (!updateGenCooldownUi()) { btn.textContent = "Generate KHQR"; btn.disabled = false; } }
     });
   </script>
