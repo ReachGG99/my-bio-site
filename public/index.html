@@ -322,6 +322,9 @@
     .input-row { display: flex; align-items: center; gap: 8px; background: rgba(0, 0, 0, 0.22); border: 1px solid rgba(56, 189, 248, 0.28); border-radius: 13px; padding: 4px 12px; }
     .input-row span { color: var(--muted); font-weight: 700; }
     .input-row input { width: 100%; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 1rem; font-weight: 600; padding: 9px 0; }
+    .donor-check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 0.83rem; color: var(--muted); cursor: pointer; user-select: none; }
+    .donor-check input { width: 16px; height: 16px; accent-color: var(--light-blue); cursor: pointer; }
+    .donor-warn { display: none; margin-top: 8px; padding: 8px 10px; border-radius: 10px; font-size: 0.78rem; color: #fde68a; background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.45); }
     .note-box { margin-top: 10px; padding: 12px; border-radius: 14px; background: rgba(8, 12, 20, 0.36); border: 1px solid rgba(56, 189, 248, 0.22); text-align: left; }
     .note-input { width: 100%; border: 1px solid var(--border); border-radius: 10px; background: rgba(0, 0, 0, 0.24); color: var(--text); padding: 9px 11px; font-size: 0.88rem; outline: none; }
     .note-input:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -472,7 +475,16 @@
           <button class="preset" data-amt="5" type="button">$5</button>
         </div>
         <div class="input-row"><span>$</span><input id="amountInput" type="number" inputmode="decimal" min="0.01" step="0.01" value="1" placeholder="0.01 or higher" /></div>
+
+        <div class="label" style="margin-top:10px; margin-bottom:6px;">Username (optional · lowercase merged)</div>
+        <div class="input-row"><span>@</span><input id="donorNameInput" type="text" maxlength="24" placeholder="e.g. reachdawg" autocomplete="off" /></div>
+        <label class="donor-check">
+          <input id="anonToggle" type="checkbox" />
+          <span>Anonymous (hide name on leaderboard &amp; Discord)</span>
+        </label>
+        <div class="donor-warn" id="donorNameWarning"></div>
       </div>
+
       <div class="note-box tab-box intro-item" data-from="right" style="--i:1" id="preNoteBox">
         <div class="label" style="margin-bottom:6px;">Note for Reach (saved now, sent after paid)</div>
         <input class="note-input" id="noteInput" type="text" maxlength="140" placeholder="Optional message for ReachDawg..." />
@@ -493,6 +505,7 @@
         <div class="link-sub" id="thanksDetail" style="margin-top:6px;">Donation received.</div>
         <div class="receipt-card">
           <div class="receipt-row"><span class="receipt-key">Recipient</span><span class="receipt-val" id="rcptMerchant">ReachDawg</span></div>
+          <div class="receipt-row"><span class="receipt-key">From</span><span class="receipt-val" id="rcptDonor">Anonymous</span></div>
           <div class="receipt-row"><span class="receipt-key">Amount</span><span class="receipt-val" id="rcptAmount">$1.00 USD</span></div>
           <div class="receipt-row"><span class="receipt-key">Status</span><span class="receipt-val" id="rcptStatus">PAID</span></div>
           <div class="receipt-row"><span class="receipt-key">Reference</span><span class="receipt-val" id="rcptRef">-</span></div>
@@ -760,6 +773,14 @@
       }
     }
 
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
     async function loadLeaderboard() {
       try {
         const res = await fetch("/api/leaderboard", { cache: "no-store" });
@@ -771,7 +792,7 @@
         document.getElementById("lbTotalKhr").textContent = `${Number(data.totalReceivedKhr || 0).toLocaleString("en-US")} ៛`;
 
         const countries = Array.isArray(data.topCountries) && data.topCountries.length
-          ? data.topCountries.map((c) => `${c.country} (${c.count})`).join(", ")
+          ? data.topCountries.map((c) => `${c.label || c.country} (${c.count})`).join(", ")
           : "—";
         document.getElementById("lbCountries").textContent = countries;
 
@@ -789,12 +810,12 @@
             const amt = e.totalKhr > 0 && e.totalUsd === 0
               ? `${Number(e.totalKhr).toLocaleString("en-US")} ៛`
               : `$${Number(e.totalUsd || 0).toFixed(2)}`;
-            const noteLine = e.note ? ` · “${String(e.note).replace(/</g, "&lt;")}”` : "";
+            const displayName = e.anonymous ? "Anonymous" : String(e.name || "supporter").toLowerCase();
             return `
               <div class="lb-row">
                 <div>
-                  <div class="lb-name">#${e.rank} ${String(e.name || "Supporter").replace(/</g, "&lt;")}</div>
-                  <div class="lb-sub">${String(e.bankName || "Bakong").replace(/</g, "&lt;")}${noteLine}</div>
+                  <div class="lb-name">#${e.rank} ${escapeHtml(displayName)}</div>
+                  <div class="lb-sub">${escapeHtml(e.bankName || "Bakong")}</div>
                 </div>
                 <div class="lb-amt">${amt}</div>
               </div>
@@ -845,7 +866,6 @@
 
     window.addEventListener("load", async () => {
       enableIntro();
-      // Record +1 total view & log visit with country/device
       fetch("/api/visit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -996,7 +1016,7 @@
     pollBotStatus();
     setInterval(pollBotStatus, 10000);
 
-    // Som Luy KHQR + real Blob/share download + note saved alert
+    // Som Luy KHQR + donor name / anonymous / duplicate check
     const thanksAudio = new Audio("/thanks.mp3");
     thanksAudio.preload = "auto";
     function playThanksSound() { unlockPopCtx(); thanksAudio.currentTime = 0; thanksAudio.play().catch(() => {}); }
@@ -1005,7 +1025,60 @@
     const POLL_INTERVAL_MS = 25_000, MAX_AUTO_POLL_MS = 5 * 60 * 1000, KHQR_COOLDOWN_MS = 30_000;
     const COOLDOWN_STORAGE_KEY = "reachdawg_khqr_cooldown_until", LAST_QR_STORAGE_KEY = "reachdawg_last_khqr";
 
-    const amountInput = document.getElementById("amountInput"), noteInput = document.getElementById("noteInput"), preNoteStatus = document.getElementById("preNoteStatus");
+    const amountInput = document.getElementById("amountInput");
+    const donorNameInput = document.getElementById("donorNameInput");
+    const anonToggle = document.getElementById("anonToggle");
+    const donorNameWarning = document.getElementById("donorNameWarning");
+    const noteInput = document.getElementById("noteInput");
+    const preNoteStatus = document.getElementById("preNoteStatus");
+
+    let nameCheckTimer = null;
+    let matchedExistingName = "";
+
+    function cleanDonorInput() {
+      return String(donorNameInput.value || "").replace(/\s+/g, " ").trim().slice(0, 24).toLowerCase();
+    }
+
+    async function checkExistingDonorName() {
+      const cleaned = cleanDonorInput();
+      const isAnon = Boolean(anonToggle.checked);
+      matchedExistingName = "";
+
+      if (isAnon || !cleaned || cleaned === "anonymous") {
+        donorNameWarning.style.display = "none";
+        donorNameWarning.textContent = "";
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/leaderboard/check?name=${encodeURIComponent(cleaned)}`, { cache: "no-store" });
+        const data = await res.json().catch(() => null);
+        if (data?.exists) {
+          matchedExistingName = data.name;
+          const totals = [
+            data.totalUsd ? `$${Number(data.totalUsd).toFixed(2)}` : "",
+            data.totalKhr ? `${Number(data.totalKhr).toLocaleString("en-US")} ៛` : ""
+          ].filter(Boolean).join(" + ") || "$0.00";
+          donorNameWarning.textContent = `⚠️ "${data.name}" is already on the leaderboard (${totals}, ${data.donationsCount} tips). If that's not you, change your name or check Anonymous — continuing will add to their total.`;
+          donorNameWarning.style.display = "block";
+        } else {
+          donorNameWarning.style.display = "none";
+          donorNameWarning.textContent = "";
+        }
+      } catch {
+        donorNameWarning.style.display = "none";
+      }
+    }
+
+    donorNameInput.addEventListener("input", () => {
+      clearTimeout(nameCheckTimer);
+      nameCheckTimer = setTimeout(checkExistingDonorName, 250);
+    });
+    anonToggle.addEventListener("change", () => {
+      donorNameInput.disabled = anonToggle.checked;
+      checkExistingDonorName();
+    });
+
     function stopPolling() { clearInterval(pollTimer); pollTimer = null; }
 
     noteInput.addEventListener("input", () => {
@@ -1052,7 +1125,7 @@
     }
 
     function buildReceiptText(d) {
-      return ["========================================", "          LUY —  RECEIPT     ", "========================================", "Thank you for the Luy! Gamsahabnida", `Recipient : ${d.merchantName || "ReachDawg"}`, `Amount    : $${Number(d.amount).toFixed(2)} ${d.currency || "USD"}`, "Status    : PAID", `Reference : ${d.md5 || "-"}`, `Paid At   : ${new Date(d.paidAt || Date.now()).toLocaleString()}`, "========================================"].join("\n");
+      return ["========================================", "          LUY —  RECEIPT     ", "========================================", "Thank you for the Luy! Gamsahabnida", `Recipient : ${d.merchantName || "ReachDawg"}`, `From      : ${d.anonymous ? "Anonymous" : (d.donorName || "supporter")}`, `Amount    : $${Number(d.amount).toFixed(2)} ${d.currency || "USD"}`, "Status    : PAID", `Reference : ${d.md5 || "-"}`, `Paid At   : ${new Date(d.paidAt || Date.now()).toLocaleString()}`, "========================================"].join("\n");
     }
 
     function showThanks(amount, info = {}) {
@@ -1063,6 +1136,7 @@
       currentDonation = merged;
       document.getElementById("thanksDetail").textContent = `Received $${Number(merged.amount).toFixed(2)} · Som Luy complete.`;
       document.getElementById("rcptMerchant").textContent = merged.merchantName;
+      document.getElementById("rcptDonor").textContent = merged.anonymous ? "Anonymous" : (merged.donorName || "supporter");
       document.getElementById("rcptAmount").textContent = `$${Number(merged.amount).toFixed(2)} ${merged.currency}`;
       document.getElementById("rcptStatus").textContent = "PAID";
       document.getElementById("rcptRef").textContent = merged.md5;
@@ -1227,7 +1301,15 @@
     function renderActiveQr(data) {
       currentMd5 = data.md5;
       const expiresAt = data.expiresAt || (Date.now() + 15 * 60 * 1000), merchantName = data.merchantName || "ReachDawg";
-      currentDonation = { md5: data.md5, amount: data.amount, currency: data.currency || "USD", merchantName, expiresAt };
+      currentDonation = {
+        md5: data.md5,
+        amount: data.amount,
+        currency: data.currency || "USD",
+        merchantName,
+        expiresAt,
+        donorName: data.donorName || cleanDonorInput() || "Anonymous",
+        anonymous: Boolean(data.anonymous)
+      };
       document.getElementById("khqrName").textContent = merchantName.toUpperCase();
       document.getElementById("khqrAmount").textContent = `$${Number(data.amount).toFixed(2)} ${currentDonation.currency}`;
       document.getElementById("qrImg").src = data.qrDataUrl;
@@ -1254,12 +1336,27 @@
       unlockPopCtx(); thanksAudio.load(); playPopSound(580);
       const amount = Number(amountInput.value);
       if (!Number.isFinite(amount) || amount < 0.01) return alert("Minimum amount is $0.01");
+
+      const anonymous = Boolean(anonToggle.checked);
+      const donorName = cleanDonorInput();
+      if (!anonymous && donorName && donorName !== "anonymous") {
+        await checkExistingDonorName();
+        if (matchedExistingName) {
+          const ok = confirm(`"${matchedExistingName}" is already on the leaderboard. If that's you, click OK to add to their total. Otherwise click Cancel to change your name or use Anonymous.`);
+          if (!ok) return;
+        }
+      }
+
       const btn = document.getElementById("genBtn"); btn.textContent = "Generating..."; btn.disabled = true;
       showTopLoader("Generating KHQR…", "loading", 0);
       thanked = false; noteAutoSent = false; noteInput.disabled = false; stopPolling(); clearInterval(countdownTimer);
       document.getElementById("thanksBox").classList.remove("active");
       try {
-        const res = await fetch("/api/donate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ amount, currency: "USD" }) });
+        const res = await fetch("/api/donate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ amount, currency: "USD", donorName, anonymous })
+        });
         const data = await res.json();
         if (res.status === 429) {
           startGenCooldown((data.retryAfterSec || 30) * 1000); showTopLoader("Reusing active KHQR", "loaded", 1500);
