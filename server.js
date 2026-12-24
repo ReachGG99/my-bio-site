@@ -160,7 +160,6 @@ function persistGeoCache() {
 }
 
 const BANK_CODES = {
-  // Core / existing
   aclb: "ACLEDA",
   wing: "Wing Bank",
   aba: "ABA Bank",
@@ -169,8 +168,6 @@ const BANK_CODES = {
   sath: "Sathapana",
   prnc: "Prince Bank",
   cana: "Canadia Bank",
-
-  // Common extra Cambodian banks / wallets
   chip: "Chip Mong Bank",
   cmcb: "Chip Mong Bank",
   ftb: "FTB Bank",
@@ -192,9 +189,8 @@ const KHQR_COOLDOWN_MS = Number(process.env.KHQR_COOLDOWN_MS || 30_000);
 const KHQR_REUSE_WINDOW_MS = Number(process.env.KHQR_REUSE_WINDOW_MS || 2 * 60 * 1000);
 const donateCooldownByIp = new Map();
 
-// Lightweight in-memory rate limiter for /api/* (no extra package needed)
 const API_RATE_WINDOW_MS = 60 * 1000;
-const API_RATE_MAX = 45; // max 45 requests per IP per minute
+const API_RATE_MAX = 45;
 const apiRateHits = new Map();
 
 const BAKONG_DAILY_LIMIT = 100;
@@ -209,6 +205,19 @@ const inflightChecks = new Map();
 
 let cachedBotStatus = null;
 let cachedBotStatusAt = 0;
+
+function normalizeDonorName(rawName, anonymous) {
+  if (anonymous) return { anonymous: true, key: "", name: "Anonymous" };
+  const cleaned = String(rawName || "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 24)
+    .toLowerCase();
+  if (!cleaned || cleaned === "anonymous") {
+    return { anonymous: true, key: "", name: "Anonymous" };
+  }
+  return { anonymous: false, key: `user:${cleaned}`, name: cleaned };
+}
 
 function getClientIp(req) {
   const xf = req.get("x-forwarded-for");
@@ -464,16 +473,15 @@ function extractPaymentMeta(txData, donation) {
     (code.startsWith("acl") ? "ACLEDA" : "") ||
     (code ? code.toUpperCase() : "Bakong");
 
+  const isAnon = Boolean(donation?.anonymous);
+  const donorLabel = isAnon
+    ? "Anonymous"
+    : (donation?.donorName || d.senderName || d.fromName || d.payerName || d.accountHolder || handle || "supporter").toLowerCase();
+
   return {
-    senderName:
-      d.senderName ||
-      d.fromName ||
-      d.payerName ||
-      d.accountHolder ||
-      handle ||
-      "Bakong Supporter",
+    senderName: donorLabel,
     bankName: matchedBank,
-    fromId,
+    fromId: isAnon ? "" : fromId,
     txId:
       d.hash ||
       d.txHash ||
@@ -492,16 +500,19 @@ function recordPaidLeaderboard(donation, txData) {
   const amountNum = Number(meta.amountVal ?? donation.amount) || 0;
   const currency = meta.currencyVal === "KHR" ? "KHR" : "USD";
   const paidAt = donation.paidAt || Date.now();
+  const isAnon = Boolean(donation.anonymous);
 
   leaderboardState.recordedMd5.add(donation.md5);
   leaderboardState.paidCount += 1;
   if (currency === "KHR") leaderboardState.totalReceivedKhr += amountNum;
   else leaderboardState.totalReceivedUsd += amountNum;
 
-  const key = (meta.fromId || meta.senderName || donation.md5).toLowerCase();
+  const key = isAnon
+    ? `anon:${donation.md5}`
+    : (donation.donorKey || `user:${meta.senderName.toLowerCase()}`);
   donation.entryKey = key;
 
-  const existing = leaderboardState.entries.find((e) => e.key === key);
+  const existing = !isAnon ? leaderboardState.entries.find((e) => e.key === key && !e.anonymous) : null;
   if (existing) {
     if (currency === "KHR") existing.totalKhr = (existing.totalKhr || 0) + amountNum;
     else existing.totalUsd = (existing.totalUsd || 0) + amountNum;
@@ -511,7 +522,8 @@ function recordPaidLeaderboard(donation, txData) {
   } else {
     leaderboardState.entries.push({
       key,
-      name: meta.senderName,
+      name: isAnon ? "Anonymous" : meta.senderName.toLowerCase(),
+      anonymous: isAnon,
       bankName: meta.bankName,
       totalUsd: currency === "KHR" ? 0 : amountNum,
       totalKhr: currency === "KHR" ? amountNum : 0,
@@ -533,8 +545,8 @@ function recordPaidLeaderboard(donation, txData) {
 function attachNoteToLeaderboard(md5, note) {
   const donation = donations.get(md5);
   if (!donation) return;
-  const fallbackKey = (extractPaymentMeta(null, donation).fromId || extractPaymentMeta(null, donation).senderName || md5).toLowerCase();
-  const key = donation.entryKey || fallbackKey;
+  const key = donation.entryKey || (donation.anonymous ? `anon:${md5}` : donation.donorKey);
+  if (!key) return;
   const entry = leaderboardState.entries.find((e) => e.key === key);
   if (entry) {
     entry.note = note;
@@ -552,14 +564,16 @@ function sendPaidAlert(donation, txData) {
     : `$${Number(amountVal).toFixed(2)} USD`;
   const paidUnix = Math.floor((donation.paidAt || Date.now()) / 1000);
   const fields = [
-    { name: "👤 Sender", value: `\`${senderName}\``, inline: true },
+    { name: "👤 Sender", value: `\`${donation.anonymous ? "Anonymous" : senderName}\``, inline: true },
     { name: "🏦 Bank", value: `\`${bankName}\``, inline: true },
     { name: "💵 Amount", value: `**${formattedAmount}**`, inline: true },
     { name: "🧾 Tx ID", value: `\`${txId}\``, inline: false },
     { name: "🔑 MD5 Ref", value: `\`${donation.md5.slice(0, 12)}…\``, inline: true },
     { name: "🕒 Date", value: `<t:${paidUnix}:F> (<t:${paidUnix}:R>)`, inline: true }
   ];
-  if (fromId) fields.splice(2, 0, { name: "🪪 Account", value: `\`${fromId}\``, inline: false });
+  if (!donation.anonymous && fromId) {
+    fields.splice(2, 0, { name: "🪪 Account", value: `\`${fromId}\``, inline: false });
+  }
 
   enqueueWebhook(DISCORD_PAID_WEBHOOK_URL, {
     username: "ReachDawg Tip Jar",
@@ -659,6 +673,26 @@ app.post("/api/visit", async (req, res) => {
   });
 });
 
+// Check if a normalized username is already on the leaderboard
+app.get("/api/leaderboard/check", (req, res) => {
+  const donor = normalizeDonorName(req.query?.name, false);
+  if (donor.anonymous || !donor.key) {
+    return res.json({ exists: false });
+  }
+  const entry = leaderboardState.entries.find((e) => e.key === donor.key && !e.anonymous);
+  if (!entry) {
+    return res.json({ exists: false });
+  }
+  return res.json({
+    exists: true,
+    name: entry.name,
+    totalUsd: Number((entry.totalUsd || 0).toFixed(2)),
+    totalKhr: Math.round(entry.totalKhr || 0),
+    donationsCount: entry.donationsCount || 1,
+    bankName: entry.bankName || "Bakong"
+  });
+});
+
 // Global Leaderboard + Total Luy + Total Views
 app.get("/api/leaderboard", (_req, res) => {
   const topCountries = Object.entries(statsState.byCountry)
@@ -681,12 +715,12 @@ app.get("/api/leaderboard", (_req, res) => {
     byDevice: statsState.byDevice,
     entries: leaderboardState.entries.slice(0, 25).map((e, idx) => ({
       rank: idx + 1,
-      name: e.name,
+      name: e.anonymous ? "Anonymous" : String(e.name || "supporter").toLowerCase(),
+      anonymous: Boolean(e.anonymous),
       bankName: e.bankName,
       totalUsd: Number((e.totalUsd || 0).toFixed(2)),
       totalKhr: Math.round(e.totalKhr || 0),
       donationsCount: e.donationsCount || 1,
-      note: e.note || "",
       lastPaidAt: e.lastPaidAt || null
     }))
   });
@@ -715,6 +749,7 @@ app.post("/api/donate", async (req, res) => {
     cleanupDonations();
     const amount = Number(req.body?.amount);
     const currency = req.body?.currency === "KHR" ? "KHR" : "USD";
+    const donor = normalizeDonorName(req.body?.donorName, Boolean(req.body?.anonymous));
 
     if (!BAKONG_ACCOUNT_ID) {
       return res.status(500).json({ error: "BAKONG_ACCOUNT_ID is not set in Railway variables." });
@@ -766,13 +801,17 @@ app.post("/api/donate", async (req, res) => {
 
     const record = {
       md5, amount, currency, merchantName: BAKONG_MERCHANT_NAME, qrDataUrl,
+      donorName: donor.name, donorKey: donor.key, anonymous: donor.anonymous,
       status: "pending", createdAt: now, expiresAt, paidAt: null,
       lastCheckedAt: 0, discordSent: false, noteSent: false, entryKey: ""
     };
     donations.set(md5, record);
     donateCooldownByIp.set(ip, { lastAt: now, md5, amount, currency, expiresAt });
 
-    return res.json({ md5, amount, currency, merchantName: BAKONG_MERCHANT_NAME, expiresAt, qrDataUrl });
+    return res.json({
+      md5, amount, currency, merchantName: BAKONG_MERCHANT_NAME, expiresAt, qrDataUrl,
+      donorName: donor.name, anonymous: donor.anonymous
+    });
   } catch (err) {
     sendRailwayLog("error", "KHQR Generation Failed", { message: err?.message || err });
     return res.status(500).json({ error: err?.message || "KHQR generation error." });
@@ -887,6 +926,7 @@ app.post("/api/donate/note", (req, res) => {
       description: `“${note}”`,
       color: 0x38bdf8,
       fields: [
+        { name: "👤 From", value: `\`${donation.anonymous ? "Anonymous" : (donation.donorName || "supporter")}\``, inline: true },
         { name: "💵 Amount", value: `$${Number(donation.amount).toFixed(2)} ${donation.currency}`, inline: true },
         { name: "🔑 Ref", value: `\`${md5.slice(0, 12)}\``, inline: true }
       ],
