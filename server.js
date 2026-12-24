@@ -60,6 +60,8 @@ const DATA_DIR = (process.env.RAILWAY_VOLUME_MOUNT_PATH || "/data").trim() || "/
 const STATS_FILE = path.join(DATA_DIR, "stats.json");
 const VISITORS_FILE = path.join(DATA_DIR, "visitors.json");
 const LEADERBOARD_FILE = path.join(DATA_DIR, "leaderboard.json");
+const DAILY_VIEWS_FILE = path.join(DATA_DIR, "daily_views.json");
+const GEO_CACHE_FILE = path.join(DATA_DIR, "geo_cache.json");
 
 function readJsonSafe(filePath, fallback) {
   try {
@@ -113,6 +115,15 @@ const leaderboardState = (() => {
   };
 })();
 
+const dailyViewsState = (() => {
+  const saved = readJsonSafe(DAILY_VIEWS_FILE, { day: "", keys: [] });
+  const today = new Date().toISOString().slice(0, 10);
+  const validKeys = saved.day === today && Array.isArray(saved.keys) ? saved.keys : [];
+  return { day: today, keys: new Set(validKeys.slice(-50000)) };
+})();
+
+const geoCache = new Map(Object.entries(readJsonSafe(GEO_CACHE_FILE, {})));
+
 function persistStats() {
   writeJsonSafe(STATS_FILE, {
     totalViews: statsState.totalViews,
@@ -135,7 +146,21 @@ function persistLeaderboard() {
   });
 }
 
+function persistDailyViews() {
+  writeJsonSafe(DAILY_VIEWS_FILE, {
+    day: dailyViewsState.day,
+    keys: Array.from(dailyViewsState.keys).slice(-50000)
+  });
+}
+
+function persistGeoCache() {
+  const obj = {};
+  for (const [k, v] of Array.from(geoCache.entries()).slice(-2000)) obj[k] = v;
+  writeJsonSafe(GEO_CACHE_FILE, obj);
+}
+
 const BANK_CODES = {
+  // Core / existing
   aclb: "ACLEDA",
   wing: "Wing Bank",
   aba: "ABA Bank",
@@ -143,7 +168,20 @@ const BANK_CODES = {
   amkb: "AMK",
   sath: "Sathapana",
   prnc: "Prince Bank",
-  cana: "Canadia Bank"
+  cana: "Canadia Bank",
+
+  // Common extra Cambodian banks / wallets
+  chip: "Chip Mong Bank",
+  cmcb: "Chip Mong Bank",
+  ftb: "FTB Bank",
+  ppcb: "PPCBank",
+  spnb: "Phillip Bank",
+  hklb: "Hattha Bank",
+  wbkh: "KB PRASAC",
+  kbsk: "KB PRASAC",
+  trmc: "TrueMoney",
+  emny: "eMoney",
+  bakong: "Bakong Wallet"
 };
 
 const MAX_DONATIONS = 2000;
@@ -178,7 +216,21 @@ function getClientIp(req) {
   return req.ip || req.socket?.remoteAddress || "unknown";
 }
 
-function getCountry(req) {
+function isPrivateOrLocalIp(ip) {
+  return (
+    !ip ||
+    ip === "unknown" ||
+    ip === "::1" ||
+    ip.startsWith("127.") ||
+    ip.startsWith("10.") ||
+    ip.startsWith("192.168.") ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(ip) ||
+    ip.startsWith("fc") ||
+    ip.startsWith("fd")
+  );
+}
+
+function getHeaderCountry(req) {
   const raw =
     req.get("cf-ipcountry") ||
     req.get("x-country-code") ||
@@ -186,8 +238,54 @@ function getCountry(req) {
     req.get("fly-client-country") ||
     "";
   const cleaned = String(raw).trim().toUpperCase();
-  if (!cleaned || cleaned === "XX" || cleaned === "T1") return "Unknown";
+  if (!cleaned || cleaned === "XX" || cleaned === "T1") return "";
   return cleaned;
+}
+
+function countryFlagEmoji(code) {
+  const c = String(code || "").trim().toUpperCase();
+  if (c === "LOCAL") return "🏠";
+  if (!/^[A-Z]{2}$/.test(c)) return "🌐";
+  const base = 0x1f1e6 - 65;
+  return String.fromCodePoint(base + c.charCodeAt(0), base + c.charCodeAt(1));
+}
+
+function formatCountryWithFlag(code) {
+  const c = String(code || "Unknown").trim().toUpperCase() || "UNKNOWN";
+  return `${countryFlagEmoji(c)} ${c}`;
+}
+
+async function resolveCountry(req, ip) {
+  const headerCountry = getHeaderCountry(req);
+  if (headerCountry) return headerCountry;
+  if (isPrivateOrLocalIp(ip)) return "Local";
+
+  const cached = geoCache.get(ip);
+  if (cached && Date.now() - (cached.at || 0) < 7 * 24 * 60 * 60 * 1000 && cached.country) {
+    return cached.country;
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 1800);
+  try {
+    const resp = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}`, { signal: controller.signal });
+    const data = await resp.json().catch(() => null);
+    const code = String(data?.country_code || "").trim().toUpperCase();
+    if (data?.success && /^[A-Z]{2}$/.test(code)) {
+      geoCache.set(ip, { country: code, at: Date.now() });
+      persistGeoCache();
+      return code;
+    }
+  } catch {
+    // Ignore geo lookup timeouts so visits still work
+  } finally {
+    clearTimeout(timer);
+  }
+  return "Unknown";
+}
+
+function hashIp(ip) {
+  return crypto.createHash("sha256").update(String(ip || "unknown")).digest("hex").slice(0, 16);
 }
 
 function parseDeviceInfo(uaRaw) {
@@ -348,12 +446,41 @@ function extractPaymentMeta(txData, donation) {
   const d = txData && typeof txData === "object" ? txData : {};
   const fromId = typeof d.fromAccountId === "string" ? d.fromAccountId.trim() : "";
   const handle = fromId.includes("@") ? fromId.split("@")[0] : "";
-  const code = fromId.includes("@") ? fromId.split("@")[1].toLowerCase() : "";
+  const rawCode = fromId.includes("@") ? fromId.split("@")[1].toLowerCase() : "";
+  const code = rawCode.replace(/[^a-z0-9]/g, "");
+
+  const explicitBank =
+    d.bankName ||
+    d.sourceBank ||
+    d.institution ||
+    d.fromBank ||
+    d.bank ||
+    "";
+
+  const matchedBank =
+    explicitBank ||
+    BANK_CODES[code] ||
+    (code.startsWith("aba") ? "ABA Bank" : "") ||
+    (code.startsWith("acl") ? "ACLEDA" : "") ||
+    (code ? code.toUpperCase() : "Bakong");
+
   return {
-    senderName: d.senderName || d.fromName || d.payerName || d.accountHolder || handle || "Bakong Supporter",
-    bankName: d.bankName || d.sourceBank || d.institution || BANK_CODES[code] || (code ? code.toUpperCase() : "Bakong / Partner Bank"),
+    senderName:
+      d.senderName ||
+      d.fromName ||
+      d.payerName ||
+      d.accountHolder ||
+      handle ||
+      "Bakong Supporter",
+    bankName: matchedBank,
     fromId,
-    txId: d.hash || d.txHash || d.transactionId || d.referenceId || d.externalRef || donation.md5.slice(0, 12),
+    txId:
+      d.hash ||
+      d.txHash ||
+      d.transactionId ||
+      d.referenceId ||
+      d.externalRef ||
+      donation.md5.slice(0, 12),
     amountVal: d.amount ?? donation.amount,
     currencyVal: d.currency || donation.currency
   };
@@ -372,6 +499,8 @@ function recordPaidLeaderboard(donation, txData) {
   else leaderboardState.totalReceivedUsd += amountNum;
 
   const key = (meta.fromId || meta.senderName || donation.md5).toLowerCase();
+  donation.entryKey = key;
+
   const existing = leaderboardState.entries.find((e) => e.key === key);
   if (existing) {
     if (currency === "KHR") existing.totalKhr = (existing.totalKhr || 0) + amountNum;
@@ -404,8 +533,8 @@ function recordPaidLeaderboard(donation, txData) {
 function attachNoteToLeaderboard(md5, note) {
   const donation = donations.get(md5);
   if (!donation) return;
-  const meta = extractPaymentMeta(null, donation);
-  const key = (meta.fromId || meta.senderName || md5).toLowerCase();
+  const fallbackKey = (extractPaymentMeta(null, donation).fromId || extractPaymentMeta(null, donation).senderName || md5).toLowerCase();
+  const key = donation.entryKey || fallbackKey;
   const entry = leaderboardState.entries.find((e) => e.key === key);
   if (entry) {
     entry.note = note;
@@ -456,11 +585,20 @@ function generateKhqrPayload(info) {
   return null;
 }
 
-// Visitor counter (+1 every visit) + country & device + Discord webhook log
-app.post("/api/visit", (req, res) => {
-  const country = getCountry(req);
+// Visitor counter (1 per IP + phone/device per day) + country flag & device + Discord webhook log
+app.post("/api/visit", async (req, res) => {
+  const ip = getClientIp(req);
+  const country = await resolveCountry(req, ip);
+  const countryDisplay = formatCountryWithFlag(country);
   const device = parseDeviceInfo(req.get("user-agent"));
   const tab = String(req.body?.tab || "links").slice(0, 24);
+  const today = new Date().toISOString().slice(0, 10);
+
+  if (dailyViewsState.day !== today) {
+    dailyViewsState.day = today;
+    dailyViewsState.keys.clear();
+    persistDailyViews();
+  }
 
   let vid = readCookie(req, "rd_vid");
   let isNewVisitor = false;
@@ -478,34 +616,45 @@ app.post("/api/visit", (req, res) => {
     persistVisitors();
   }
 
-  statsState.totalViews += 1;
-  statsState.byCountry[country] = (statsState.byCountry[country] || 0) + 1;
-  statsState.byDevice[device.formFactor] = (statsState.byDevice[device.formFactor] || 0) + 1;
-  persistStats();
+  const dailyKey = `${today}|${hashIp(ip)}|${vid}`;
+  const alreadyCountedToday = dailyViewsState.keys.has(dailyKey);
 
-  enqueueWebhook(DISCORD_VISIT_WEBHOOK_URL, {
-    username: "ReachDawg Visits",
-    embeds: [{
-      title: isNewVisitor ? "🆕 New Visitor Entered" : "👀 Website Visit (+1)",
-      color: isNewVisitor ? 0x38bdf8 : 0x0284c7,
-      fields: [
-        { name: "📊 Total Views", value: `**${statsState.totalViews.toLocaleString("en-US")}**`, inline: true },
-        { name: "🌍 Country", value: `\`${country}\``, inline: true },
-        { name: "📱 Device", value: `\`${device.label}\``, inline: false },
-        { name: "📑 Tab", value: `\`${tab}\``, inline: true },
-        { name: "👥 Unique", value: `\`${visitorsSet.size.toLocaleString("en-US")}\``, inline: true }
-      ],
-      timestamp: new Date().toISOString(),
-      footer: { text: "reachdawg.devs.surf • /data" }
-    }]
-  });
+  if (!alreadyCountedToday) {
+    dailyViewsState.keys.add(dailyKey);
+    persistDailyViews();
+
+    statsState.totalViews += 1;
+    statsState.byCountry[country] = (statsState.byCountry[country] || 0) + 1;
+    statsState.byDevice[device.formFactor] = (statsState.byDevice[device.formFactor] || 0) + 1;
+    persistStats();
+
+    enqueueWebhook(DISCORD_VISIT_WEBHOOK_URL, {
+      username: "ReachDawg Visits",
+      embeds: [{
+        title: isNewVisitor ? "🆕 New Visitor Entered" : "👀 Daily Unique Visit (+1)",
+        color: isNewVisitor ? 0x38bdf8 : 0x0284c7,
+        fields: [
+          { name: "📊 Total Views", value: `**${statsState.totalViews.toLocaleString("en-US")}**`, inline: true },
+          { name: "🌍 Country", value: `**${countryDisplay}**`, inline: true },
+          { name: "📱 Device", value: `\`${device.label}\``, inline: false },
+          { name: "📑 Tab", value: `\`${tab}\``, inline: true },
+          { name: "👥 Unique", value: `\`${visitorsSet.size.toLocaleString("en-US")}\``, inline: true }
+        ],
+        timestamp: new Date().toISOString(),
+        footer: { text: "reachdawg.devs.surf • /data" }
+      }]
+    });
+  }
 
   return res.json({
     ok: true,
+    counted: !alreadyCountedToday,
     totalViews: statsState.totalViews,
     uniqueVisitors: visitorsSet.size,
     isNewVisitor,
     country,
+    countryFlag: countryFlagEmoji(country),
+    countryDisplay,
     device: device.label
   });
 });
@@ -515,7 +664,12 @@ app.get("/api/leaderboard", (_req, res) => {
   const topCountries = Object.entries(statsState.byCountry)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 5)
-    .map(([country, count]) => ({ country, count }));
+    .map(([country, count]) => ({
+      country,
+      flag: countryFlagEmoji(country),
+      label: formatCountryWithFlag(country),
+      count
+    }));
 
   return res.json({
     totalViews: statsState.totalViews,
@@ -613,7 +767,7 @@ app.post("/api/donate", async (req, res) => {
     const record = {
       md5, amount, currency, merchantName: BAKONG_MERCHANT_NAME, qrDataUrl,
       status: "pending", createdAt: now, expiresAt, paidAt: null,
-      lastCheckedAt: 0, discordSent: false, noteSent: false
+      lastCheckedAt: 0, discordSent: false, noteSent: false, entryKey: ""
     };
     donations.set(md5, record);
     donateCooldownByIp.set(ip, { lastAt: now, md5, amount, currency, expiresAt });
