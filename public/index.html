@@ -21,6 +21,7 @@
       --deep-blue: #1d4ed8;
       --ok: #22c55e;
       --glow-rgb: 8, 145, 178;
+      --game-zoom: 1;
     }
     html[data-theme="mint"] {
       --accent: #059669;
@@ -122,6 +123,31 @@
     .bg-video-wrap.off { opacity: 0; visibility: hidden; }
     .bg-video-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .bg-video-wrap::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5, 8, 15, 0.18), rgba(5, 8, 15, 0.34)); }
+
+    /* Non-GUI editorial backdrop when on Game tab (no snow, no AI glow spam) */
+    .game-clean-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.22s ease;
+      background:
+        radial-gradient(circle at 50% 22%, rgba(24, 32, 48, 0.72), #080b10 72%),
+        linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+      background-size: 100% 100%, 44px 44px, 44px 44px;
+    }
+    body.tab-game .game-clean-backdrop { opacity: 1; }
+    body.tab-game .bg-video-wrap { opacity: 0.12; }
+    body.tab-game #snowCanvas { display: none !important; opacity: 0 !important; }
+    body.tab-game .card {
+      max-width: 680px;
+      background: rgba(11, 14, 21, 0.92);
+      border-color: rgba(255, 255, 255, 0.14);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+    body.tab-game .card::before { display: none; }
 
     @keyframes introCardDrop {
       0% { opacity: 0; transform: translate3d(0, -80px, 0) scale(0.95); }
@@ -307,27 +333,52 @@
     .game-stat-k { font-size: 0.63rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
     .game-stat-v { font-size: 0.9rem; font-weight: 850; color: #e0f2fe; font-variant-numeric: tabular-nums; }
     .game-stage-wrap {
-      position: relative; border-radius: 16px; overflow: hidden;
-      border: 1.5px solid rgba(56, 189, 248, 0.42); background: #0b0e19;
-      box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.65);
+      position: relative; border-radius: 14px; overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.16); background: #0a0d13;
+    }
+    .game-viewport {
+      transform: scale(var(--game-zoom));
+      transform-origin: center center;
+      transition: transform 150ms ease-out;
+      will-change: transform;
     }
     .game-canvas { display: block; width: 100%; height: 320px; touch-action: none; user-select: none; }
     .game-waveform-bar {
       position: absolute; top: 8px; left: 8px; right: 8px; z-index: 4;
-      display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px;
-      background: rgba(12, 16, 28, 0.78); border: 1px solid rgba(244, 114, 182, 0.45);
+      display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px;
+      background: rgba(11, 15, 23, 0.86); border: 1px solid rgba(255, 255, 255, 0.14);
       backdrop-filter: blur(8px); pointer-events: none;
     }
     .game-vinyl {
-      width: 24px; height: 24px; border-radius: 999px; flex-shrink: 0;
-      background: radial-gradient(circle, #f472b6 0 26%, #111827 28% 58%, #38bdf8 62%, #111827 65% 100%);
+      width: 22px; height: 22px; border-radius: 999px; flex-shrink: 0;
+      background: radial-gradient(circle, #38bdf8 0 26%, #111827 28% 60%, #e5e7eb 63%, #111827 67% 100%);
       border: 1px solid rgba(255,255,255,0.25);
     }
     .game-vinyl.spin { animation: spinDisc 1.6s linear infinite; }
     @keyframes spinDisc { to { transform: rotate(360deg); } }
     .game-wave-bars { flex: 1; display: flex; align-items: center; gap: 2px; height: 18px; overflow: hidden; }
-    .game-wave-bars span { flex: 1; height: 35%; border-radius: 2px; background: linear-gradient(180deg, #f472b6, #38bdf8); transition: height 0.08s ease; }
-    .game-track-tag { font-size: 0.68rem; font-weight: 800; color: #fbcfe8; white-space: nowrap; }
+    .game-wave-bars span { flex: 1; height: 35%; border-radius: 2px; background: linear-gradient(180deg, #38bdf8, #0284c7); transition: height 0.08s ease; }
+    .game-track-tag { font-size: 0.68rem; font-weight: 800; color: #e2e8f0; white-space: nowrap; }
+
+    /* Three-dot menu inside Game */
+    .game-menu-wrap { position: relative; }
+    .dots-btn {
+      width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--border);
+      background: rgba(15, 20, 32, 0.9); color: var(--text); font-size: 18px; line-height: 1; cursor: pointer;
+    }
+    .dots-menu {
+      position: absolute; right: 0; top: 40px; width: 215px; padding: 6px; border-radius: 12px;
+      background: #0f1420; border: 1px solid rgba(255,255,255,0.16); box-shadow: 0 14px 34px rgba(0,0,0,0.55);
+      display: none; flex-direction: column; gap: 2px; z-index: 35;
+    }
+    .dots-menu.open { display: flex; }
+    .dots-item {
+      appearance: none; border: 0; background: transparent; color: var(--text); text-align: left;
+      padding: 8px 10px; border-radius: 8px; font-size: 0.78rem; font-weight: 650; cursor: pointer;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .dots-item:hover { background: rgba(255,255,255,0.08); }
+    .dots-sep { height: 1px; background: rgba(255,255,255,0.1); margin: 4px 0; }
 
     .game-overlay {
       position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; justify-content: flex-end;
@@ -351,7 +402,7 @@
     .diff-btn.active[data-diff="hard"] { color: #fce7f3; border-color: #f472b6; background: rgba(236, 72, 153, 0.32); }
 
     .load-progress { height: 6px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; margin-top: 6px; }
-    .load-progress > span { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #ec4899, #38bdf8, #4ade80); transition: width 0.2s ease; }
+    .load-progress > span { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #38bdf8, #4ade80); transition: width 0.2s ease; }
 
     .game-touch-pads { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .pad-btn {
@@ -548,9 +599,10 @@
   </div>
 
   <div class="bg-video-wrap" id="bgWrap" aria-hidden="true"><img id="bgGif" src="/bg.gif" alt="" decoding="async" /></div>
+  <div class="game-clean-backdrop" aria-hidden="true"></div>
   <canvas id="snowCanvas" aria-hidden="true"></canvas>
 
-  <button class="audio-fab muted" id="audioFab" type="button" aria-label="Toggle background music" aria-pressed="false" title="Drag to move · Tap to mute/unmute">
+  <button class="audio-fab muted" id="audioFab" type="button" aria-label="Toggle in-game music" aria-pressed="false" title="Drag to move · Music only plays inside game">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" />
       <line class="eq-bar eq-1" x1="3" y1="9" x2="3" y2="5" /><line class="eq-bar eq-2" x1="12" y1="4" x2="12" y2="1.5" />
@@ -621,11 +673,20 @@
         <div class="game-top-bar">
           <div class="game-title-wrap">
             <div class="game-title">SHOULDERS TO BEAT</div>
-            <div class="game-sub" id="gameStatusLine">Pick a track &amp; difficulty · Tap Start</div>
+            <div class="game-sub" id="gameStatusLine">Pick a track &amp; difficulty · Music stays off until in-game</div>
           </div>
-          <div style="display:flex; gap:6px;">
+          <div style="display:flex; gap:6px; align-items:center;">
             <button class="btn" id="gamePauseBtn" type="button" style="padding:6px 10px; font-size:0.74rem;" disabled>Pause</button>
-            <button class="btn" id="gameLobbyBtn" type="button" style="padding:6px 10px; font-size:0.74rem;">Menu</button>
+            <div class="game-menu-wrap">
+              <button class="dots-btn" id="gameDotsBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Game options">⋮</button>
+              <div class="dots-menu" id="gameDotsMenu" role="menu">
+                <button class="dots-item" type="button" data-gaction="fullscreen"><span>Fullscreen</span><span id="gFsState">Off</span></button>
+                <button class="dots-item" type="button" data-gaction="zoom"><span>Zoom / Scale</span><span id="gZoomState">100%</span></button>
+                <button class="dots-item" type="button" data-gaction="audio"><span>In-Game Music</span><span id="gAudioState">On</span></button>
+                <div class="dots-sep"></div>
+                <button class="dots-item" type="button" data-gaction="menu"><span>Exit to Menu</span><span>Esc</span></button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -636,36 +697,38 @@
           <div class="game-stat"><div class="game-stat-k">Acc</div><div class="game-stat-v" id="gAcc">100%</div></div>
         </div>
 
-        <div class="game-stage-wrap">
-          <div class="game-waveform-bar">
-            <div class="game-vinyl" id="gVinyl"></div>
-            <div class="game-wave-bars" id="gWaveBars" aria-hidden="true"></div>
-            <div class="game-track-tag" id="gTrackTag">SLOWED MIX</div>
-          </div>
+        <div class="game-stage-wrap" id="gameStage">
+          <div class="game-viewport">
+            <div class="game-waveform-bar">
+              <div class="game-vinyl" id="gVinyl"></div>
+              <div class="game-wave-bars" id="gWaveBars" aria-hidden="true"></div>
+              <div class="game-track-tag" id="gTrackTag">SLOWED MIX</div>
+            </div>
 
-          <canvas id="gameCanvas" class="game-canvas" width="520" height="320"></canvas>
+            <canvas id="gameCanvas" class="game-canvas" width="520" height="320"></canvas>
 
-          <div class="game-overlay" id="gameOverlay">
-            <div class="game-picker-grid">
-              <div>
-                <div class="game-field-label">Music / Playlist</div>
-                <select class="game-select" id="gTrackSelect"></select>
-              </div>
-              <div>
-                <div class="game-field-label">Difficulty</div>
-                <div class="diff-pills" id="gDiffPills">
-                  <button class="diff-btn" data-diff="easy" type="button">EASY</button>
-                  <button class="diff-btn active" data-diff="normal" type="button">NORMAL</button>
-                  <button class="diff-btn" data-diff="hard" type="button">HARD</button>
+            <div class="game-overlay" id="gameOverlay">
+              <div class="game-picker-grid">
+                <div>
+                  <div class="game-field-label">Music / Playlist</div>
+                  <select class="game-select" id="gTrackSelect"></select>
                 </div>
+                <div>
+                  <div class="game-field-label">Difficulty</div>
+                  <div class="diff-pills" id="gDiffPills">
+                    <button class="diff-btn" data-diff="easy" type="button">EASY</button>
+                    <button class="diff-btn active" data-diff="normal" type="button">NORMAL</button>
+                    <button class="diff-btn" data-diff="hard" type="button">HARD</button>
+                  </div>
+                </div>
+                <div>
+                  <div class="game-field-label">Player Tag (Leaderboard)</div>
+                  <input class="game-name-input" id="gPlayerName" type="text" maxlength="20" placeholder="e.g. reachdawg (optional)" />
+                </div>
+                <div id="gResultSummary" class="link-sub" style="display:none; color:#86efac; font-weight:750;"></div>
+                <div class="load-progress"><span id="gLoadBar"></span></div>
+                <button class="btn" id="gStartBtn" type="button" style="padding:11px; font-size:0.92rem;">▶ Load &amp; Start</button>
               </div>
-              <div>
-                <div class="game-field-label">Player Tag (Leaderboard)</div>
-                <input class="game-name-input" id="gPlayerName" type="text" maxlength="20" placeholder="e.g. reachdawg (optional)" />
-              </div>
-              <div id="gResultSummary" class="link-sub" style="display:none; color:#86efac; font-weight:750;"></div>
-              <div class="load-progress"><span id="gLoadBar"></span></div>
-              <button class="btn" id="gStartBtn" type="button" style="padding:11px; font-size:0.92rem;">▶ Load &amp; Start</button>
             </div>
           </div>
         </div>
@@ -829,7 +892,7 @@
       </div>
     </section>
 
-    <audio id="bgm" src="/song.mp3" autoplay loop playsinline preload="auto"></audio>
+    <audio id="bgm" src="/song.mp3" loop playsinline preload="none"></audio>
   </main>
 
   <div class="lightbox" id="lightbox" aria-hidden="true"><img src="/avatar.jpg" alt="ReachDawg full profile picture" /></div>
@@ -1014,42 +1077,35 @@
 
     const bgm = document.getElementById("bgm");
     const audioFab = document.getElementById("audioFab");
-    let audioUnlocked = false;
-    let pausedForSpotify = false;
+    let inGameSession = false;
+    let gameMusicPreference = true;
 
     function syncAudioUi() {
       const isPlaying = !bgm.paused && !bgm.muted;
       audioFab.classList.toggle("playing", isPlaying);
       audioFab.classList.toggle("muted", !isPlaying);
       audioFab.setAttribute("aria-pressed", String(isPlaying));
+      const audioStateEl = document.getElementById("gAudioState");
+      if (audioStateEl) audioStateEl.textContent = gameMusicPreference ? "On" : "Off";
     }
-    async function tryPlay() {
-      try {
-        bgm.muted = false;
-        await bgm.play();
-        audioUnlocked = true;
-        pausedForSpotify = false;
+
+    function syncMusicGate(reason = "") {
+      const shouldPlay = activeTabName === "game" && inGameSession && gameMusicPreference && !document.hidden;
+      if (!shouldPlay) {
+        if (!bgm.paused) bgm.pause();
+        bgm.muted = true;
         syncAudioUi();
-        return true;
-      } catch {
-        syncAudioUi();
-        return false;
+        return;
       }
+      bgm.muted = false;
+      bgm.play().then(syncAudioUi).catch(() => syncAudioUi());
+      if (reason) showTopLoader(reason, "loaded", 1200);
     }
+
     function stopSiteAudioForSpotify() {
-      if (!bgm.paused || !bgm.muted) pausedForSpotify = true;
-      if (!bgm.paused) bgm.pause();
-      bgm.muted = true;
-      syncAudioUi();
-      showTopLoader("Music paused (red alert)", "error", 1600);
-    }
-    async function resumeSiteAudioAfterSpotify() {
-      if (!pausedForSpotify) return;
-      pausedForSpotify = false;
-      if (audioUnlocked) {
-        const ok = await tryPlay();
-        if (ok) showTopLoader("Resumed site song ♪", "loaded", 1300);
-      }
+      inGameSession = false;
+      syncMusicGate();
+      showTopLoader("Music off outside active game", "error", 1400);
     }
 
     function escapeHtml(str) {
@@ -1133,6 +1189,7 @@
         const targetTab = btn.dataset.tab;
         if (targetTab === activeTabName) return;
         activeTabName = targetTab;
+        document.body.classList.toggle("tab-game", activeTabName === "game");
         playPopSound(490);
         const goingRight = idx >= prevTabIndex;
         prevTabIndex = idx;
@@ -1149,17 +1206,22 @@
         void targetPanel.offsetWidth;
         targetPanel.classList.add("panel-pop");
         showTopLoader(`${btn.textContent.trim()} tab`, "loaded", 950);
-        if (targetTab === "music" || targetTab === "game") stopSiteAudioForSpotify();
-        else resumeSiteAudioAfterSpotify();
-        if (targetTab !== "game") window.dispatchEvent(new Event("reachdawg:gamepause"));
+        if (targetTab !== "game") {
+          inGameSession = false;
+          syncMusicGate();
+          window.dispatchEvent(new Event("reachdawg:gamepause"));
+        } else {
+          syncMusicGate();
+          window.dispatchEvent(new Event("reachdawg:gameenter"));
+        }
         if (targetTab === "leaderboard") loadLeaderboard(currentLbRange);
-        if (targetTab === "game") window.dispatchEvent(new Event("reachdawg:gameenter"));
       });
     });
     document.getElementById("spotifyIframe").addEventListener("pointerdown", stopSiteAudioForSpotify);
 
     window.addEventListener("load", async () => {
       enableIntro();
+      syncMusicGate();
       fetch("/api/visit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1173,22 +1235,7 @@
         })
         .catch(() => {});
 
-      const started = await tryPlay();
-      setTimeout(() => {
-        if (!started) showTopLoader("Music not playing · tap speaker", "error", 2400);
-        else if (bgReady) showTopLoader("Loaded ✅", "loaded", 1800);
-        if (started) playPopSound(680);
-      }, 320);
-      if (!started) {
-        const unlock = async () => {
-          unlockPopCtx(); audioUnlocked = true;
-          const ok = await tryPlay();
-          if (ok) showTopLoader("Music playing ♪", "loaded", 1400);
-          document.removeEventListener("click", unlock); document.removeEventListener("touchstart", unlock);
-        };
-        document.addEventListener("click", unlock, { once: true });
-        document.addEventListener("touchstart", unlock, { once: true });
-      }
+      if (bgReady) showTopLoader("Loaded ✅", "loaded", 1800);
     });
 
     (() => {
@@ -1210,17 +1257,12 @@
         if (!dragging) return; dragging = false; audioFab.classList.remove("dragging");
         if (moved) return;
         unlockPopCtx();
-        pausedForSpotify = false;
-        if (bgm.paused) {
-          const ok = await tryPlay();
-          showTopLoader(ok ? "Music playing ♪" : "Music blocked · red alert", ok ? "loaded" : "error", 1600);
-        } else {
-          bgm.muted = !bgm.muted;
-          if (!bgm.muted && bgm.paused) await bgm.play().catch(() => {});
-          audioUnlocked = !bgm.muted;
-          syncAudioUi();
-          showTopLoader(bgm.muted ? "Music muted (red alert)" : "Music unmuted ♪", bgm.muted ? "error" : "loaded", 1500);
+        if (activeTabName !== "game" || !inGameSession) {
+          showTopLoader("Music only plays inside an active game", "error", 1600);
+          return;
         }
+        gameMusicPreference = !gameMusicPreference;
+        syncMusicGate(gameMusicPreference ? "In-game music on ♪" : "In-game music off");
       };
       audioFab.addEventListener("pointerup", finishDrag);
       audioFab.addEventListener("pointercancel", finishDrag);
@@ -1238,7 +1280,7 @@
       window.addEventListener("pointermove", (e) => { if (e.buttons || e.pointerType === "touch") wipeAt(e.clientX, e.clientY); }, { passive: true });
       window.addEventListener("pointerdown", (e) => wipeAt(e.clientX, e.clientY), { passive: true });
       function tick() {
-        if (!snowEnabled) { requestAnimationFrame(tick); return; }
+        if (!snowEnabled || activeTabName === "game") { requestAnimationFrame(tick); return; }
         ctx.clearRect(0, 0, w, h);
         const targets = getSurfaceTargets(), khqrSlip = document.querySelector(".khqr-slip"), khqrRect = khqrSlip && khqrSlip.offsetParent !== null ? khqrSlip.getBoundingClientRect() : null, pad = 6;
         for (let i = piles.length - 1; i >= 0; i--) { const p = piles[i]; if (khqrRect && p.x >= khqrRect.left - pad && p.x <= khqrRect.right + pad && p.y >= khqrRect.top - pad && p.y <= khqrRect.bottom + pad) piles.splice(i, 1); }
@@ -1260,11 +1302,13 @@
       tick();
     })();
 
-    // Shoulders to Beat Rhythm Mini-Game Engine + Playlist + Leaderboard
+    // Shoulders to Beat Rhythm Mini-Game Engine + Three-Dot Menu + Anti-Spam Guards
     (() => {
       const STORAGE_PLAYLIST_KEY = "reachdawg_rhythm_playlist_v1";
       const STORAGE_BOARD_KEY = "reachdawg_rhythm_board_v1";
       const STORAGE_NAME_KEY = "reachdawg_rhythm_player_name";
+      const ZOOM_LEVELS = [1, 1.15, 1.3];
+      const ACTION_COOLDOWN_MS = 320;
 
       const DEFAULT_PLAYLIST = [
         { id: "reach-slowed", title: "SLOWED MIX (Site)", bpm: 102, url: "/song.mp3", kind: "audio" },
@@ -1287,6 +1331,7 @@
         hard:   { speed: 1.02, noteGap: 0.42, windowMs: 130, mult: 1.8 }
       };
 
+      const gameStage = document.getElementById("gameStage");
       const canvas = document.getElementById("gameCanvas");
       const ctx = canvas.getContext("2d");
       const overlay = document.getElementById("gameOverlay");
@@ -1295,7 +1340,10 @@
       const playerInput = document.getElementById("gPlayerName");
       const startBtn = document.getElementById("gStartBtn");
       const pauseBtn = document.getElementById("gamePauseBtn");
-      const lobbyBtn = document.getElementById("gameLobbyBtn");
+      const dotsBtn = document.getElementById("gameDotsBtn");
+      const dotsMenu = document.getElementById("gameDotsMenu");
+      const gFsState = document.getElementById("gFsState");
+      const gZoomState = document.getElementById("gZoomState");
       const loadBar = document.getElementById("gLoadBar");
       const statusLine = document.getElementById("gameStatusLine");
       const resultSummary = document.getElementById("gResultSummary");
@@ -1316,9 +1364,70 @@
 
       let selectedDiff = "normal";
       let selectedTrackId = playlist[0].id;
-      let gameAudio = new Audio();
-      gameAudio.preload = "auto";
-      gameAudio.crossOrigin = "anonymous";
+      let zoomIndex = 0;
+      let zoomRaf = false;
+      let actionLockedUntil = 0;
+
+      function canRunAction() {
+        const now = performance.now();
+        if (now < actionLockedUntil) return false;
+        actionLockedUntil = now + ACTION_COOLDOWN_MS;
+        return true;
+      }
+
+      function setDotsOpen(open) {
+        dotsMenu.classList.toggle("open", open);
+        dotsBtn.setAttribute("aria-expanded", String(open));
+      }
+
+      function applyGameZoom() {
+        if (zoomRaf) return;
+        zoomRaf = true;
+        requestAnimationFrame(() => {
+          const z = ZOOM_LEVELS[zoomIndex];
+          gameStage.style.setProperty("--game-zoom", String(z));
+          gZoomState.textContent = `${Math.round(z * 100)}%`;
+          zoomRaf = false;
+        });
+      }
+
+      async function toggleGameFullscreen() {
+        try {
+          if (!document.fullscreenElement) await gameStage.requestFullscreen();
+          else await document.exitFullscreen();
+        } catch {}
+      }
+
+      document.addEventListener("fullscreenchange", () => {
+        gFsState.textContent = document.fullscreenElement ? "On" : "Off";
+      });
+
+      dotsBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        setDotsOpen(!dotsMenu.classList.contains("open"));
+      });
+      document.addEventListener("click", (e) => {
+        if (!dotsMenu.contains(e.target) && e.target !== dotsBtn) setDotsOpen(false);
+      });
+
+      dotsMenu.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-gaction]");
+        if (!btn || !canRunAction()) return;
+        const action = btn.dataset.gaction;
+        if (action === "fullscreen") {
+          toggleGameFullscreen();
+          setDotsOpen(false);
+        } else if (action === "zoom") {
+          zoomIndex = (zoomIndex + 1) % ZOOM_LEVELS.length;
+          applyGameZoom();
+        } else if (action === "audio") {
+          gameMusicPreference = !gameMusicPreference;
+          syncMusicGate(gameMusicPreference ? "In-game music on ♪" : "In-game music off");
+        } else if (action === "menu") {
+          exitToMenu();
+          setDotsOpen(false);
+        }
+      });
 
       let state = "menu"; // menu | loading | playing | paused | gameover
       let rafId = null;
@@ -1427,7 +1536,7 @@
         const intervalMs = Math.max(140, Math.round((60 / bpm) * 500));
         synthStep = 0;
         synthTimer = setInterval(() => {
-          if (state !== "playing") return;
+          if (state !== "playing" || !gameMusicPreference) return;
           unlockPopCtx();
           if (!popCtx) return;
           const t = popCtx.currentTime;
@@ -1512,52 +1621,37 @@
       function drawGame(nowMs) {
         const w = canvas.width, h = canvas.height;
         ctx.save();
-        if (shakeMs > 0) {
-          ctx.translate((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6);
-        }
+        if (shakeMs > 0) ctx.translate((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6);
 
-        // Sunset street backdrop
         const sky = ctx.createLinearGradient(0, 0, 0, h);
-        sky.addColorStop(0, "#1e1b4b");
-        sky.addColorStop(0.45, "#be185d");
-        sky.addColorStop(0.75, "#fb923c");
-        sky.addColorStop(1, "#111827");
+        sky.addColorStop(0, "#111827");
+        sky.addColorStop(0.55, "#1e293b");
+        sky.addColorStop(1, "#090d16");
         ctx.fillStyle = sky;
         ctx.fillRect(0, 0, w, h);
 
-        // Perspective road
         const horizonY = 86;
         const targetY = h - 96;
-        ctx.fillStyle = "#26293b";
+        ctx.fillStyle = "#1f2433";
         ctx.beginPath();
-        ctx.moveTo(w * 0.41, horizonY);
-        ctx.lineTo(w * 0.59, horizonY);
-        ctx.lineTo(w * 0.96, h);
-        ctx.lineTo(w * 0.04, h);
-        ctx.closePath();
-        ctx.fill();
+        ctx.moveTo(w * 0.41, horizonY); ctx.lineTo(w * 0.59, horizonY);
+        ctx.lineTo(w * 0.96, h); ctx.lineTo(w * 0.04, h);
+        ctx.closePath(); ctx.fill();
 
-        // Center divider
-        ctx.strokeStyle = "rgba(255,255,255,0.35)";
+        ctx.strokeStyle = "rgba(255,255,255,0.28)";
         ctx.lineWidth = 2;
         ctx.beginPath(); ctx.moveTo(w * 0.5, horizonY); ctx.lineTo(w * 0.5, h); ctx.stroke();
 
-        // Hit pads on road
         const drawPad = (lane, flash) => {
           const x = lane === 0 ? w * 0.24 : w * 0.56;
           const padW = w * 0.2;
           ctx.fillStyle = lane === 0 ? (flash > 0 ? "#f472b6" : "#db2777") : (flash > 0 ? "#7dd3fc" : "#0284c7");
-          ctx.beginPath();
-          ctx.roundRect(x, targetY - 12, padW, 24, 6);
-          ctx.fill();
-          ctx.strokeStyle = "#ffffff";
-          ctx.lineWidth = 2;
-          ctx.stroke();
+          ctx.beginPath(); ctx.roundRect(x, targetY - 12, padW, 24, 6); ctx.fill();
+          ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2; ctx.stroke();
         };
         drawPad(0, leftFlash);
         drawPad(1, rightFlash);
 
-        // Notes
         const nowSongMs = state === "playing" ? (nowMs - songStartMs) : 0;
         const cfg = DIFF_CFG[selectedDiff] || DIFF_CFG.normal;
         const lookaheadMs = 1750 / cfg.speed;
@@ -1566,59 +1660,42 @@
           if (n.hit || n.missed) continue;
           const dt = n.timeMs - nowSongMs;
           if (dt < -cfg.windowMs) {
-            n.missed = true;
-            combo = 0;
-            fever = Math.max(0, fever - 10);
-            misses++;
+            n.missed = true; combo = 0; fever = Math.max(0, fever - 10); misses++;
             popups.push({ x: n.lane === 0 ? w * 0.34 : w * 0.66, y: targetY, text: "MISS", color: "#f87171", life: 0.9 });
-            updateHud();
-            continue;
+            updateHud(); continue;
           }
           if (dt > lookaheadMs) continue;
           const p = Math.max(0, Math.min(1.12, 1 - dt / lookaheadMs));
           const y = horizonY + (targetY - horizonY) * (p * p);
           const scale = 0.26 + p * 0.74;
           const centerX = w * 0.5 + (n.lane === 0 ? -1 : 1) * (24 + p * 86);
-          const bw = 62 * scale;
-          const bh = 18 * scale;
+          const bw = 62 * scale, bh = 18 * scale;
           ctx.fillStyle = n.lane === 0 ? "#ec4899" : "#38bdf8";
-          ctx.beginPath();
-          ctx.roundRect(centerX - bw / 2, y - bh / 2, bw, bh, 5 * scale);
-          ctx.fill();
+          ctx.beginPath(); ctx.roundRect(centerX - bw / 2, y - bh / 2, bw, bh, 5 * scale); ctx.fill();
         }
 
-        // Character shrugging at bottom
         const shrugOffset = shrugAnim * -10;
-        ctx.fillStyle = "#fce7f3";
+        ctx.fillStyle = "#e2e8f0";
         ctx.beginPath(); ctx.arc(w * 0.5, h - 28 + shrugOffset, 22, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#ec4899";
-        ctx.fillRect(w * 0.5 - 38, h - 22 + shrugOffset, 20, 18);
-        ctx.fillStyle = "#38bdf8";
-        ctx.fillRect(w * 0.5 + 18, h - 22 + shrugOffset, 20, 18);
+        ctx.fillStyle = "#ec4899"; ctx.fillRect(w * 0.5 - 38, h - 22 + shrugOffset, 20, 18);
+        ctx.fillStyle = "#38bdf8"; ctx.fillRect(w * 0.5 + 18, h - 22 + shrugOffset, 20, 18);
 
-        // Particles & popups
         for (let i = particles.length - 1; i >= 0; i--) {
-          const pt = particles[i];
-          pt.x += pt.vx; pt.y += pt.vy; pt.life -= 0.05;
+          const pt = particles[i]; pt.x += pt.vx; pt.y += pt.vy; pt.life -= 0.05;
           if (pt.life <= 0) { particles.splice(i, 1); continue; }
-          ctx.globalAlpha = pt.life;
-          ctx.fillStyle = pt.color;
+          ctx.globalAlpha = pt.life; ctx.fillStyle = pt.color;
           ctx.beginPath(); ctx.arc(pt.x, pt.y, 4, 0, Math.PI * 2); ctx.fill();
         }
         ctx.globalAlpha = 1;
 
         for (let i = popups.length - 1; i >= 0; i--) {
-          const pop = popups[i];
-          pop.y -= 1.2; pop.life -= 0.035;
+          const pop = popups[i]; pop.y -= 1.2; pop.life -= 0.035;
           if (pop.life <= 0) { popups.splice(i, 1); continue; }
           ctx.globalAlpha = Math.max(0, pop.life);
-          ctx.font = "900 14px system-ui, sans-serif";
-          ctx.textAlign = "center";
-          ctx.fillStyle = pop.color;
-          ctx.fillText(pop.text, pop.x, pop.y);
+          ctx.font = "900 14px system-ui, sans-serif"; ctx.textAlign = "center";
+          ctx.fillStyle = pop.color; ctx.fillText(pop.text, pop.x, pop.y);
         }
-        ctx.globalAlpha = 1;
-        ctx.restore();
+        ctx.globalAlpha = 1; ctx.restore();
       }
 
       async function saveGameScore(finalScore, finalAcc, finalMaxCombo, trackTitle, diff) {
@@ -1626,17 +1703,11 @@
         const entry = { playerName, trackId: selectedTrackId, trackTitle, difficulty: diff, score: finalScore, accuracy: finalAcc, maxCombo: finalMaxCombo, createdAt: Date.now() };
         try {
           const prev = JSON.parse(localStorage.getItem(STORAGE_BOARD_KEY) || "[]");
-          prev.push(entry);
-          prev.sort((a, b) => b.score - a.score);
+          prev.push(entry); prev.sort((a, b) => b.score - a.score);
           localStorage.setItem(STORAGE_BOARD_KEY, JSON.stringify(prev.slice(0, 30)));
         } catch {}
-
         try {
-          await fetch("/api/game/score", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(entry)
-          });
+          await fetch("/api/game/score", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(entry) });
         } catch {}
       }
 
@@ -1645,10 +1716,7 @@
         let rows = [];
         try {
           const res = await fetch(`/api/game/leaderboard?trackId=${encodeURIComponent(selectedTrackId)}&difficulty=${encodeURIComponent(selectedDiff)}`, { cache: "no-store" });
-          if (res.ok) {
-            const data = await res.json();
-            if (Array.isArray(data.entries)) rows = data.entries;
-          }
+          if (res.ok) { const data = await res.json(); if (Array.isArray(data.entries)) rows = data.entries; }
         } catch {}
         if (!rows.length) {
           try {
@@ -1657,10 +1725,7 @@
             if (!rows.length) rows = local;
           } catch {}
         }
-        if (!rows.length) {
-          el.innerHTML = `<div class="link-sub">No scores yet for this track/mode — be #1!</div>`;
-          return;
-        }
+        if (!rows.length) { el.innerHTML = `<div class="link-sub">No scores yet for this track/mode — be #1!</div>`; return; }
         el.innerHTML = rows.slice(0, 8).map((r, i) => `
           <div class="game-lb-row">
             <div><strong>#${i + 1} ${escapeHtml(r.playerName || "guest")}</strong> <span class="link-sub">${escapeHtml(r.difficulty || "normal").toUpperCase()} · ${escapeHtml(r.trackTitle || "")}</span></div>
@@ -1669,10 +1734,25 @@
         `).join("");
       }
 
+      function exitToMenu() {
+        state = "menu";
+        inGameSession = false;
+        stopSynthBeat();
+        cancelAnimationFrame(rafId);
+        syncMusicGate();
+        vinyl.classList.remove("spin");
+        pauseBtn.disabled = true;
+        pauseBtn.textContent = "Pause";
+        overlay.classList.remove("hidden");
+        statusLine.textContent = "Pick a track & difficulty · Music stays off until in-game";
+        drawGame(performance.now());
+      }
+
       function finishGame() {
         state = "gameover";
+        inGameSession = false;
         stopSynthBeat();
-        try { gameAudio.pause(); } catch {}
+        syncMusicGate();
         vinyl.classList.remove("spin");
         pauseBtn.disabled = true;
         const total = hits + misses;
@@ -1703,24 +1783,20 @@
             const amp = 25 + Math.abs(Math.sin(elapsedSec * 7 + i * 0.55)) * 70;
             sp.style.height = `${Math.round(amp)}%`;
           });
-
-          if (elapsedSec >= durationSec) {
-            finishGame();
-            return;
-          }
+          if (elapsedSec >= durationSec) { finishGame(); return; }
         }
 
         drawGame(nowMs);
-        if (state === "playing" || state === "paused") {
-          rafId = requestAnimationFrame(gameLoop);
-        }
+        if (state === "playing" || state === "paused") rafId = requestAnimationFrame(gameLoop);
       }
 
       async function startGame() {
+        if (!canRunAction()) return;
         const track = playlist.find((t) => t.id === selectedTrackId) || playlist[0];
         state = "loading";
+        startBtn.disabled = true;
         resultSummary.style.display = "none";
-        loadBar.style.width = "25%";
+        loadBar.style.width = "30%";
         statusLine.textContent = `Loading ${track.title}…`;
         trackTag.textContent = track.title.toUpperCase().slice(0, 18);
 
@@ -1729,29 +1805,24 @@
         updateHud();
 
         durationSec = 45;
-        if (track.url) {
-          try {
-            gameAudio.src = track.url;
-            gameAudio.currentTime = 0;
-            await gameAudio.play();
-            if (Number.isFinite(gameAudio.duration) && gameAudio.duration > 10) {
-              durationSec = Math.min(180, gameAudio.duration);
-            }
-          } catch {
-            startSynthBeat(track.bpm);
-          }
-        } else {
+        inGameSession = true;
+        if (track.kind === "synth" || !track.url) {
           startSynthBeat(track.bpm);
+          syncMusicGate();
+        } else {
+          bgm.src = track.url;
+          bgm.currentTime = 0;
+          syncMusicGate();
+          if (Number.isFinite(bgm.duration) && bgm.duration > 10) durationSec = Math.min(180, bgm.duration);
         }
 
-        loadBar.style.width = "85%";
-        notes = buildBeatmap(track.bpm, selectedDiff, durationSec);
         loadBar.style.width = "100%";
-
+        notes = buildBeatmap(track.bpm, selectedDiff, durationSec);
         overlay.classList.add("hidden");
         vinyl.classList.add("spin");
         pauseBtn.disabled = false;
         pauseBtn.textContent = "Pause";
+        startBtn.disabled = false;
         state = "playing";
         songStartMs = performance.now();
         lastFrameMs = songStartMs;
@@ -1763,20 +1834,23 @@
       startBtn.addEventListener("click", () => { unlockPopCtx(); startGame(); });
 
       pauseBtn.addEventListener("click", () => {
+        if (!canRunAction()) return;
         if (state === "playing") {
           state = "paused";
+          inGameSession = false;
           pausedAtMs = performance.now();
           stopSynthBeat();
-          try { gameAudio.pause(); } catch {}
+          syncMusicGate();
           vinyl.classList.remove("spin");
           pauseBtn.textContent = "Resume";
           statusLine.textContent = "Paused";
         } else if (state === "paused") {
           state = "playing";
+          inGameSession = true;
           songStartMs += performance.now() - pausedAtMs;
           const track = playlist.find((t) => t.id === selectedTrackId) || playlist[0];
-          if (track.url && gameAudio.src) gameAudio.play().catch(() => startSynthBeat(track.bpm));
-          else startSynthBeat(track.bpm);
+          if (track.kind === "synth" || !track.url) startSynthBeat(track.bpm);
+          syncMusicGate();
           vinyl.classList.add("spin");
           pauseBtn.textContent = "Pause";
           statusLine.textContent = `${track.title} · ${selectedDiff.toUpperCase()}`;
@@ -1785,34 +1859,31 @@
         }
       });
 
-      lobbyBtn.addEventListener("click", () => {
-        if (state === "playing") pauseBtn.click();
-        overlay.classList.remove("hidden");
-        statusLine.textContent = "Pick a track & difficulty · Tap Start";
-      });
-
       padLeft.addEventListener("pointerdown", (e) => { e.preventDefault(); triggerLaneHit(0); });
       padRight.addEventListener("pointerdown", (e) => { e.preventDefault(); triggerLaneHit(1); });
       canvas.addEventListener("pointerdown", (e) => {
         const rect = canvas.getBoundingClientRect();
-        const relX = (e.clientX - rect.left) / rect.width;
-        triggerLaneHit(relX < 0.5 ? 0 : 1);
+        triggerLaneHit((e.clientX - rect.left) / rect.width < 0.5 ? 0 : 1);
       });
 
       window.addEventListener("keydown", (e) => {
-        if (activeTabName !== "game" || state !== "playing") return;
+        if (activeTabName !== "game") return;
+        if (e.key === "Escape") { setDotsOpen(false); if (state === "playing" || state === "paused") exitToMenu(); return; }
+        if (state !== "playing") return;
         if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a") triggerLaneHit(0);
         if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") triggerLaneHit(1);
       });
 
       window.addEventListener("reachdawg:gamepause", () => {
-        if (state === "playing") pauseBtn.click();
+        if (state === "playing" || state === "paused") exitToMenu();
       });
       window.addEventListener("reachdawg:gameenter", () => {
+        applyGameZoom();
         drawGame(performance.now());
         loadGameLeaderboard();
       });
 
+      applyGameZoom();
       drawGame(performance.now());
       loadGameLeaderboard();
     })();
@@ -1844,12 +1915,8 @@
     }
     function formatActivityTimer(act, nowMs) {
       if (!act) return "";
-      if (act.endTimestamp && act.endTimestamp > nowMs) {
-        return `-${formatTotalHms(act.endTimestamp - nowMs)}`;
-      }
-      if (act.startTimestamp && act.startTimestamp <= nowMs) {
-        return `${formatTotalHms(nowMs - act.startTimestamp)} elapsed`;
-      }
+      if (act.endTimestamp && act.endTimestamp > nowMs) return `-${formatTotalHms(act.endTimestamp - nowMs)}`;
+      if (act.startTimestamp && act.startTimestamp <= nowMs) return `${formatTotalHms(nowMs - act.startTimestamp)} elapsed`;
       return "";
     }
     function deduplicateActivities(data) {
@@ -1872,10 +1939,7 @@
       const container = document.getElementById("discordActivitiesList");
       const list = deduplicateActivities(data);
       activeRenderedActivities = list;
-      if (!list.length) {
-        container.innerHTML = "";
-        return;
-      }
+      if (!list.length) { container.innerHTML = ""; return; }
       const nowMs = Date.now();
       container.innerHTML = list.map((act, idx) => {
         const prefix = act.kind === "spotify" ? "Spotify" : (act.prefix || "Activity");
@@ -1904,13 +1968,8 @@
     function renderCustomStatus(data) {
       const el = document.getElementById("discordCustomStatus");
       const cs = data?.customStatus;
-      if (!cs || !cs.text) {
-        el.style.display = "none";
-        el.textContent = "";
-        return;
-      }
-      const emoji = cs.emoji ? `${cs.emoji} ` : "";
-      el.textContent = `${emoji}${cs.text}`;
+      if (!cs || !cs.text) { el.style.display = "none"; el.textContent = ""; return; }
+      el.textContent = `${cs.emoji ? `${cs.emoji} ` : ""}${cs.text}`;
       el.style.display = "flex";
     }
     async function pollBotStatus() {
@@ -1918,8 +1977,7 @@
         const res = await fetch("/api/bot-status", { cache: "no-store" });
         if (!res.ok) throw new Error("bad");
         const data = await res.json();
-        latestBotStatus = data;
-        lastBotSyncAt = Date.now();
+        latestBotStatus = data; lastBotSyncAt = Date.now();
         const dot = document.getElementById("discordStatusDot");
         dot.classList.remove("online", "dnd", "idle");
         const status = data.status || (data.online ? "dnd" : "offline");
@@ -1930,8 +1988,7 @@
         document.getElementById("botPing").textContent = typeof data.pingMs === "number" && data.pingMs >= 0 ? `${data.pingMs} ms` : "—";
         if (data.owner?.avatarUrl) document.getElementById("discordOwnerPfp").src = data.owner.avatarUrl;
         if (data.owner?.globalName || data.owner?.username) document.getElementById("discordOwnerName").textContent = data.owner.globalName || data.owner.username;
-        renderCustomStatus(data);
-        renderActivitiesCards(data);
+        renderCustomStatus(data); renderActivitiesCards(data);
       } catch {
         document.getElementById("discordBotState").textContent = "Link error / unreachable";
         document.getElementById("botPing").textContent = "—";
@@ -1943,19 +2000,16 @@
       catch { showTopLoader(`Tag: @${DISCORD_HANDLE}`, "loaded", 1800); }
     });
     function tickClockAndTimers() {
-      const now = new Date();
-      const nowMs = now.getTime();
+      const now = new Date(), nowMs = now.getTime();
       document.getElementById("liveHour").textContent = now.toLocaleTimeString([], { hour12: true });
       document.getElementById("botLastUpdated").textContent = lastBotSyncAt ? formatAgo(nowMs - lastBotSyncAt) : "Syncing…";
       if (!latestBotStatus) return;
-
       activeRenderedActivities.forEach((act, idx) => {
         const badge = document.querySelector(`[data-act-timer="${idx}"]`);
         if (!badge) return;
         const t = formatActivityTimer(act, nowMs);
         if (t) badge.textContent = t;
       });
-
       if (latestBotStatus.startedAt) document.getElementById("botUptime").textContent = formatTotalHms(nowMs - latestBotStatus.startedAt);
       const vc = latestBotStatus.vc, vcEl = document.getElementById("botVcTimer");
       if (vc?.connected) {
@@ -1987,34 +2041,8 @@
 
     let selectedCurrency = "USD";
     const CURRENCY_CONFIG = {
-      USD: {
-        prefix: "$",
-        label: "Som Luy 🥺 — KHQR ($1 = 4,000៛)",
-        min: "0.01",
-        step: "0.01",
-        placeholder: "0.01 or higher",
-        defaultVal: "1",
-        presets: [
-          { amt: "0.01", text: "$0.01" },
-          { amt: "0.10", text: "$0.10" },
-          { amt: "1", text: "$1" },
-          { amt: "5", text: "$5" }
-        ]
-      },
-      KHR: {
-        prefix: "៛",
-        label: "Som Luy 🥺 — KHQR (4,000៛ = $1)",
-        min: "100",
-        step: "100",
-        placeholder: "100 or higher",
-        defaultVal: "4000",
-        presets: [
-          { amt: "500", text: "500៛" },
-          { amt: "1000", text: "1,000៛" },
-          { amt: "4000", text: "4,000៛" },
-          { amt: "20000", text: "20,000៛" }
-        ]
-      }
+      USD: { prefix: "$", label: "Som Luy 🥺 — KHQR ($1 = 4,000៛)", min: "0.01", step: "0.01", placeholder: "0.01 or higher", defaultVal: "1", presets: [{ amt: "0.01", text: "$0.01" }, { amt: "0.10", text: "$0.10" }, { amt: "1", text: "$1" }, { amt: "5", text: "$5" }] },
+      KHR: { prefix: "៛", label: "Som Luy 🥺 — KHQR (4,000៛ = $1)", min: "100", step: "100", placeholder: "100 or higher", defaultVal: "4000", presets: [{ amt: "500", text: "500៛" }, { amt: "1000", text: "1,000៛" }, { amt: "4000", text: "4,000៛" }, { amt: "20000", text: "20,000៛" }] }
     };
 
     function bindPresetButtons() {
@@ -2034,44 +2062,22 @@
       document.querySelectorAll(".curr-btn").forEach((b) => b.classList.toggle("active", b.dataset.curr === selectedCurrency));
       document.getElementById("amountLabel").textContent = cfg.label;
       document.getElementById("currencyPrefix").textContent = cfg.prefix;
-      amountInput.min = cfg.min;
-      amountInput.step = cfg.step;
-      amountInput.placeholder = cfg.placeholder;
-      amountInput.value = cfg.defaultVal;
+      amountInput.min = cfg.min; amountInput.step = cfg.step; amountInput.placeholder = cfg.placeholder; amountInput.value = cfg.defaultVal;
       amountInput.inputMode = selectedCurrency === "KHR" ? "numeric" : "decimal";
-      document.getElementById("presetsWrap").innerHTML = cfg.presets
-        .map((p, i) => `<button class="preset${i === 2 ? " active" : ""}" data-amt="${p.amt}" type="button">${p.text}</button>`)
-        .join("");
+      document.getElementById("presetsWrap").innerHTML = cfg.presets.map((p, i) => `<button class="preset${i === 2 ? " active" : ""}" data-amt="${p.amt}" type="button">${p.text}</button>`).join("");
       bindPresetButtons();
     }
 
-    document.querySelectorAll(".curr-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        playPopSound(560);
-        setCurrency(btn.dataset.curr);
-      });
-    });
+    document.querySelectorAll(".curr-btn").forEach((btn) => btn.addEventListener("click", () => { playPopSound(560); setCurrency(btn.dataset.curr); }));
     bindPresetButtons();
     amountInput.addEventListener("input", () => document.querySelectorAll(".preset").forEach((b) => b.classList.remove("active")));
 
-    let nameCheckTimer = null;
-    let matchedExistingName = "";
-
-    function cleanDonorInput() {
-      return String(donorNameInput.value || "").replace(/\s+/g, " ").trim().slice(0, 24).toLowerCase();
-    }
-
+    let nameCheckTimer = null, matchedExistingName = "";
+    function cleanDonorInput() { return String(donorNameInput.value || "").replace(/\s+/g, " ").trim().slice(0, 24).toLowerCase(); }
     async function checkExistingDonorName() {
-      const cleaned = cleanDonorInput();
-      const isAnon = Boolean(anonToggle.checked);
+      const cleaned = cleanDonorInput(), isAnon = Boolean(anonToggle.checked);
       matchedExistingName = "";
-
-      if (isAnon || !cleaned || cleaned === "anonymous") {
-        donorNameWarning.style.display = "none";
-        donorNameWarning.textContent = "";
-        return;
-      }
-
+      if (isAnon || !cleaned || cleaned === "anonymous") { donorNameWarning.style.display = "none"; donorNameWarning.textContent = ""; return; }
       try {
         const res = await fetch(`/api/leaderboard/check?name=${encodeURIComponent(cleaned)}`, { cache: "no-store" });
         const data = await res.json().catch(() => null);
@@ -2080,38 +2086,20 @@
           const pair = formatPairFromTotals(data.totalUsd || 0, data.totalKhr || 0);
           donorNameWarning.textContent = `⚠️ "${data.name}" is already on the leaderboard (${pair}, ${data.donationsCount} tips). If that's not you, change your name or check Anonymous — continuing will add to their total.`;
           donorNameWarning.style.display = "block";
-        } else {
-          donorNameWarning.style.display = "none";
-          donorNameWarning.textContent = "";
-        }
-      } catch {
-        donorNameWarning.style.display = "none";
-      }
+        } else { donorNameWarning.style.display = "none"; donorNameWarning.textContent = ""; }
+      } catch { donorNameWarning.style.display = "none"; }
     }
-
-    donorNameInput.addEventListener("input", () => {
-      clearTimeout(nameCheckTimer);
-      nameCheckTimer = setTimeout(checkExistingDonorName, 250);
-    });
-    anonToggle.addEventListener("change", () => {
-      donorNameInput.disabled = anonToggle.checked;
-      checkExistingDonorName();
-    });
+    donorNameInput.addEventListener("input", () => { clearTimeout(nameCheckTimer); nameCheckTimer = setTimeout(checkExistingDonorName, 250); });
+    anonToggle.addEventListener("change", () => { donorNameInput.disabled = anonToggle.checked; checkExistingDonorName(); });
 
     function stopPolling() { clearInterval(pollTimer); pollTimer = null; }
-
     noteInput.addEventListener("input", () => {
       if (noteAutoSent) return;
       const trimmed = noteInput.value.replace(/\s+/g, " ").trim();
       preNoteStatus.textContent = trimmed ? "Typing…" : "";
       clearTimeout(noteSaveTimer);
-      noteSaveTimer = setTimeout(() => {
-        if (!trimmed) { preNoteStatus.textContent = ""; return; }
-        preNoteStatus.textContent = "Saved ✅ · sends after payment";
-        showTopLoader("Note saved ✅", "loaded", 1100);
-      }, 380);
+      noteSaveTimer = setTimeout(() => { if (!trimmed) { preNoteStatus.textContent = ""; return; } preNoteStatus.textContent = "Saved ✅ · sends after payment"; showTopLoader("Note saved ✅", "loaded", 1100); }, 380);
     });
-
     async function flushPendingNote(md5) {
       const thanksStatus = document.getElementById("noteStatus"), note = noteInput.value.replace(/\s+/g, " ").trim().slice(0, 140);
       if (!note || !md5 || noteAutoSent) return;
@@ -2120,15 +2108,10 @@
         const res = await fetch("/api/donate/note", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ md5, note }) });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) { thanksStatus.textContent = data.error || "Note couldn't send yet."; return; }
-        noteAutoSent = true; noteInput.disabled = true;
-        preNoteStatus.textContent = "Sent to Reach after payment!";
-        thanksStatus.textContent = "Note sent to Reach!";
-        loadLeaderboard(currentLbRange);
+        noteAutoSent = true; noteInput.disabled = true; preNoteStatus.textContent = "Sent to Reach after payment!"; thanksStatus.textContent = "Note sent to Reach!"; loadLeaderboard(currentLbRange);
       } catch { thanksStatus.textContent = "Network error sending note."; }
     }
-
     function formatTimeLeft(ms) { const totalSec = Math.max(0, Math.floor(ms / 1000)); return `${String(Math.floor(totalSec / 60)).padStart(2, "0")}:${String(totalSec % 60).padStart(2, "0")}`; }
-
     function startCountdown(expiresAt) {
       clearInterval(countdownTimer);
       const timerEl = document.getElementById("qrTimer"), qrBox = document.getElementById("qrBox");
@@ -2147,23 +2130,9 @@
       };
       tick(); countdownTimer = setInterval(tick, 1000);
     }
-
     function buildReceiptText(d) {
-      return [
-        "========================================",
-        "          LUY —  RECEIPT     ",
-        "========================================",
-        "Thank you for the Luy! Gamsahabnida",
-        `Recipient : ${d.merchantName || "ReachDawg"}`,
-        `From      : ${d.anonymous ? "Anonymous" : (d.donorName || "supporter")}`,
-        `Amount    : ${formatPairFromAmount(d.amount, d.currency || "USD")}`,
-        "Status    : PAID",
-        `Reference : ${d.md5 || "-"}`,
-        `Paid At   : ${new Date(d.paidAt || Date.now()).toLocaleString()}`,
-        "========================================"
-      ].join("\n");
+      return ["========================================", "          LUY —  RECEIPT     ", "========================================", "Thank you for the Luy! Gamsahabnida", `Recipient : ${d.merchantName || "ReachDawg"}`, `From      : ${d.anonymous ? "Anonymous" : (d.donorName || "supporter")}`, `Amount    : ${formatPairFromAmount(d.amount, d.currency || "USD")}`, "Status    : PAID", `Reference : ${d.md5 || "-"}`, `Paid At   : ${new Date(d.paidAt || Date.now()).toLocaleString()}`, "========================================"].join("\n");
     }
-
     function showThanks(amount, info = {}) {
       if (thanked) return; thanked = true; stopPolling(); clearInterval(countdownTimer);
       try { sessionStorage.removeItem(LAST_QR_STORAGE_KEY); } catch {}
@@ -2183,186 +2152,80 @@
       showTopLoader("Payment confirmed ✅", "loaded", 2400);
       playThanksSound(); flushPendingNote(merged.md5); loadLeaderboard(currentLbRange);
     }
-
     async function checkPaymentStatusOnce(md5) {
-      const cleanMd5 = String(md5 || "").trim();
-      if (!cleanMd5 || thanked) return;
+      const cleanMd5 = String(md5 || "").trim(); if (!cleanMd5 || thanked) return;
       const metaEl = document.getElementById("qrMeta");
       try {
         const st = await fetch(`/api/donate/status/${encodeURIComponent(cleanMd5)}`, { cache: "no-store" });
         const info = await st.json().catch(() => ({}));
-        if (!st.ok) {
-          if (metaEl) metaEl.textContent = `Check failed (${st.status}) · ref ${cleanMd5.slice(0, 8)}`;
-          return;
-        }
-        if (info.status === "paid" || info.paid === true) {
-          stopPolling();
-          showThanks(info.amount ?? currentDonation?.amount, { ...info, md5: cleanMd5 });
-          return;
-        }
-        if (info.quotaExceeded) {
-          stopPolling();
-          if (metaEl) metaEl.textContent = "Daily Bakong limit hit · resets at 00:00 UTC";
-          showTopLoader("Bakong quota hit", "error", 2400);
-          return;
-        }
-        if (info.debug === "missing_token") {
-          if (metaEl) metaEl.textContent = "Bakong token missing on server";
-          return;
-        }
-        if (metaEl) {
-          const t = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-          metaEl.textContent = `Auto-checking Bakong · ${t} · ref ${cleanMd5.slice(0, 8)}`;
-        }
-      } catch {
-        if (metaEl) metaEl.textContent = `Auto-check network error · ref ${cleanMd5.slice(0, 8)}`;
-      }
+        if (!st.ok) { if (metaEl) metaEl.textContent = `Check failed (${st.status}) · ref ${cleanMd5.slice(0, 8)}`; return; }
+        if (info.status === "paid" || info.paid === true) { stopPolling(); showThanks(info.amount ?? currentDonation?.amount, { ...info, md5: cleanMd5 }); return; }
+        if (info.quotaExceeded) { stopPolling(); if (metaEl) metaEl.textContent = "Daily Bakong limit hit · resets at 00:00 UTC"; showTopLoader("Bakong quota hit", "error", 2400); return; }
+        if (info.debug === "missing_token") { if (metaEl) metaEl.textContent = "Bakong token missing on server"; return; }
+        if (metaEl) { const t = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }); metaEl.textContent = `Auto-checking Bakong · ${t} · ref ${cleanMd5.slice(0, 8)}`; }
+      } catch { if (metaEl) metaEl.textContent = `Auto-check network error · ref ${cleanMd5.slice(0, 8)}`; }
     }
-
     function startAutoPolling(md5, expiresAt) {
-      stopPolling();
-      pollStartedAt = Date.now();
-      const runCheck = async () => {
-        if (thanked || !currentMd5 || currentMd5 !== md5) { stopPolling(); return; }
-        if (document.hidden || Date.now() >= expiresAt || Date.now() - pollStartedAt >= MAX_AUTO_POLL_MS) { stopPolling(); return; }
-        await checkPaymentStatusOnce(md5);
-      };
-      runCheck();
-      pollTimer = setInterval(runCheck, POLL_INTERVAL_MS);
+      stopPolling(); pollStartedAt = Date.now();
+      const runCheck = async () => { if (thanked || !currentMd5 || currentMd5 !== md5) { stopPolling(); return; } if (document.hidden || Date.now() >= expiresAt || Date.now() - pollStartedAt >= MAX_AUTO_POLL_MS) { stopPolling(); return; } await checkPaymentStatusOnce(md5); };
+      runCheck(); pollTimer = setInterval(runCheck, POLL_INTERVAL_MS);
     }
-
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden) {
-        stopPolling();
-      } else if (currentMd5 && !thanked && currentDonation && Date.now() < currentDonation.expiresAt) {
-        checkPaymentStatusOnce(currentMd5);
-        startAutoPolling(currentMd5, currentDonation.expiresAt);
-      }
+      syncMusicGate();
+      if (document.hidden) stopPolling();
+      else if (currentMd5 && !thanked && currentDonation && Date.now() < currentDonation.expiresAt) { checkPaymentStatusOnce(currentMd5); startAutoPolling(currentMd5, currentDonation.expiresAt); }
     });
-
     async function renderKhqrSlipBlob(qrSrc) {
-      const qrImgEl = document.getElementById("qrImg");
-      const merchant = (currentDonation?.merchantName || "REACHDAWG").toUpperCase();
-      const amountText = formatPairFromAmount(currentDonation?.amount || amountInput.value || 0, currentDonation?.currency || selectedCurrency);
-
-      const loadImg = (src) => new Promise((resolve, reject) => {
-        const img = new Image();
-        img.crossOrigin = "anonymous";
-        img.onload = () => resolve(img);
-        img.onerror = reject;
-        img.src = src;
-      });
-
+      const qrImgEl = document.getElementById("qrImg"), merchant = (currentDonation?.merchantName || "REACHDAWG").toUpperCase(), amountText = formatPairFromAmount(currentDonation?.amount || amountInput.value || 0, currentDonation?.currency || selectedCurrency);
+      const loadImg = (src) => new Promise((resolve, reject) => { const img = new Image(); img.crossOrigin = "anonymous"; img.onload = () => resolve(img); img.onerror = reject; img.src = src; });
       const qrBitmap = qrImgEl.complete && qrImgEl.naturalWidth > 0 ? qrImgEl : await loadImg(qrSrc);
-      const canvas = document.createElement("canvas");
-      canvas.width = 580;
-      canvas.height = 760;
-      const ctx = canvas.getContext("2d");
-
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      ctx.fillStyle = "#e11d2e";
-      ctx.beginPath();
-      ctx.moveTo(0, 0); ctx.lineTo(580, 0); ctx.lineTo(580, 74); ctx.lineTo(504, 100); ctx.lineTo(0, 100);
-      ctx.closePath(); ctx.fill();
-
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "800 34px system-ui, -apple-system, sans-serif";
-      ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText("KHQR", 290, 52);
-
+      const canvas = document.createElement("canvas"); canvas.width = 580; canvas.height = 760; const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#e11d2e"; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(580, 0); ctx.lineTo(580, 74); ctx.lineTo(504, 100); ctx.lineTo(0, 100); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#ffffff"; ctx.font = "800 34px system-ui, -apple-system, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("KHQR", 290, 52);
       try { const logo = await loadImg("/favicon.png"); ctx.drawImage(logo, 24, 22, 56, 56); } catch {}
-
-      ctx.textAlign = "left";
-      ctx.fillStyle = "#64748b";
-      ctx.font = "700 22px system-ui, -apple-system, sans-serif";
-      ctx.fillText(merchant, 36, 152);
-
-      ctx.fillStyle = "#0f172a";
-      ctx.font = "800 34px system-ui, -apple-system, sans-serif";
-      ctx.fillText(amountText, 36, 202);
-
-      ctx.strokeStyle = "#cbd5e1"; ctx.setLineDash([10, 8]);
-      ctx.beginPath(); ctx.moveTo(28, 236); ctx.lineTo(552, 236); ctx.stroke(); ctx.setLineDash([]);
-
+      ctx.textAlign = "left"; ctx.fillStyle = "#64748b"; ctx.font = "700 22px system-ui, -apple-system, sans-serif"; ctx.fillText(merchant, 36, 152);
+      ctx.fillStyle = "#0f172a"; ctx.font = "800 34px system-ui, -apple-system, sans-serif"; ctx.fillText(amountText, 36, 202);
+      ctx.strokeStyle = "#cbd5e1"; ctx.setLineDash([10, 8]); ctx.beginPath(); ctx.moveTo(28, 236); ctx.lineTo(552, 236); ctx.stroke(); ctx.setLineDash([]);
       ctx.drawImage(qrBitmap, 110, 272, 360, 360);
-
-      ctx.fillStyle = "#64748b"; ctx.font = "600 18px system-ui, -apple-system, sans-serif"; ctx.textAlign = "center";
-      ctx.fillText(`Ref: ${String(currentDonation?.md5 || "reachdawg").slice(0, 16)}`, 290, 690);
-
-      return await new Promise((resolve, reject) => {
-        canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("toBlob failed"))), "image/png");
-      });
+      ctx.fillStyle = "#64748b"; ctx.font = "600 18px system-ui, -apple-system, sans-serif"; ctx.textAlign = "center"; ctx.fillText(`Ref: ${String(currentDonation?.md5 || "reachdawg").slice(0, 16)}`, 290, 690);
+      return await new Promise((resolve, reject) => { canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("toBlob failed"))), "image/png"); });
     }
-
     document.getElementById("downloadQrBtn").addEventListener("click", async () => {
       const src = document.getElementById("qrImg").getAttribute("src");
       if (!src) return showTopLoader("No QR to save", "error", 1300);
       playPopSound(640);
-      const refShort = String(currentDonation?.md5 || "reachdawg").slice(0, 8);
-      const slipFileName = `Khqr-${refShort}.png`;
-      const rawFileName = `khqr-${refShort}.png`;
+      const refShort = String(currentDonation?.md5 || "reachdawg").slice(0, 8), slipFileName = `Khqr-${refShort}.png`, rawFileName = `khqr-${refShort}.png`;
       try {
         let blob, fileName = slipFileName;
-        try { blob = await renderKhqrSlipBlob(src); }
-        catch { blob = await (await fetch(src)).blob(); fileName = rawFileName; }
+        try { blob = await renderKhqrSlipBlob(src); } catch { blob = await (await fetch(src)).blob(); fileName = rawFileName; }
         const file = new File([blob], fileName, { type: "image/png" });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], title: "ReachDawg KHQR" });
-          showTopLoader("KHQR shared / saved ✅", "loaded", 1600);
-          return;
-        }
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a"); a.href = url; a.download = fileName;
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: "ReachDawg KHQR" }); showTopLoader("KHQR shared / saved ✅", "loaded", 1600); return; }
+        const url = URL.createObjectURL(blob), a = document.createElement("a"); a.href = url; a.download = fileName; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1500);
         showTopLoader(`Saved ${fileName} ✅`, "loaded", 1600);
-      } catch {
-        window.open(src, "_blank", "noopener");
-        showTopLoader("Opened QR — long press to save", "loaded", 2000);
-      }
+      } catch { window.open(src, "_blank", "noopener"); showTopLoader("Opened QR — long press to save", "loaded", 2000); }
     });
-
     document.getElementById("downloadReceiptBtn").addEventListener("click", () => {
-      if (!currentDonation) return;
-      playPopSound(660);
-      const blob = new Blob([buildReceiptText(currentDonation)], { type: "text/plain;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a"); a.href = url; a.download = `som-luy-receipt-${String(currentDonation.md5 || "receipt").slice(0, 8)}.txt`;
-      document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+      if (!currentDonation) return; playPopSound(660);
+      const blob = new Blob([buildReceiptText(currentDonation)], { type: "text/plain;charset=utf-8" }), url = URL.createObjectURL(blob), a = document.createElement("a");
+      a.href = url; a.download = `som-luy-receipt-${String(currentDonation.md5 || "receipt").slice(0, 8)}.txt`; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
       showTopLoader("Receipt saved ✅", "loaded", 1500);
     });
-
     document.getElementById("copyRefBtn").addEventListener("click", async () => {
-      const ref = currentDonation?.md5; if (!ref) return;
-      playPopSound(660);
-      try { await navigator.clipboard.writeText(ref); showTopLoader("Ref copied ✅", "loaded", 1500); }
-      catch { showTopLoader(ref.slice(0, 12), "loaded", 1800); }
+      const ref = currentDonation?.md5; if (!ref) return; playPopSound(660);
+      try { await navigator.clipboard.writeText(ref); showTopLoader("Ref copied ✅", "loaded", 1500); } catch { showTopLoader(ref.slice(0, 12), "loaded", 1800); }
     });
-
     function renderActiveQr(data) {
-      currentMd5 = String(data.md5 || "").trim();
-      if (!currentMd5) return;
+      currentMd5 = String(data.md5 || "").trim(); if (!currentMd5) return;
       const expiresAt = data.expiresAt || (Date.now() + 15 * 60 * 1000), merchantName = data.merchantName || "ReachDawg";
-      currentDonation = {
-        md5: currentMd5,
-        amount: data.amount,
-        currency: data.currency || "USD",
-        merchantName,
-        expiresAt,
-        donorName: data.donorName || cleanDonorInput() || "Anonymous",
-        anonymous: Boolean(data.anonymous)
-      };
+      currentDonation = { md5: currentMd5, amount: data.amount, currency: data.currency || "USD", merchantName, expiresAt, donorName: data.donorName || cleanDonorInput() || "Anonymous", anonymous: Boolean(data.anonymous) };
       document.getElementById("khqrName").textContent = merchantName.toUpperCase();
       document.getElementById("khqrAmount").textContent = formatPairFromAmount(data.amount, currentDonation.currency);
       document.getElementById("qrImg").src = data.qrDataUrl;
       document.getElementById("qrMeta").textContent = `Auto-checking Bakong · ref ${currentMd5.slice(0, 8)}`;
-      const qrBox = document.getElementById("qrBox");
-      qrBox.style.display = "block"; qrBox.classList.remove("is-popping"); void qrBox.offsetWidth; qrBox.classList.add("is-popping");
+      const qrBox = document.getElementById("qrBox"); qrBox.style.display = "block"; qrBox.classList.remove("is-popping"); void qrBox.offsetWidth; qrBox.classList.add("is-popping");
       startCountdown(expiresAt); startAutoPolling(currentMd5, expiresAt);
     }
-
     function updateGenCooldownUi() {
       const btn = document.getElementById("genBtn"), until = Number(localStorage.getItem(COOLDOWN_STORAGE_KEY) || 0), leftMs = until - Date.now();
       if (leftMs > 0) { btn.disabled = true; btn.textContent = `Wait ${Math.ceil(leftMs / 1000)}s to regenerate`; return true; }
@@ -2371,55 +2234,23 @@
     function startGenCooldown(ms = KHQR_COOLDOWN_MS) { localStorage.setItem(COOLDOWN_STORAGE_KEY, String(Date.now() + ms)); updateGenCooldownUi(); clearInterval(cooldownTimer); cooldownTimer = setInterval(updateGenCooldownUi, 250); }
     updateGenCooldownUi();
     if (Number(localStorage.getItem(COOLDOWN_STORAGE_KEY) || 0) > Date.now()) cooldownTimer = setInterval(updateGenCooldownUi, 250);
-
     document.getElementById("genBtn").addEventListener("click", async () => {
-      if (updateGenCooldownUi()) {
-        try { const cached = JSON.parse(sessionStorage.getItem(LAST_QR_STORAGE_KEY) || "null"); if (cached && cached.expiresAt > Date.now() && !thanked) renderActiveQr(cached); } catch {}
-        return;
-      }
+      if (updateGenCooldownUi()) { try { const cached = JSON.parse(sessionStorage.getItem(LAST_QR_STORAGE_KEY) || "null"); if (cached && cached.expiresAt > Date.now() && !thanked) renderActiveQr(cached); } catch {} return; }
       unlockPopCtx(); thanksAudio.load(); playPopSound(580);
-      const rawAmount = Number(amountInput.value);
-      const amount = selectedCurrency === "KHR" ? Math.round(rawAmount) : rawAmount;
-      if (selectedCurrency === "KHR") {
-        if (!Number.isFinite(amount) || amount < 100) {
-          showTopLoader("Min 100៛ (cancelled)", "error", 1700);
-          return alert("Minimum amount is 100 ៛");
-        }
-      } else if (!Number.isFinite(amount) || amount < 0.01) {
-        showTopLoader("Min $0.01 (cancelled)", "error", 1700);
-        return alert("Minimum amount is $0.01");
-      }
-
-      const anonymous = Boolean(anonToggle.checked);
-      const donorName = cleanDonorInput();
+      const rawAmount = Number(amountInput.value), amount = selectedCurrency === "KHR" ? Math.round(rawAmount) : rawAmount;
+      if (selectedCurrency === "KHR") { if (!Number.isFinite(amount) || amount < 100) { showTopLoader("Min 100៛ (cancelled)", "error", 1700); return alert("Minimum amount is 100 ៛"); } }
+      else if (!Number.isFinite(amount) || amount < 0.01) { showTopLoader("Min $0.01 (cancelled)", "error", 1700); return alert("Minimum amount is $0.01"); }
+      const anonymous = Boolean(anonToggle.checked), donorName = cleanDonorInput();
       if (!anonymous && donorName && donorName !== "anonymous") {
         await checkExistingDonorName();
-        if (matchedExistingName) {
-          const ok = confirm(`"${matchedExistingName}" is already on the leaderboard. If that's you, click OK to add to their total. Otherwise click Cancel to change your name or use Anonymous.`);
-          if (!ok) {
-            showTopLoader("Cancelled", "error", 1500);
-            return;
-          }
-        }
+        if (matchedExistingName) { const ok = confirm(`"${matchedExistingName}" is already on the leaderboard. If that's you, click OK to add to their total. Otherwise click Cancel to change your name or use Anonymous.`); if (!ok) { showTopLoader("Cancelled", "error", 1500); return; } }
       }
-
-      const btn = document.getElementById("genBtn"); btn.textContent = "Generating..."; btn.disabled = true;
-      showTopLoader("Generating KHQR…", "loading", 0);
-      thanked = false; noteAutoSent = false; noteInput.disabled = false; stopPolling(); clearInterval(countdownTimer);
-      document.getElementById("thanksBox").classList.remove("active");
+      const btn = document.getElementById("genBtn"); btn.textContent = "Generating..."; btn.disabled = true; showTopLoader("Generating KHQR…", "loading", 0);
+      thanked = false; noteAutoSent = false; noteInput.disabled = false; stopPolling(); clearInterval(countdownTimer); document.getElementById("thanksBox").classList.remove("active");
       try {
-        const res = await fetch("/api/donate", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ amount, currency: selectedCurrency, donorName, anonymous })
-        });
+        const res = await fetch("/api/donate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ amount, currency: selectedCurrency, donorName, anonymous }) });
         const data = await res.json();
-        if (res.status === 429) {
-          startGenCooldown((data.retryAfterSec || 30) * 1000); showTopLoader("Reusing active KHQR", "loaded", 1500);
-          if (data.reused && data.md5) { const payload = { ...data, expiresAt: data.expiresAt || (Date.now() + 15 * 60 * 1000) }; try { sessionStorage.setItem(LAST_QR_STORAGE_KEY, JSON.stringify(payload)); } catch {} renderActiveQr(payload); }
-          else alert(data.error || "Please wait before generating another KHQR.");
-          return;
-        }
+        if (res.status === 429) { startGenCooldown((data.retryAfterSec || 30) * 1000); showTopLoader("Reusing active KHQR", "loaded", 1500); if (data.reused && data.md5) { const payload = { ...data, expiresAt: data.expiresAt || (Date.now() + 15 * 60 * 1000) }; try { sessionStorage.setItem(LAST_QR_STORAGE_KEY, JSON.stringify(payload)); } catch {} renderActiveQr(payload); } else alert(data.error || "Please wait before generating another KHQR."); return; }
         if (!res.ok) { showTopLoader("KHQR failed", "error", 1800); return alert(data.error || "Error generating KHQR"); }
         const payload = { ...data, expiresAt: data.expiresAt || (Date.now() + 15 * 60 * 1000) };
         try { sessionStorage.setItem(LAST_QR_STORAGE_KEY, JSON.stringify(payload)); } catch {}
