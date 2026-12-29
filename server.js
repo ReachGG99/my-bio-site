@@ -65,6 +65,7 @@ const VISITORS_FILE = path.join(DATA_DIR, "visitors.json");
 const LEADERBOARD_FILE = path.join(DATA_DIR, "leaderboard.json");
 const DAILY_VIEWS_FILE = path.join(DATA_DIR, "daily_views.json");
 const GEO_CACHE_FILE = path.join(DATA_DIR, "geo_cache.json");
+const DONATIONS_FILE = path.join(DATA_DIR, "donations.json");
 
 const FX_RATE = 4000;
 
@@ -187,7 +188,24 @@ const BANK_CODES = {
 };
 
 const MAX_DONATIONS = 2000;
-const donations = new Map();
+const donations = (() => {
+  const saved = readJsonSafe(DONATIONS_FILE, { items: [] });
+  const map = new Map();
+  const now = Date.now();
+  const items = Array.isArray(saved.items) ? saved.items : [];
+  for (const rec of items) {
+    if (!rec?.md5) continue;
+    if (now > (rec.expiresAt || 0) + 24 * 60 * 60 * 1000) continue;
+    map.set(rec.md5, rec);
+  }
+  return map;
+})();
+
+function persistDonations() {
+  const items = Array.from(donations.values()).slice(-MAX_DONATIONS);
+  writeJsonSafe(DONATIONS_FILE, { items });
+}
+
 let logQueue = Promise.resolve();
 
 const KHQR_COOLDOWN_MS = Number(process.env.KHQR_COOLDOWN_MS || 30_000);
@@ -200,7 +218,7 @@ const apiRateHits = new Map();
 
 const BAKONG_DAILY_LIMIT = 100;
 const MAX_DAILY_BAKONG_CHECKS = 95;
-const CHECK_CACHE_MS = 15_000;
+const CHECK_CACHE_MS = 12_000;
 
 let dailyCheckCount = 0;
 let dailyCheckDay = new Date().toISOString().slice(0, 10);
@@ -378,14 +396,21 @@ function blockBakongUntilNextUtcMidnight() {
 
 function cleanupDonations() {
   const now = Date.now();
+  let changed = false;
   for (const [key, rec] of donations.entries()) {
-    if (now > rec.expiresAt + 30 * 60 * 1000) donations.delete(key);
+    if (now > (rec.expiresAt || 0) + 24 * 60 * 60 * 1000) {
+      donations.delete(key);
+      changed = true;
+    }
   }
   while (donations.size > MAX_DONATIONS) {
     const oldestKey = donations.keys().next().value;
     if (!oldestKey) break;
     donations.delete(oldestKey);
+    changed = true;
   }
+  if (changed) persistDonations();
+
   for (const [ip, entry] of donateCooldownByIp.entries()) {
     if (now > Math.max(entry.expiresAt || 0, (entry.lastAt || 0) + KHQR_REUSE_WINDOW_MS)) {
       donateCooldownByIp.delete(ip);
@@ -565,6 +590,7 @@ function sendPaidAlert(donation, txData) {
   recordPaidLeaderboard(donation, txData);
   if (donation.discordSent) return;
   donation.discordSent = true;
+  persistDonations();
   const { senderName, bankName, fromId, txId, amountVal, currencyVal } = extractPaymentMeta(txData, donation);
   const formattedAmount = currencyVal === "KHR"
     ? `${Number(amountVal).toLocaleString("en-US")} ៛`
@@ -648,7 +674,7 @@ function formatLanyardActivities(d) {
   }
 
   for (const act of rawList) {
-    if (!act || act.type === 4) continue; // type 4 is custom status (surfaced separately)
+    if (!act || act.type === 4) continue;
     const kind =
       act.type === 2 ? "listening" :
       act.type === 1 ? "streaming" :
@@ -697,6 +723,17 @@ async function fetchOptionalBotTelemetry() {
     clearTimeout(timer);
   }
 }
+
+app.get("/api/health", (_req, res) => {
+  syncQuotaDay();
+  res.json({
+    ok: true,
+    bakongConfigured: Boolean(BAKONG_ACCOUNT_ID && BAKONG_API_TOKEN),
+    quotaUsedEst: dailyCheckCount,
+    quotaBlocked: Date.now() < bakongQuotaBlockedUntil,
+    pendingDonations: donations.size
+  });
+});
 
 // Visitor counter (1 per IP + phone/device per day) + country flag & device + Discord webhook log
 app.post("/api/visit", async (req, res) => {
@@ -898,7 +935,6 @@ app.get("/api/bot-status", async (_req, res) => {
         globalName: user.global_name || user.username || "ReachDawg",
         avatarUrl
       },
-      // Optional telemetry preserved from bot if available
       pingMs: typeof botExtra?.pingMs === "number" ? botExtra.pingMs : null,
       startedAt: botExtra?.startedAt || null,
       vc: botExtra?.vc || null
@@ -932,7 +968,8 @@ app.post("/api/donate", async (req, res) => {
     }
 
     const ip = getClientIp(req);
-    const countryFlag = countryFlagEmoji(getHeaderCountry(req) || "KH");
+    const country = await resolveCountry(req, ip);
+    const countryFlag = countryFlagEmoji(country);
     const now = Date.now();
     const cooldownEntry = donateCooldownByIp.get(ip);
 
@@ -981,6 +1018,7 @@ app.post("/api/donate", async (req, res) => {
       lastCheckedAt: 0, discordSent: false, noteSent: false, entryKey: ""
     };
     donations.set(md5, record);
+    persistDonations();
     donateCooldownByIp.set(ip, { lastAt: now, md5, amount, currency, expiresAt });
 
     return res.json({
@@ -1005,6 +1043,7 @@ app.get("/api/donate/status/:md5", async (req, res) => {
   }
   if (Date.now() >= donation.expiresAt) {
     donation.status = "expired";
+    persistDonations();
     return res.json(donation);
   }
 
@@ -1033,15 +1072,23 @@ app.get("/api/donate/status/:md5", async (req, res) => {
     donation.lastCheckedAt = Date.now();
     dailyCheckCount += 1;
 
-    const resp = await fetch(`${BAKONG_API_URL}/v1/check_transaction_by_md5`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${BAKONG_API_TOKEN}` },
-      body: JSON.stringify({ md5 })
-    });
-    const data = await resp.json().catch(() => ({}));
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    let resp, data;
+    try {
+      resp = await fetch(`${BAKONG_API_URL}/v1/check_transaction_by_md5`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${BAKONG_API_TOKEN}` },
+        body: JSON.stringify({ md5 }),
+        signal: controller.signal
+      });
+      data = await resp.json().catch(() => ({}));
+    } finally {
+      clearTimeout(timer);
+    }
 
     const msg = String(data?.responseMessage || "").toLowerCase();
-    if (msg.includes("daily request limit") || msg.includes("limit exceeded")) {
+    if (resp.status === 429 || msg.includes("daily request limit") || msg.includes("limit exceeded")) {
       dailyCheckCount = BAKONG_DAILY_LIMIT;
       blockBakongUntilNextUtcMidnight();
       sendBakongQuotaReport("daily_limit_hit", { md5, httpStatus: resp.status });
@@ -1052,13 +1099,28 @@ app.get("/api/donate/status/:md5", async (req, res) => {
     if (isPaid) {
       donation.status = "paid";
       if (!donation.paidAt) donation.paidAt = Date.now();
+      persistDonations();
       sendPaidAlert(donation, data.data);
       return donation;
     }
 
-    return { status: "pending", amount: donation.amount, currency: donation.currency, merchantName: donation.merchantName, bakongCode: data?.responseCode ?? null };
+    if (!resp.ok) {
+      sendRailwayLog("warn", "Bakong Check Non-OK", { md5: md5.slice(0, 12), status: resp.status, msg: data?.responseMessage || "" });
+    }
+
+    return {
+      status: "pending",
+      amount: donation.amount,
+      currency: donation.currency,
+      merchantName: donation.merchantName,
+      bakongCode: data?.responseCode ?? null,
+      bakongHttpStatus: resp.status
+    };
   })()
-    .catch(() => ({ status: "pending", amount: donation.amount, currency: donation.currency, merchantName: donation.merchantName, debug: "fetch_error" }))
+    .catch((err) => {
+      sendRailwayLog("error", "Bakong Check Error", { md5: md5.slice(0, 12), err: err?.message || err });
+      return { status: "pending", amount: donation.amount, currency: donation.currency, merchantName: donation.merchantName, debug: "fetch_error" };
+    })
     .finally(() => inflightChecks.delete(md5));
 
   inflightChecks.set(md5, checkPromise);
@@ -1075,6 +1137,7 @@ app.post("/api/donate/confirm", (req, res) => {
 
   donation.status = "paid";
   if (!donation.paidAt) donation.paidAt = Date.now();
+  persistDonations();
   sendPaidAlert(donation, {
     senderName: req.body?.senderName || "Manual Admin Confirm",
     bankName: req.body?.bankName || "Bakong",
@@ -1093,6 +1156,7 @@ app.post("/api/donate/note", (req, res) => {
   if (donation.noteSent) return res.json({ ok: true, duplicate: true });
 
   donation.noteSent = true;
+  persistDonations();
   attachNoteToLeaderboard(md5, note);
   const formattedAmt = donation.currency === "KHR"
     ? `${Number(donation.amount).toLocaleString("en-US")} ៛`
