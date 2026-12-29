@@ -43,6 +43,69 @@
       overflow-x: hidden;
     }
 
+    /* Full-screen game mode */
+    body.tab-game {
+      display: block;
+      padding: 0;
+      min-height: 100dvh;
+      overflow: hidden;
+    }
+    body.tab-game .card {
+      max-width: none;
+      width: 100vw;
+      height: 100dvh;
+      border-radius: 0;
+      padding: 10px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      background: rgba(8, 11, 18, 0.96);
+      border-color: rgba(255, 255, 255, 0.12);
+      box-shadow: none;
+    }
+    body.tab-game .card::before { display: none; }
+    body.tab-game .header,
+    body.tab-game .tabs {
+      flex-shrink: 0;
+      margin-top: 8px;
+    }
+    body.tab-game .header { margin-top: 0; }
+    body.tab-game #tab-game {
+      flex: 1;
+      min-height: 0;
+      margin-top: 10px;
+      padding-top: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    body.tab-game #tab-game::before,
+    body.tab-game #tab-game::after { display: none; }
+    body.tab-game .game-shell {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px;
+    }
+    body.tab-game .game-stage-wrap {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    body.tab-game .game-viewport {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    body.tab-game .game-canvas {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      min-height: 260px;
+    }
+
     /* Animated Loading Topbar / Action Toast */
     .top-loader {
       position: fixed;
@@ -140,13 +203,6 @@
     body.tab-game .game-clean-backdrop { opacity: 1; }
     body.tab-game .bg-video-wrap { opacity: 0.12; }
     body.tab-game #snowCanvas { display: none !important; opacity: 0 !important; }
-    body.tab-game .card {
-      max-width: 680px;
-      background: rgba(11, 14, 21, 0.92);
-      border-color: rgba(255, 255, 255, 0.14);
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
-    }
-    body.tab-game .card::before { display: none; }
 
     @keyframes introCardDrop {
       0% { opacity: 0; transform: translate3d(0, -80px, 0) scale(0.95); }
@@ -247,10 +303,10 @@
       pointer-events: none; z-index: 2; animation: chaseOrbit 6.8s linear infinite, chasePulse 3.2s ease-in-out infinite;
     }
     .card > * { position: relative; z-index: 3; }
-    @media (min-width: 900px) { .card { max-width: 580px; padding: 28px; } }
+    @media (min-width: 900px) { .card:not(.full-game) { max-width: 580px; padding: 28px; } }
     @media (max-width: 520px) {
-      body { padding: 12px; }
-      .card { padding: 14px; border-radius: 22px; }
+      body:not(.tab-game) { padding: 12px; }
+      .card:not(.full-game) { padding: 14px; border-radius: 22px; }
       .fx-controls { gap: 5px; }
       .fx-btn { padding: 6px 9px; font-size: 0.7rem; }
     }
@@ -267,12 +323,12 @@
       animation: pfpChaseSpin 4.2s linear infinite; pointer-events: none; z-index: 0;
     }
     .avatar-btn:hover { transform: scale(1.05); box-shadow: 0 0 22px rgba(var(--glow-rgb), 0.62), 0 0 34px rgba(29, 78, 216, 0.35); }
-    .avatar { position: relative; z-index: 1; width: 72px; height: 72px; border-radius: 19px; object-fit: cover; display: block; border: 1px solid rgba(255, 255, 255, 0.16); }
-    h1 { margin: 0; font-size: 1.3rem; letter-spacing: -0.02em; }
-    .bio { margin: 4px 0 0; color: var(--muted); font-size: 0.9rem; line-height: 1.35; }
+    .avatar { position: relative; z-index: 1; width: 64px; height: 64px; border-radius: 18px; object-fit: cover; display: block; border: 1px solid rgba(255, 255, 255, 0.16); }
+    h1 { margin: 0; font-size: 1.24rem; letter-spacing: -0.02em; }
+    .bio { margin: 3px 0 0; color: var(--muted); font-size: 0.86rem; line-height: 1.3; }
 
     .tabs {
-      position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; margin-top: 18px; padding: 4px; border-radius: 14px;
+      position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; margin-top: 14px; padding: 4px; border-radius: 14px;
       background: rgba(0, 0, 0, 0.24); border: 1px solid rgba(56, 189, 248, 0.26); overflow: hidden; box-shadow: 0 0 12px rgba(var(--glow-rgb), 0.16);
     }
     .tabs::before, .tabs::after {
@@ -285,7 +341,7 @@
     .tabs.wave-rtl::after { animation: waveBarRTL 0.65s ease-out 1, waveBarRTL 2.4s linear infinite 0.65s; }
 
     .tab-btn {
-      position: relative; z-index: 2; border: 1px solid transparent; border-radius: 10px; padding: 9px 1px; font-size: 0.66rem; font-weight: 700;
+      position: relative; z-index: 2; border: 1px solid transparent; border-radius: 10px; padding: 8px 1px; font-size: 0.66rem; font-weight: 700;
       color: var(--muted); background: transparent; cursor: pointer; white-space: nowrap; transition: transform 0.18s ease, color 0.2s ease, border-color 0.2s ease;
     }
     @media (min-width: 520px) { .tab-btn { font-size: 0.72rem; padding: 9px 4px; } }
@@ -297,14 +353,14 @@
     .tab-btn.wave-burst-ltr { animation: tabClickWaveLTR 0.7s ease-out 1, tabOrbitCW 2.2s ease-in-out infinite; }
     .tab-btn.wave-burst-rtl { animation: tabClickWaveRTL 0.7s ease-out 1, tabOrbitCW 2.2s ease-in-out infinite; }
 
-    .panel { position: relative; display: none; margin-top: 16px; padding-top: 10px; border-radius: 18px; overflow: hidden; }
+    .panel { position: relative; display: none; margin-top: 14px; padding-top: 8px; border-radius: 18px; overflow: hidden; }
     .panel.active { display: block; }
     .panel.active::before {
-      content: ""; position: relative; display: block; height: 3px; width: 100%; margin-bottom: 12px;
+      content: ""; position: relative; display: block; height: 3px; width: 100%; margin-bottom: 10px;
       border-radius: 999px; background: rgba(56, 189, 248, 0.14); box-shadow: 0 0 10px rgba(var(--glow-rgb), 0.22);
     }
     .panel.active::after {
-      content: ""; position: absolute; top: 10px; left: 0; width: 44%; height: 3px; border-radius: 999px;
+      content: ""; position: absolute; top: 8px; left: 0; width: 44%; height: 3px; border-radius: 999px;
       background: linear-gradient(90deg, transparent, var(--light-blue), var(--cyan), #e0f2fe, transparent);
       box-shadow: 0 0 12px rgba(var(--glow-rgb), 0.85); pointer-events: none; animation: cyanRunner 2.8s ease-in-out infinite;
     }
@@ -318,46 +374,75 @@
       background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.9), transparent); pointer-events: none; animation: cyanRunner 3.8s linear infinite;
     }
 
-    /* Rhythm Mini-Game Styles */
-    .game-shell { padding: 12px; display: grid; gap: 10px; }
+    /* Rhythm Game Styles */
+    .game-shell { padding: 10px; display: grid; gap: 8px; }
     .game-top-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .game-title-wrap { display: flex; flex-direction: column; gap: 2px; }
-    .game-title { font-weight: 850; font-size: 0.96rem; letter-spacing: 0.02em; color: #f0f9ff; }
+    .game-title-wrap { display: flex; flex-direction: column; gap: 1px; }
+    .game-title { font-weight: 900; font-size: 0.96rem; letter-spacing: 0.08em; color: #f8fafc; text-transform: uppercase; }
     .game-sub { font-size: 0.72rem; color: var(--muted); }
     .game-hud { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
     .game-stat {
-      background: rgba(0, 0, 0, 0.34); border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 11px; padding: 6px 8px; text-align: center;
+      background: rgba(0, 0, 0, 0.38); border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px; padding: 5px 8px; text-align: center;
     }
-    .game-stat-k { font-size: 0.63rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-    .game-stat-v { font-size: 0.9rem; font-weight: 850; color: #e0f2fe; font-variant-numeric: tabular-nums; }
+    .game-stat-k { font-size: 0.6rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+    .game-stat-v { font-size: 0.88rem; font-weight: 900; color: #e0f2fe; font-variant-numeric: tabular-nums; }
+
     .game-stage-wrap {
       position: relative; border-radius: 14px; overflow: hidden;
-      border: 1px solid rgba(255, 255, 255, 0.16); background: #0a0d13;
+      border: 2px solid rgba(255, 255, 255, 0.22); background: #0a0d14;
     }
     .game-viewport {
+      position: relative;
       transform: scale(var(--game-zoom));
       transform-origin: center center;
       transition: transform 150ms ease-out;
       will-change: transform;
     }
-    .game-canvas { display: block; width: 100%; height: 320px; touch-action: none; user-select: none; }
+    .game-canvas { display: block; width: 100%; height: 380px; touch-action: none; user-select: none; }
+
+    /* Beat Slides-inspired top box */
     .game-waveform-bar {
       position: absolute; top: 8px; left: 8px; right: 8px; z-index: 4;
-      display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px;
-      background: rgba(11, 15, 23, 0.86); border: 1px solid rgba(255, 255, 255, 0.14);
-      backdrop-filter: blur(8px); pointer-events: none;
+      display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 4px;
+      background: rgba(10, 13, 20, 0.92); border: 2px solid #f8fafc;
+      box-shadow: 0 4px 0 #090c12; pointer-events: none;
     }
     .game-vinyl {
       width: 22px; height: 22px; border-radius: 999px; flex-shrink: 0;
-      background: radial-gradient(circle, #38bdf8 0 26%, #111827 28% 60%, #e5e7eb 63%, #111827 67% 100%);
-      border: 1px solid rgba(255,255,255,0.25);
+      background: radial-gradient(circle, #ef4444 0 26%, #111827 28% 58%, #38bdf8 61%, #111827 65% 100%);
+      border: 2px solid #f8fafc;
     }
-    .game-vinyl.spin { animation: spinDisc 1.6s linear infinite; }
+    .game-vinyl.spin { animation: spinDisc 1.4s linear infinite; }
     @keyframes spinDisc { to { transform: rotate(360deg); } }
     .game-wave-bars { flex: 1; display: flex; align-items: center; gap: 2px; height: 18px; overflow: hidden; }
-    .game-wave-bars span { flex: 1; height: 35%; border-radius: 2px; background: linear-gradient(180deg, #38bdf8, #0284c7); transition: height 0.08s ease; }
-    .game-track-tag { font-size: 0.68rem; font-weight: 800; color: #e2e8f0; white-space: nowrap; }
+    .game-wave-bars span { flex: 1; height: 35%; border-radius: 1px; background: linear-gradient(180deg, #f87171, #38bdf8); transition: height 0.07s ease; }
+    .game-track-tag { font-size: 0.68rem; font-weight: 900; color: #f8fafc; letter-spacing: 0.06em; white-space: nowrap; }
+
+    /* Integrated in-game bottom pads (Beat Slides style) */
+    .game-inside-pads {
+      position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 5;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+      pointer-events: auto;
+    }
+    .pad-btn {
+      min-height: 62px; border-radius: 6px; border: 2px solid #f8fafc; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      font-weight: 900; letter-spacing: 0.08em; touch-action: none; user-select: none;
+      transition: transform 0.06s ease, filter 0.08s ease;
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.65);
+    }
+    .pad-left {
+      background: linear-gradient(180deg, rgba(239, 68, 68, 0.88), rgba(153, 27, 27, 0.94));
+      color: #fef2f2;
+    }
+    .pad-right {
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.88), rgba(29, 78, 216, 0.94));
+      color: #f0f9ff;
+    }
+    .pad-btn.is-down { transform: translateY(3px); filter: brightness(1.35); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.65); }
+    .pad-glyph { font-size: 1.15rem; line-height: 1; }
+    .pad-label { font-size: 0.76rem; }
 
     .game-menu-wrap { position: relative; }
     .dots-btn {
@@ -379,8 +464,8 @@
     .dots-sep { height: 1px; background: rgba(255,255,255,0.1); margin: 4px 0; }
 
     .game-overlay {
-      position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; justify-content: flex-end;
-      padding: 46px 12px 12px; background: linear-gradient(180deg, rgba(6, 9, 18, 0.25) 0%, rgba(6, 9, 18, 0.88) 42%, rgba(6, 9, 18, 0.96) 100%);
+      position: absolute; inset: 0; z-index: 7; display: flex; flex-direction: column; justify-content: flex-end;
+      padding: 46px 12px 14px; background: linear-gradient(180deg, rgba(6, 9, 18, 0.25) 0%, rgba(6, 9, 18, 0.9) 40%, rgba(6, 9, 18, 0.97) 100%);
       overflow-y: auto;
     }
     .game-overlay.hidden { display: none; }
@@ -399,28 +484,8 @@
     .diff-btn.active[data-diff="normal"] { color: #e0f2fe; border-color: #38bdf8; background: rgba(56, 189, 248, 0.28); }
     .diff-btn.active[data-diff="hard"] { color: #fce7f3; border-color: #f472b6; background: rgba(236, 72, 153, 0.32); }
 
-    .load-progress { height: 6px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; margin-top: 6px; }
-    .load-progress > span { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #38bdf8, #4ade80); transition: width 0.2s ease; }
-
-    .game-touch-pads { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .pad-btn {
-      min-height: 76px; border-radius: 16px; border: 2px solid transparent; cursor: pointer;
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-      font-weight: 900; touch-action: none; user-select: none; transition: transform 0.07s ease, filter 0.1s ease;
-    }
-    .pad-left {
-      background: linear-gradient(160deg, rgba(236, 72, 153, 0.32), rgba(131, 24, 67, 0.55));
-      border-color: rgba(244, 114, 182, 0.78); color: #fbcfe8;
-      box-shadow: 0 0 18px rgba(236, 72, 153, 0.28);
-    }
-    .pad-right {
-      background: linear-gradient(160deg, rgba(56, 189, 248, 0.32), rgba(29, 78, 216, 0.55));
-      border-color: rgba(56, 189, 248, 0.78); color: #e0f2fe;
-      box-shadow: 0 0 18px rgba(56, 189, 248, 0.28);
-    }
-    .pad-btn.is-down { transform: scale(0.95); filter: brightness(1.38); }
-    .pad-arrow { font-size: 1.35rem; line-height: 1; }
-    .pad-label { font-size: 0.74rem; letter-spacing: 0.06em; }
+    .load-progress { height: 6px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; margin-top: 4px; }
+    .load-progress > span { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #ef4444, #38bdf8); transition: width 0.2s ease; }
 
     .game-subtabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .game-subtab-btn {
@@ -593,14 +658,14 @@
 <body>
   <div id="topLoader" class="top-loader loading" role="status" aria-live="polite">
     <span class="top-loader-dot"></span>
-    <span id="topLoaderText">Loading background…</span>
+    <span id="topLoaderText">Loading background...</span>
   </div>
 
   <div class="bg-video-wrap" id="bgWrap" aria-hidden="true"><img id="bgGif" src="/bg.gif" alt="" decoding="async" /></div>
   <div class="game-clean-backdrop" aria-hidden="true"></div>
   <canvas id="snowCanvas" aria-hidden="true"></canvas>
 
-  <button class="audio-fab muted" id="audioFab" type="button" aria-label="Toggle background music" aria-pressed="false" title="Drag to move · Toggle normal background music">
+  <button class="audio-fab muted" id="audioFab" type="button" aria-label="Toggle background music" aria-pressed="false" title="Drag to move · Toggle background music">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" />
       <line class="eq-bar eq-1" x1="3" y1="9" x2="3" y2="5" /><line class="eq-bar eq-2" x1="12" y1="4" x2="12" y2="1.5" />
@@ -637,19 +702,19 @@
     <section class="panel active" id="tab-links">
       <div class="links">
         <a class="link-card intro-item" data-from="left" style="--i:3" href="https://www.tiktok.com/@reachdawg?_r=1&_t=ZS-9CPPzi444NI" target="_blank" rel="noopener">
-          <div class="link-left"><span class="link-title">TikTok</span><span class="link-sub">@reachdawg</span></div><span class="open-pill">Open ↗</span>
+          <div class="link-left"><span class="link-title">TikTok</span><span class="link-sub">@reachdawg</span></div><span class="open-pill">Open</span>
         </a>
         <a class="link-card intro-item" data-from="right" style="--i:4" href="https://open.spotify.com/playlist/3ZWsvWogzRpuNRxJa8JTK2?si=VFw2L-3vQvec4XHsUtGarQ&utm_source=copy-link&pi=0Tzas8PDS9GWS" target="_blank" rel="noopener">
-          <div class="link-left"><span class="link-title">Spotify Playlist</span><span class="link-sub">in Spotify tab</span></div><span class="open-pill">Open ↗</span>
+          <div class="link-left"><span class="link-title">Spotify Playlist</span><span class="link-sub">in Spotify tab</span></div><span class="open-pill">Open</span>
         </a>
         <a class="link-card intro-item" data-from="left" style="--i:5" href="https://open.spotify.com/user/315gqh36kwm2lptts2atkyf4xexq?si=ffwpPCgUTDaTsS2LbPxU5A&utm_source=copy-link" target="_blank" rel="noopener">
-          <div class="link-left"><span class="link-title">Spotify Profile</span><span class="link-sub">Account &amp; saved playlists</span></div><span class="open-pill">Open ↗</span>
+          <div class="link-left"><span class="link-title">Spotify Profile</span><span class="link-sub">Account &amp; saved playlists</span></div><span class="open-pill">Open</span>
         </a>
         <a class="link-card intro-item" data-from="right" style="--i:6" href="https://www.facebook.com/share/1BiE3HK18m/?mibextid=wwXIfr" target="_blank" rel="noopener">
-          <div class="link-left"><span class="link-title">Facebook</span><span class="link-sub">Profile</span></div><span class="open-pill">Open ↗</span>
+          <div class="link-left"><span class="link-title">Facebook</span><span class="link-sub">Profile</span></div><span class="open-pill">Open</span>
         </a>
         <a class="link-card intro-item" data-from="up" style="--i:7" href="https://www.roblox.com/users/7534677673/profile" target="_blank" rel="noopener">
-          <div class="link-left"><span class="link-title">Roblox</span><span class="link-sub">ID 7534677673</span></div><span class="open-pill">Open ↗</span>
+          <div class="link-left"><span class="link-title">Roblox</span><span class="link-sub">ID 7534677673</span></div><span class="open-pill">Open</span>
         </a>
       </div>
       <div class="tiktok-wrap" id="tiktokEmbedWrap">
@@ -662,7 +727,7 @@
         <iframe id="spotifyIframe" style="border-radius:12px" src="https://open.spotify.com/embed/playlist/3ZWsvWogzRpuNRxJa8JTK2?utm_source=generator&theme=0" width="100%" height="352" frameborder="0" allowfullscreen="" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
       </div>
       <div class="spotify-profile-row intro-item" data-from="up" style="--i:1">
-        <a class="btn" href="https://open.spotify.com/user/315gqh36kwm2lptts2atkyf4xexq?si=ffwpPCgUTDaTsS2LbPxU5A&utm_source=copy-link" target="_blank" rel="noopener">Open Spotify Profile ↗</a>
+        <a class="btn" href="https://open.spotify.com/user/315gqh36kwm2lptts2atkyf4xexq?si=ffwpPCgUTDaTsS2LbPxU5A&utm_source=copy-link" target="_blank" rel="noopener">Open Spotify Profile</a>
       </div>
     </section>
 
@@ -670,8 +735,8 @@
       <div class="tab-box game-shell intro-item" data-from="up" style="--i:0">
         <div class="game-top-bar">
           <div class="game-title-wrap">
-            <div class="game-title">SHOULDERS TO BEAT</div>
-            <div class="game-sub" id="gameStatusLine">Pick a track &amp; difficulty · Starting pauses normal song</div>
+            <div class="game-title">BEAT SLICES</div>
+            <div class="game-sub" id="gameStatusLine">Upload MP3/audio into public/gamemusic or load local file</div>
           </div>
           <div style="display:flex; gap:6px; align-items:center;">
             <button class="btn" id="gamePauseBtn" type="button" style="padding:6px 10px; font-size:0.74rem;" disabled>Pause</button>
@@ -680,7 +745,7 @@
               <div class="dots-menu" id="gameDotsMenu" role="menu">
                 <button class="dots-item" type="button" data-gaction="fullscreen"><span>Fullscreen</span><span id="gFsState">Off</span></button>
                 <button class="dots-item" type="button" data-gaction="zoom"><span>Zoom / Scale</span><span id="gZoomState">100%</span></button>
-                <button class="dots-item" type="button" data-gaction="audio"><span>In-Game Music</span><span id="gAudioState">On</span></button>
+                <button class="dots-item" type="button" data-gaction="audio"><span>Game Music</span><span id="gAudioState">On</span></button>
                 <div class="dots-sep"></div>
                 <button class="dots-item" type="button" data-gaction="menu"><span>Exit to Menu</span><span>Esc</span></button>
               </div>
@@ -691,7 +756,7 @@
         <div class="game-hud">
           <div class="game-stat"><div class="game-stat-k">Score</div><div class="game-stat-v" id="gScore">0</div></div>
           <div class="game-stat"><div class="game-stat-k">Combo</div><div class="game-stat-v" id="gCombo">0x</div></div>
-          <div class="game-stat"><div class="game-stat-k">Fever</div><div class="game-stat-v" id="gFever">0%</div></div>
+          <div class="game-stat"><div class="game-stat-k">Time</div><div class="game-stat-v" id="gTime">0:00</div></div>
           <div class="game-stat"><div class="game-stat-k">Acc</div><div class="game-stat-v" id="gAcc">100%</div></div>
         </div>
 
@@ -700,15 +765,26 @@
             <div class="game-waveform-bar">
               <div class="game-vinyl" id="gVinyl"></div>
               <div class="game-wave-bars" id="gWaveBars" aria-hidden="true"></div>
-              <div class="game-track-tag" id="gTrackTag">SONG</div>
+              <div class="game-track-tag" id="gTrackTag">NO SONG</div>
             </div>
 
-            <canvas id="gameCanvas" class="game-canvas" width="520" height="320"></canvas>
+            <canvas id="gameCanvas" class="game-canvas" width="560" height="440"></canvas>
+
+            <div class="game-inside-pads" id="gameInsidePads">
+              <button class="pad-btn pad-left" id="padLeft" type="button" aria-label="Left Red Saber">
+                <span class="pad-glyph">◄</span>
+                <span class="pad-label">RED · A</span>
+              </button>
+              <button class="pad-btn pad-right" id="padRight" type="button" aria-label="Right Blue Saber">
+                <span class="pad-label">BLUE · D</span>
+                <span class="pad-glyph">►</span>
+              </button>
+            </div>
 
             <div class="game-overlay" id="gameOverlay">
               <div class="game-picker-grid">
                 <div>
-                  <div class="game-field-label">Music / Playlist</div>
+                  <div class="game-field-label">public/gamemusic Playlist</div>
                   <select class="game-select" id="gTrackSelect"></select>
                 </div>
                 <div>
@@ -725,38 +801,22 @@
                 </div>
                 <div id="gResultSummary" class="link-sub" style="display:none; color:#86efac; font-weight:750;"></div>
                 <div class="load-progress"><span id="gLoadBar"></span></div>
-                <button class="btn" id="gStartBtn" type="button" style="padding:11px; font-size:0.92rem;">▶ Load &amp; Start</button>
+                <button class="btn" id="gStartBtn" type="button" style="padding:11px; font-size:0.92rem;">Load Full Song &amp; Start</button>
               </div>
             </div>
           </div>
         </div>
 
-        <div class="game-touch-pads">
-          <button class="pad-btn pad-left" id="padLeft" type="button" aria-label="Left Shoulder Beat">
-            <span class="pad-arrow">⬅</span>
-            <span class="pad-label">LEFT · A</span>
-          </button>
-          <button class="pad-btn pad-right" id="padRight" type="button" aria-label="Right Shoulder Beat">
-            <span class="pad-arrow">➡</span>
-            <span class="pad-label">RIGHT · D</span>
-          </button>
-        </div>
-
         <div class="game-subtabs">
-          <button class="game-subtab-btn active" data-gsub="playlist" type="button">🎵 Playlist &amp; Add Beats</button>
-          <button class="game-subtab-btn" data-gsub="board" type="button">🏅 Rhythm Leaderboard</button>
+          <button class="game-subtab-btn active" data-gsub="playlist" type="button">gamemusic Folder &amp; File</button>
+          <button class="game-subtab-btn" data-gsub="board" type="button">Leaderboard</button>
         </div>
 
         <div id="gSubPlaylist" class="receipt-card" style="margin-top:0; display:grid; gap:8px;">
           <div id="gPlaylistList" style="display:grid; gap:6px;"></div>
-          <div style="display:grid; grid-template-columns: 1.2fr 0.7fr auto; gap:6px;">
-            <input class="game-name-input" id="gCustomTitle" type="text" maxlength="32" placeholder="Beat title..." style="padding:7px 9px; font-size:0.78rem;" />
-            <input class="game-name-input" id="gCustomBpm" type="number" min="70" max="200" value="128" placeholder="BPM" style="padding:7px 9px; font-size:0.78rem;" />
-            <button class="btn" id="gAddSynthBtn" type="button" style="padding:7px 10px; font-size:0.76rem;">+ Beat</button>
-          </div>
-          <label class="btn" style="text-align:center; font-size:0.76rem; padding:7px 10px;">
-            📁 Load Local MP3 / WAV / OGG
-            <input id="gAudioFileInput" type="file" accept="audio/*" style="display:none;" />
+          <label class="btn" style="text-align:center; font-size:0.78rem; padding:9px 10px;">
+            Load Local Audio / MP4 / MP3 / WAV / OGG
+            <input id="gAudioFileInput" type="file" accept="audio/*,video/mp4,.mp3,.wav,.ogg,.m4a,.aac,.flac" style="display:none;" />
           </label>
         </div>
 
@@ -765,14 +825,14 @@
             <span style="font-weight:750; font-size:0.82rem;">Top Scores (Track + Mode)</span>
             <button class="btn" id="gRefreshBoardBtn" type="button" style="padding:4px 9px; font-size:0.7rem;">Refresh</button>
           </div>
-          <div id="gBoardList"><div class="link-sub">Loading…</div></div>
+          <div id="gBoardList"><div class="link-sub">Loading...</div></div>
         </div>
       </div>
     </section>
 
     <section class="panel" id="tab-somluy">
       <div class="tab-box intro-item" data-from="left" style="--i:0; padding:12px; margin-bottom:10px;">
-        <div class="label" id="amountLabel">Som Luy 🥺 — KHQR ($1 = 4,000៛)</div>
+        <div class="label" id="amountLabel">Som Luy — KHQR ($1 = 4,000៛)</div>
         <div class="currency-toggle" role="group" aria-label="Currency">
           <button class="curr-btn active" data-curr="USD" type="button">USD ($)</button>
           <button class="curr-btn" data-curr="KHR" type="button">KHR (៛)</button>
@@ -813,7 +873,7 @@
         <button class="btn-ok" id="downloadQrBtn" type="button">Save KHQR Image</button>
       </div>
       <div class="thanks-box" id="thanksBox">
-        <div class="thanks-title">Thanks for Luy😳, Gamsahabnida!</div>
+        <div class="thanks-title">Thanks for Luy, Gamsahabnida!</div>
         <div class="link-sub" id="thanksDetail" style="margin-top:6px;">Donation received.</div>
         <div class="receipt-card">
           <div class="receipt-row"><span class="receipt-key">Recipient</span><span class="receipt-val" id="rcptMerchant">ReachDawg</span></div>
@@ -834,7 +894,7 @@
     <section class="panel" id="tab-leaderboard">
       <div class="tab-box intro-item" data-from="up" style="--i:0; padding:14px;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-          <div style="font-weight:700; font-size:0.95rem;">🏆 Global Som Luy Leaderboard</div>
+          <div style="font-weight:700; font-size:0.95rem;">Global Som Luy Leaderboard</div>
           <button class="btn" id="refreshLbBtn" type="button" style="padding:5px 10px; font-size:0.74rem;">Refresh</button>
         </div>
         <div class="lb-range-tabs" role="tablist" aria-label="Leaderboard timeframe">
@@ -852,7 +912,7 @@
           <div class="receipt-row"><span class="receipt-key">Devices</span><span class="receipt-val" id="lbDevices">—</span></div>
         </div>
         <div id="lbList" class="receipt-card" style="margin-top:0;">
-          <div class="link-sub" style="text-align:center;">Loading leaderboard…</div>
+          <div class="link-sub" style="text-align:center;">Loading leaderboard...</div>
         </div>
       </div>
     </section>
@@ -878,20 +938,22 @@
 
         <div class="receipt-card" style="margin-top:0;">
           <div class="receipt-row"><span class="receipt-key">Hour</span><span class="receipt-val" id="liveHour">--:--:--</span></div>
-          <div class="receipt-row"><span class="receipt-key">Updated</span><span class="receipt-val" id="botLastUpdated">Syncing…</span></div>
+          <div class="receipt-row"><span class="receipt-key">Updated</span><span class="receipt-val" id="botLastUpdated">Syncing...</span></div>
           <div class="receipt-row"><span class="receipt-key">Ping</span><span class="receipt-val" id="botPing"><span class="skeleton-line"></span></span></div>
           <div class="receipt-row"><span class="receipt-key">Bot Uptime</span><span class="receipt-val" id="botUptime">00:00:00</span></div>
           <div class="receipt-row"><span class="receipt-key">VC Timer</span><span class="receipt-val" id="botVcTimer">Not in VC</span></div>
         </div>
         <div style="margin-top:10px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
           <span class="link-sub">ID: <code>1058688233782902846</code></span>
-          <a class="btn" href="https://discord.com/users/1058688233782902846" target="_blank" rel="noopener" style="padding:6px 11px; font-size:0.76rem;">Profile ↗</a>
+          <a class="btn" href="https://discord.com/users/1058688233782902846" target="_blank" rel="noopener" style="padding:6px 11px; font-size:0.76rem;">Profile</a>
         </div>
       </div>
     </section>
 
-    <audio id="bgm" src="/song.mp3" loop playsinline preload="none"></audio>
-    <audio id="gameAudio" playsinline preload="none"></audio>
+    <!-- Separate background music (NOT game music) -->
+    <audio id="bgm" src="/bgm.mp3" loop playsinline preload="none"></audio>
+    <!-- Game music loaded from public/gamemusic/... or local file -->
+    <audio id="gameAudio" playsinline preload="auto"></audio>
   </main>
 
   <div class="lightbox" id="lightbox" aria-hidden="true"><img src="/avatar.jpg" alt="ReachDawg full profile picture" /></div>
@@ -900,45 +962,31 @@
     const DISCORD_HANDLE = "reachdawg";
     const VC_LABEL_OVERRIDES = { "1409163859939557429": "Chill Zone" };
     const FX_RATE = 4000;
+    const GAMEMUSIC_DIR = "/public/gamemusic";
+
+    // Purge old hardcoded/saved rhythm tracks & boards that ruined the user's setup
+    try {
+      localStorage.removeItem("reachdawg_rhythm_playlist_v1");
+      localStorage.removeItem("reachdawg_rhythm_board_v1");
+    } catch {}
 
     function titleFromFilePath(filePath, fallback = "Untitled Track") {
       const raw = String(filePath || "").trim();
       if (!raw) return fallback;
-
-      const cleanPath = raw
-        .split(/[?#]/)[0]
-        .replace(/^\/?public\//i, "")
-        .replace(/^\/+/, "");
-
-      const parts = cleanPath.split("/").filter(Boolean);
+      const clean = raw.split(/[?#]/)[0].replace(/^\/?public\/gamemusic\//i, "").replace(/^\/?public\//i, "").replace(/^\/+/, "");
+      const parts = clean.split("/").filter(Boolean);
       if (!parts.length) return fallback;
-
-      const fileName = parts[parts.length - 1].replace(/\.(mp3|wav|ogg|m4a|flac|aac)$/i, "");
-      const folderName = parts.length > 1 ? parts[parts.length - 2] : "";
-
-      const prettify = (s) =>
-        s
-          .replace(/[-_]+/g, " ")
-          .replace(/\s+/g, " ")
-          .trim()
-          .replace(/\b\w/g, (ch) => ch.toUpperCase());
-
-      const prettyTitle = prettify(fileName) || fallback;
-      const prettyFolder = folderName && !/^(audio|music|songs|tracks|files)$/i.test(folderName)
-        ? prettify(folderName)
-        : "";
-
-      return prettyFolder ? `${prettyTitle} · ${prettyFolder}` : prettyTitle;
+      const fileName = parts[parts.length - 1].replace(/\.(mp3|wav|ogg|m4a|flac|aac|mp4)$/i, "");
+      return fileName.replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim().replace(/\b\w/g, (ch) => ch.toUpperCase()) || fallback;
     }
 
-    function trackFromPublicFile(filePath, bpm = 120, idPrefix = "pub") {
-      const normalizedUrl = "/" + String(filePath || "").replace(/^\/?public\//i, "").replace(/^\/+/, "");
+    function trackFromGameMusicFile(filePath, idPrefix = "gm") {
+      const clean = String(filePath || "").replace(/^\/?public\//i, "").replace(/^\/+/, "");
+      const url = "/" + clean;
       return {
-        id: `${idPrefix}-${normalizedUrl.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+        id: `${idPrefix}-${url.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
         title: titleFromFilePath(filePath),
-        sourcePath: filePath,
-        url: normalizedUrl,
-        bpm,
+        url,
         kind: "audio"
       };
     }
@@ -967,7 +1015,7 @@
     const topLoaderText = document.getElementById("topLoaderText");
     let toastHideTimer = null;
 
-    function showTopLoader(message = "Loading…", mode = "loading", durationMs = 1700) {
+    function showTopLoader(message = "Loading...", mode = "loading", durationMs = 1700) {
       clearTimeout(toastHideTimer);
       topLoaderText.textContent = message;
       topLoader.classList.remove("loading", "loaded", "error");
@@ -976,7 +1024,7 @@
         toastHideTimer = setTimeout(() => topLoader.classList.remove("show"), durationMs);
       }
     }
-    showTopLoader("Loading background…", "loading", 0);
+    showTopLoader("Loading background...", "loading", 0);
 
     function pulseTouchTarget(el) {
       if (!el || !el.classList) return;
@@ -989,10 +1037,10 @@
       const target = e.target.closest("button, a, input, .link-card, .tab-btn, .preset, .avatar-btn, .audio-fab, .fx-btn");
       if (!target) return;
       pulseTouchTarget(target);
-      if (target.id === "genBtn" && !target.disabled) showTopLoader("Generating KHQR…", "loading", 0);
-      else if (target.id === "downloadQrBtn") showTopLoader("Saving KHQR…", "loading", 0);
+      if (target.id === "genBtn" && !target.disabled) showTopLoader("Generating KHQR...", "loading", 0);
+      else if (target.id === "downloadQrBtn") showTopLoader("Saving KHQR...", "loading", 0);
       else if (target.classList.contains("preset")) showTopLoader(`Selected ${target.textContent.trim()}`, "loaded", 950);
-      else if (target.classList.contains("link-card")) showTopLoader(`Opening ${target.querySelector(".link-title")?.textContent || "link"} ↗`, "loaded", 1200);
+      else if (target.classList.contains("link-card")) showTopLoader(`Opening ${target.querySelector(".link-title")?.textContent || "link"}`, "loaded", 1200);
     }, { passive: true });
 
     function enableIntro() { document.documentElement.classList.add("intro-ready"); }
@@ -1014,18 +1062,18 @@
     }
     syncBgUi();
 
-    function markBgReady(label = "Loaded ✅") {
-      if (bgReady && label === "Loaded ✅") return;
+    function markBgReady(label = "Loaded") {
+      if (bgReady && label === "Loaded") return;
       bgReady = true;
       showTopLoader(label, "loaded", 1800);
     }
     if (!bgEnabled) {
-      markBgReady("BG off · Ready ✅");
+      markBgReady("BG off · Ready");
     } else if (bgGifEl.complete && bgGifEl.naturalWidth > 0) {
-      (bgGifEl.decode ? bgGifEl.decode().catch(() => {}) : Promise.resolve()).then(() => markBgReady("Loaded ✅"));
+      (bgGifEl.decode ? bgGifEl.decode().catch(() => {}) : Promise.resolve()).then(() => markBgReady("Loaded"));
     } else {
-      bgGifEl.addEventListener("load", () => (bgGifEl.decode ? bgGifEl.decode().catch(() => {}) : Promise.resolve()).then(() => markBgReady("Loaded ✅")), { once: true });
-      bgGifEl.addEventListener("error", () => { bgReady = true; showTopLoader("BG failed · Red alert", "error", 2200); }, { once: true });
+      bgGifEl.addEventListener("load", () => (bgGifEl.decode ? bgGifEl.decode().catch(() => {}) : Promise.resolve()).then(() => markBgReady("Loaded")), { once: true });
+      bgGifEl.addEventListener("error", () => { bgReady = true; showTopLoader("BG failed", "error", 2200); }, { once: true });
     }
 
     bgToggleBtn.addEventListener("click", () => {
@@ -1050,7 +1098,7 @@
       localStorage.setItem(THEME_KEY, currentTheme);
       applyTheme();
       playPopSound(600);
-      showTopLoader(`Switched to ${currentTheme === "mint" ? "Mint" : "Cyan"} ✨`, "loaded", 1400);
+      showTopLoader(`Switched to ${currentTheme === "mint" ? "Mint" : "Cyan"}`, "loaded", 1400);
     });
 
     const SNOW_KEY = "reachdawg_snow_enabled";
@@ -1069,7 +1117,7 @@
       localStorage.setItem(SNOW_KEY, snowEnabled ? "1" : "0");
       syncFxButtons();
       playPopSound(520);
-      showTopLoader(snowEnabled ? "Snow enabled ❄️" : "Snow paused", snowEnabled ? "loaded" : "error", 1200);
+      showTopLoader(snowEnabled ? "Snow enabled" : "Snow paused", snowEnabled ? "loaded" : "error", 1200);
       window.dispatchEvent(new Event("reachdawg:snowchange"));
     });
 
@@ -1105,7 +1153,7 @@
         osc.frequency.setValueAtTime(pitch * 0.78, t);
         osc.frequency.exponentialRampToValueAtTime(pitch * 1.55, t + 0.06);
         gain.gain.setValueAtTime(0.002, t);
-        gain.gain.exponentialRampToValueAtTime(0.28, t + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.24, t + 0.012);
         gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
         osc.connect(gain);
         gain.connect(popCtx.destination);
@@ -1116,18 +1164,17 @@
 
     document.querySelectorAll("#tab-links .link-card").forEach((el) => el.addEventListener("click", () => playPopSound(620)));
 
-    // Audio routing: normal #bgm outside active game, #gameAudio inside active game
+    // Separate background music (#bgm) vs game music (#gameAudio)
     const bgm = document.getElementById("bgm");
     const gameAudio = document.getElementById("gameAudio");
     const audioFab = document.getElementById("audioFab");
     let normalMusicEnabled = false;
     let inGameSession = false;
     let gameMusicPreference = true;
-    let gameAudioKind = "none"; // "none" | "audio" | "synth"
 
     function syncAudioUi() {
       const normalPlaying = !bgm.paused && !bgm.muted;
-      const gamePlaying = inGameSession && gameMusicPreference && (gameAudioKind === "synth" || (!gameAudio.paused && !gameAudio.muted));
+      const gamePlaying = inGameSession && gameMusicPreference && !gameAudio.paused && !gameAudio.muted;
       const isPlaying = normalPlaying || gamePlaying;
       audioFab.classList.toggle("playing", isPlaying);
       audioFab.classList.toggle("muted", !isPlaying);
@@ -1141,23 +1188,16 @@
       const onSpotify = activeTabName === "music";
 
       if (inGameSession && gameMusicPreference && !hidden) {
-        // Stop normal song completely while in-game music is active
         if (!bgm.paused) bgm.pause();
         bgm.muted = true;
-
-        if (gameAudioKind === "audio" && gameAudio.src) {
+        if (gameAudio.src) {
           gameAudio.muted = false;
           gameAudio.play().then(syncAudioUi).catch(() => syncAudioUi());
-        } else {
-          if (!gameAudio.paused) gameAudio.pause();
-          gameAudio.muted = true;
-          syncAudioUi();
         }
         if (reason) showTopLoader(reason, "loaded", 1200);
         return;
       }
 
-      // Not in an active game session: stop game audio track
       if (!gameAudio.paused) gameAudio.pause();
       gameAudio.muted = true;
 
@@ -1247,20 +1287,23 @@
     document.getElementById("refreshLbBtn").addEventListener("click", async () => {
       playPopSound(600);
       await loadLeaderboard(currentLbRange);
-      showTopLoader("Leaderboard updated ✅", "loaded", 1200);
+      showTopLoader("Leaderboard updated", "loaded", 1200);
     });
 
     const tabsBar = document.getElementById("tabsBar");
     const tabButtons = Array.from(document.querySelectorAll(".tab-btn"));
     let prevTabIndex = Math.max(0, tabButtons.findIndex((b) => b.classList.contains("active")));
     let activeTabName = tabButtons[prevTabIndex]?.dataset.tab || "links";
+    const mainCard = document.getElementById("mainCard");
 
     tabButtons.forEach((btn, idx) => {
       btn.addEventListener("click", () => {
         const targetTab = btn.dataset.tab;
         if (targetTab === activeTabName) return;
         activeTabName = targetTab;
-        document.body.classList.toggle("tab-game", activeTabName === "game");
+        const isGameTab = activeTabName === "game";
+        document.body.classList.toggle("tab-game", isGameTab);
+        mainCard.classList.toggle("full-game", isGameTab);
         playPopSound(490);
         const goingRight = idx >= prevTabIndex;
         prevTabIndex = idx;
@@ -1277,9 +1320,8 @@
         void targetPanel.offsetWidth;
         targetPanel.classList.add("panel-pop");
         showTopLoader(`${btn.textContent.trim()} tab`, "loaded", 950);
-        if (targetTab !== "game") {
+        if (!isGameTab) {
           inGameSession = false;
-          gameAudioKind = "none";
           syncAudioRouting();
           window.dispatchEvent(new Event("reachdawg:gamepause"));
         } else {
@@ -1307,7 +1349,7 @@
         })
         .catch(() => {});
 
-      if (bgReady) showTopLoader("Loaded ✅", "loaded", 1800);
+      if (bgReady) showTopLoader("Loaded", "loaded", 1800);
     });
 
     (() => {
@@ -1331,11 +1373,11 @@
         unlockPopCtx();
         if (inGameSession) {
           gameMusicPreference = !gameMusicPreference;
-          syncAudioRouting(gameMusicPreference ? "In-game music on ♪" : "In-game music off");
+          syncAudioRouting(gameMusicPreference ? "Game music on" : "Game music off");
           return;
         }
         normalMusicEnabled = !normalMusicEnabled;
-        syncAudioRouting(normalMusicEnabled ? "Background song playing ♪" : "Background song paused");
+        syncAudioRouting(normalMusicEnabled ? "Background music playing" : "Background music paused");
       };
       audioFab.addEventListener("pointerup", finishDrag);
       audioFab.addEventListener("pointercancel", finishDrag);
@@ -1360,7 +1402,7 @@
         for (const f of flakes) {
           f.phase += 0.02; f.x += f.vx + Math.sin(f.phase) * 0.28; f.y += f.vy;
           if (f.x < 0) f.x = w; if (f.x > w) f.x = 0;
-          const overKhqr = khqrRect && f.x >= khqrRect.left - pad && f.x <= khqrRect.right + pad && f.y >= khqrRect.top - pad && p.y <= khqrRect.bottom + pad;
+          const overKhqr = khqrRect && f.x >= khqrRect.left - pad && f.x <= khqrRect.right + pad && f.y >= khqrRect.top - pad && f.y <= khqrRect.bottom + pad;
           let landed = false;
           if (!overKhqr && Math.random() < 0.035) {
             for (const rect of targets) { if (f.x >= rect.left + 4 && f.x <= rect.right - 4 && Math.abs(f.y - rect.top) <= 3.5 && piles.length < 260) { piles.push({ x: f.x, y: rect.top + 1, r: Math.min(3.6, f.r + 0.6) }); landed = true; break; } }
@@ -1375,33 +1417,16 @@
       tick();
     })();
 
-    // Shoulders to Beat Rhythm Mini-Game Engine + Path-Derived Playlist + Audio Switcher
+    // BEAT SLICES Engine — public/gamemusic playlist, full song auto-beats, red & blue lightsaber character
     (() => {
-      const STORAGE_PLAYLIST_KEY = "reachdawg_rhythm_playlist_v1";
-      const STORAGE_BOARD_KEY = "reachdawg_rhythm_board_v1";
       const STORAGE_NAME_KEY = "reachdawg_rhythm_player_name";
-      const ZOOM_LEVELS = [1, 1.15, 1.3];
-      const ACTION_COOLDOWN_MS = 320;
-
-      const DEFAULT_PLAYLIST = [
-        trackFromPublicFile("/public/song.mp3", 102, "default"),
-        { id: "neon-drift", title: "Phnom Penh Neon Beat", bpm: 124, url: "", kind: "synth" },
-        { id: "khqr-hyper", title: "Bakong Hyper Groove", bpm: 140, url: "", kind: "synth" }
-      ];
-
-      let playlist = [...DEFAULT_PLAYLIST];
-      try {
-        const saved = JSON.parse(localStorage.getItem(STORAGE_PLAYLIST_KEY) || "null");
-        if (Array.isArray(saved) && saved.length) {
-          const customOnly = saved.filter((t) => t && t.id && !DEFAULT_PLAYLIST.some((d) => d.id === t.id));
-          playlist = [...DEFAULT_PLAYLIST, ...customOnly];
-        }
-      } catch {}
+      const ZOOM_LEVELS = [1, 1.12, 1.24];
+      const ACTION_COOLDOWN_MS = 280;
 
       const DIFF_CFG = {
-        easy:   { speed: 0.56, noteGap: 1.0,  windowMs: 220, mult: 1.0 },
-        normal: { speed: 0.78, noteGap: 0.65, windowMs: 170, mult: 1.35 },
-        hard:   { speed: 1.02, noteGap: 0.42, windowMs: 130, mult: 1.8 }
+        easy:   { speed: 0.62, stepMs: 680, windowMs: 240, mult: 1.0 },
+        normal: { speed: 0.86, stepMs: 460, windowMs: 185, mult: 1.35 },
+        hard:   { speed: 1.12, stepMs: 310, windowMs: 140, mult: 1.8 }
       };
 
       const gameStage = document.getElementById("gameStage");
@@ -1426,7 +1451,7 @@
       const padLeft = document.getElementById("padLeft");
       const padRight = document.getElementById("padRight");
 
-      const waveSpans = Array.from({ length: 24 }, () => {
+      const waveSpans = Array.from({ length: 28 }, () => {
         const s = document.createElement("span");
         waveWrap.appendChild(s);
         return s;
@@ -1435,8 +1460,9 @@
       playerInput.value = localStorage.getItem(STORAGE_NAME_KEY) || "";
       playerInput.addEventListener("input", () => localStorage.setItem(STORAGE_NAME_KEY, playerInput.value.trim().slice(0, 20)));
 
+      let playlist = [];
       let selectedDiff = "normal";
-      let selectedTrackId = playlist[0].id;
+      let selectedTrackId = "";
       let zoomIndex = 0;
       let zoomRaf = false;
       let actionLockedUntil = 0;
@@ -1470,61 +1496,39 @@
           else await document.exitFullscreen();
         } catch {}
       }
+      document.addEventListener("fullscreenchange", () => { gFsState.textContent = document.fullscreenElement ? "On" : "Off"; });
 
-      document.addEventListener("fullscreenchange", () => {
-        gFsState.textContent = document.fullscreenElement ? "On" : "Off";
-      });
-
-      dotsBtn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        setDotsOpen(!dotsMenu.classList.contains("open"));
-      });
-      document.addEventListener("click", (e) => {
-        if (!dotsMenu.contains(e.target) && e.target !== dotsBtn) setDotsOpen(false);
-      });
+      dotsBtn.addEventListener("click", (e) => { e.stopPropagation(); setDotsOpen(!dotsMenu.classList.contains("open")); });
+      document.addEventListener("click", (e) => { if (!dotsMenu.contains(e.target) && e.target !== dotsBtn) setDotsOpen(false); });
 
       dotsMenu.addEventListener("click", (e) => {
         const btn = e.target.closest("[data-gaction]");
         if (!btn || !canRunAction()) return;
         const action = btn.dataset.gaction;
-        if (action === "fullscreen") {
-          toggleGameFullscreen();
-          setDotsOpen(false);
-        } else if (action === "zoom") {
-          zoomIndex = (zoomIndex + 1) % ZOOM_LEVELS.length;
-          applyGameZoom();
-        } else if (action === "audio") {
+        if (action === "fullscreen") { toggleGameFullscreen(); setDotsOpen(false); }
+        else if (action === "zoom") { zoomIndex = (zoomIndex + 1) % ZOOM_LEVELS.length; applyGameZoom(); }
+        else if (action === "audio") {
           gameMusicPreference = !gameMusicPreference;
-          syncAudioRouting(gameMusicPreference ? "In-game music on ♪" : "In-game music off");
-        } else if (action === "menu") {
-          exitToMenu();
-          setDotsOpen(false);
-        }
+          syncAudioRouting(gameMusicPreference ? "Game music on" : "Game music off");
+        } else if (action === "menu") { exitToMenu(); setDotsOpen(false); }
       });
 
-      let state = "menu"; // menu | loading | playing | paused | gameover
-      let rafId = null;
-      let songStartMs = 0;
-      let pausedAtMs = 0;
-      let lastFrameMs = 0;
-      let durationSec = 48;
-      let notes = [];
-      let popups = [];
-      let particles = [];
-      let score = 0, combo = 0, maxCombo = 0, fever = 0, hits = 0, misses = 0, shrugAnim = 0, shakeMs = 0;
-      let leftFlash = 0, rightFlash = 0;
-      let synthTimer = null, synthStep = 0;
-
       function renderPlaylistUI() {
-        trackSelect.innerHTML = playlist.map((t) => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.title)} · ${t.bpm} BPM</option>`).join("");
+        if (!playlist.length) {
+          trackSelect.innerHTML = `<option value="">No songs found in public/gamemusic (load local file)</option>`;
+          trackTag.textContent = "LOAD AUDIO";
+          document.getElementById("gPlaylistList").innerHTML = `<div class="link-sub">Put MP3 files in <code>${GAMEMUSIC_DIR}/</code> on GitHub (with <code>/api/playlist</code>) or use Load Local below.</div>`;
+          return;
+        }
+        trackSelect.innerHTML = playlist.map((t) => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.title)}</option>`).join("");
         if (!playlist.some((t) => t.id === selectedTrackId)) selectedTrackId = playlist[0].id;
         trackSelect.value = selectedTrackId;
-        const activeTrack = playlist.find((t) => t.id === selectedTrackId) || playlist[0];
-        trackTag.textContent = (activeTrack?.title || "TRACK").toUpperCase().slice(0, 18);
+        const active = playlist.find((t) => t.id === selectedTrackId) || playlist[0];
+        trackTag.textContent = active.title.toUpperCase().slice(0, 20);
 
         document.getElementById("gPlaylistList").innerHTML = playlist.map((t) => `
           <div class="playlist-item">
-            <div><strong>${escapeHtml(t.title)}</strong> <span class="link-sub">(${t.bpm} BPM · ${t.kind})</span></div>
+            <div><strong>${escapeHtml(t.title)}</strong> <span class="link-sub">(${escapeHtml(t.kind)})</span></div>
             <button class="btn" type="button" data-pick-track="${escapeHtml(t.id)}" style="padding:4px 9px; font-size:0.7rem;">Select</button>
           </div>
         `).join("");
@@ -1534,49 +1538,32 @@
             selectedTrackId = btn.dataset.pickTrack;
             trackSelect.value = selectedTrackId;
             const tr = playlist.find((x) => x.id === selectedTrackId);
-            trackTag.textContent = (tr?.title || "TRACK").toUpperCase().slice(0, 18);
+            trackTag.textContent = (tr?.title || "TRACK").toUpperCase().slice(0, 20);
             showTopLoader(`Picked ${tr?.title || "track"}`, "loaded", 1100);
           });
         });
       }
-      renderPlaylistUI();
 
-      async function loadServerPlaylist() {
+      async function loadGameMusicFolder() {
         try {
           const res = await fetch("/api/playlist", { cache: "no-store" });
-          if (!res.ok) return;
-          const data = await res.json();
-          const files = Array.isArray(data?.files) ? data.files : Array.isArray(data) ? data : [];
-          if (!files.length) return;
-
-          const mapped = files.map((item, idx) => {
-            if (typeof item === "string") return trackFromPublicFile(item, 120, `srv-${idx}`);
-            const path = item.path || item.url || "";
-            return {
-              ...trackFromPublicFile(path, Number(item.bpm) || 120, `srv-${idx}`),
-              id: item.id || `srv-${idx}`,
-              title: item.title || titleFromFilePath(path),
-              bpm: Number(item.bpm) || 120
-            };
-          });
-
-          const existingUrls = new Set(playlist.map((t) => t.url).filter(Boolean));
-          for (const track of mapped) {
-            if (track.url && !existingUrls.has(track.url)) {
-              playlist.unshift(track);
-              existingUrls.add(track.url);
-            }
+          if (res.ok) {
+            const data = await res.json();
+            const rawFiles = Array.isArray(data?.files) ? data.files : Array.isArray(data) ? data : [];
+            const filtered = rawFiles
+              .map((item) => (typeof item === "string" ? item : item?.path || item?.url || ""))
+              .filter((p) => /gamemusic/i.test(p) && /\.(mp3|wav|ogg|m4a|flac|aac|mp4)$/i.test(p));
+            playlist = filtered.map((p, i) => trackFromGameMusicFile(p, `gm-${i}`));
           }
-          selectedTrackId = playlist[0].id;
-          renderPlaylistUI();
         } catch {}
+        renderPlaylistUI();
       }
-      loadServerPlaylist();
+      loadGameMusicFolder();
 
       trackSelect.addEventListener("change", () => {
         selectedTrackId = trackSelect.value;
         const tr = playlist.find((x) => x.id === selectedTrackId);
-        trackTag.textContent = (tr?.title || "TRACK").toUpperCase().slice(0, 18);
+        trackTag.textContent = (tr?.title || "TRACK").toUpperCase().slice(0, 20);
       });
 
       diffPills.querySelectorAll(".diff-btn").forEach((btn) => {
@@ -1597,91 +1584,100 @@
         });
       });
 
-      document.getElementById("gAddSynthBtn").addEventListener("click", () => {
-        const title = (document.getElementById("gCustomTitle").value || "").trim() || `Custom Beat #${playlist.length + 1}`;
-        const bpm = Math.max(70, Math.min(200, Number(document.getElementById("gCustomBpm").value) || 128));
-        const item = { id: `beat-${Date.now()}`, title, bpm, url: "", kind: "synth" };
-        playlist.push(item);
-        selectedTrackId = item.id;
-        try { localStorage.setItem(STORAGE_PLAYLIST_KEY, JSON.stringify(playlist)); } catch {}
-        document.getElementById("gCustomTitle").value = "";
-        renderPlaylistUI();
-        showTopLoader(`Added "${title}"`, "loaded", 1400);
-      });
-
+      // Accepts ANY audio/video-with-audio file (MP3, MP4, WAV, OGG, M4A, AAC, FLAC)
       document.getElementById("gAudioFileInput").addEventListener("change", (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
         const relPath = file.webkitRelativePath || file.name;
         const url = URL.createObjectURL(file);
-        const item = { id: `local-${Date.now()}`, title: titleFromFilePath(relPath), url, bpm: 122, kind: "local" };
-        playlist.push(item);
+        const item = { id: `local-${Date.now()}`, title: titleFromFilePath(relPath), url, kind: "local" };
+        playlist.unshift(item);
         selectedTrackId = item.id;
         renderPlaylistUI();
-        showTopLoader(`Loaded ${item.title} ♪`, "loaded", 1500);
+        showTopLoader(`Loaded ${item.title}`, "loaded", 1500);
       });
 
-      function buildBeatmap(bpm, diffKey, totalSec) {
+      let state = "menu";
+      let rafId = null;
+      let songStartMs = 0;
+      let pausedAtMs = 0;
+      let lastFrameMs = 0;
+      let durationSec = 60;
+      let notes = [];
+      let popups = [];
+      let particles = [];
+      let score = 0, combo = 0, maxCombo = 0, hits = 0, misses = 0, shakeMs = 0;
+      let leftFlash = 0, rightFlash = 0;
+      let leftSwing = 0, rightSwing = 0;
+
+      function formatClock(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+      }
+
+      function buildAutoBeatsFromPeaks(peaks, totalSec, diffKey) {
         const cfg = DIFF_CFG[diffKey] || DIFF_CFG.normal;
-        const beatSec = 60 / bpm;
-        const stepSec = Math.max(0.24, beatSec * cfg.noteGap);
         const out = [];
+        const bucketCount = peaks.length;
+        const stepSec = cfg.stepMs / 1000;
         let id = 1;
-        for (let t = 1.6; t < totalSec - 1.2; t += stepSec) {
-          const lane = Math.random() < 0.5 ? 0 : 1;
-          const isDouble = diffKey === "hard" && Math.random() < 0.2;
-          const isHold = diffKey !== "easy" && !isDouble && Math.random() < 0.14;
-          out.push({ id: id++, lane, timeMs: t * 1000, holdMs: isHold ? 360 : 0, hit: false, missed: false, holding: false });
-          if (isDouble) {
-            out.push({ id: id++, lane: lane === 0 ? 1 : 0, timeMs: t * 1000, holdMs: 0, hit: false, missed: false, holding: false });
+        for (let t = 1.4; t < totalSec - 0.8; t += stepSec) {
+          const idx = Math.min(bucketCount - 1, Math.floor((t / totalSec) * bucketCount));
+          const energy = peaks[idx] || 0.4;
+          const isStrong = energy > 0.62;
+          const lane = (id % 3 === 0) ? (energy > 0.5 ? 1 : 0) : (Math.random() < 0.5 ? 0 : 1);
+          out.push({ id: id++, lane, timeMs: t * 1000, hit: false, missed: false });
+          if (diffKey === "hard" && isStrong && t + 0.14 < totalSec - 0.8) {
+            out.push({ id: id++, lane: lane === 0 ? 1 : 0, timeMs: (t + 0.14) * 1000, hit: false, missed: false });
           }
         }
         return out;
       }
 
-      function startSynthBeat(bpm) {
-        stopSynthBeat();
-        const intervalMs = Math.max(140, Math.round((60 / bpm) * 500));
-        synthStep = 0;
-        synthTimer = setInterval(() => {
-          if (state !== "playing" || !gameMusicPreference || !inGameSession || document.hidden) return;
+      async function analyzeAudioFile(url, diffKey) {
+        const fallbackSec = Number.isFinite(gameAudio.duration) && gameAudio.duration > 5 ? gameAudio.duration : 90;
+        try {
           unlockPopCtx();
-          if (!popCtx) return;
-          const t = popCtx.currentTime;
-          const osc = popCtx.createOscillator();
-          const gain = popCtx.createGain();
-          const isKick = synthStep % 2 === 0;
-          osc.type = isKick ? "sine" : "triangle";
-          osc.frequency.setValueAtTime(isKick ? 130 : 280, t);
-          osc.frequency.exponentialRampToValueAtTime(isKick ? 46 : 110, t + 0.09);
-          gain.gain.setValueAtTime(0.14, t);
-          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
-          osc.connect(gain);
-          gain.connect(popCtx.destination);
-          osc.start(t);
-          osc.stop(t + 0.13);
-          synthStep++;
-        }, intervalMs);
+          const resp = await fetch(url);
+          const buf = await resp.arrayBuffer();
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          const tempCtx = new AudioCtx();
+          const decoded = await tempCtx.decodeAudioData(buf);
+          const ch = decoded.getChannelData(0);
+          const buckets = 240;
+          const block = Math.max(1, Math.floor(ch.length / buckets));
+          const peaks = [];
+          let maxP = 0.001;
+          for (let i = 0; i < buckets; i++) {
+            let sum = 0;
+            const start = i * block;
+            for (let j = 0; j < block; j += 8) sum += Math.abs(ch[start + j] || 0);
+            const avg = sum / Math.ceil(block / 8);
+            peaks.push(avg);
+            if (avg > maxP) maxP = avg;
+          }
+          const normPeaks = peaks.map((p) => p / maxP);
+          if (tempCtx.close) tempCtx.close().catch(() => {});
+          return { duration: decoded.duration || fallbackSec, notes: buildAutoBeatsFromPeaks(normPeaks, decoded.duration || fallbackSec, diffKey) };
+        } catch {
+          const fallbackPeaks = Array.from({ length: 240 }, (_, i) => 0.35 + 0.55 * Math.abs(Math.sin(i * 0.45)));
+          return { duration: fallbackSec, notes: buildAutoBeatsFromPeaks(fallbackPeaks, fallbackSec, diffKey) };
+        }
       }
 
-      function stopSynthBeat() {
-        clearInterval(synthTimer);
-        synthTimer = null;
-      }
-
-      function updateHud() {
+      function updateHud(elapsedSec = 0) {
         document.getElementById("gScore").textContent = String(score);
         document.getElementById("gCombo").textContent = `${combo}x`;
-        document.getElementById("gFever").textContent = `${Math.min(100, fever)}%`;
+        document.getElementById("gTime").textContent = `${formatClock(elapsedSec)}/${formatClock(durationSec)}`;
         const total = hits + misses;
         const acc = total > 0 ? Math.round((hits / total) * 100) : 100;
         document.getElementById("gAcc").textContent = `${acc}%`;
       }
 
       function spawnParticles(x, y, color) {
-        for (let i = 0; i < 8; i++) {
-          const ang = (Math.PI * 2 * i) / 8 + Math.random() * 0.4;
-          const spd = 1.5 + Math.random() * 3.2;
+        for (let i = 0; i < 10; i++) {
+          const ang = (Math.PI * 2 * i) / 10 + Math.random() * 0.35;
+          const spd = 1.8 + Math.random() * 3.6;
           particles.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 1, color });
         }
       }
@@ -1690,8 +1686,8 @@
         if (state !== "playing") return;
         const cfg = DIFF_CFG[selectedDiff] || DIFF_CFG.normal;
         const nowSongMs = performance.now() - songStartMs;
-        if (lane === 0) { leftFlash = 1; padLeft.classList.add("is-down"); setTimeout(() => padLeft.classList.remove("is-down"), 90); }
-        else { rightFlash = 1; padRight.classList.add("is-down"); setTimeout(() => padRight.classList.remove("is-down"), 90); }
+        if (lane === 0) { leftFlash = 1; leftSwing = 1; padLeft.classList.add("is-down"); setTimeout(() => padLeft.classList.remove("is-down"), 90); }
+        else { rightFlash = 1; rightSwing = 1; padRight.classList.add("is-down"); setTimeout(() => padRight.classList.remove("is-down"), 90); }
 
         let bestNote = null, bestDiff = Infinity;
         for (const n of notes) {
@@ -1700,30 +1696,60 @@
           if (diff <= cfg.windowMs && diff < bestDiff) { bestDiff = diff; bestNote = n; }
         }
 
-        const hitX = lane === 0 ? canvas.width * 0.34 : canvas.width * 0.66;
-        const hitY = canvas.height - 96;
+        const hitX = lane === 0 ? canvas.width * 0.33 : canvas.width * 0.67;
+        const hitY = canvas.height - 155;
 
         if (bestNote) {
           bestNote.hit = true;
-          const isPerfect = bestDiff <= cfg.windowMs * 0.48;
+          const isPerfect = bestDiff <= cfg.windowMs * 0.45;
           combo++;
           maxCombo = Math.max(maxCombo, combo);
           hits++;
-          fever = Math.min(100, fever + (isPerfect ? 12 : 7));
-          const feverMult = fever >= 100 ? 2 : 1;
-          const pts = Math.round((isPerfect ? 120 : 75) * (1 + Math.min(3, Math.floor(combo / 10) * 0.25)) * cfg.mult * feverMult);
-          score += pts;
-          shrugAnim = 1;
-          spawnParticles(hitX, hitY, lane === 0 ? "#f472b6" : "#38bdf8");
-          popups.push({ x: hitX, y: hitY - 12, text: isPerfect ? "PERFECT!" : "GREAT", color: isPerfect ? "#4ade80" : "#7dd3fc", life: 1 });
-          playPopSound(isPerfect ? 820 : 640);
+          score += Math.round((isPerfect ? 120 : 80) * (1 + Math.min(3, Math.floor(combo / 10) * 0.25)) * cfg.mult);
+          spawnParticles(hitX, hitY, lane === 0 ? "#ef4444" : "#38bdf8");
+          popups.push({ x: hitX, y: hitY - 10, text: isPerfect ? "PERFECT!" : "SLICE!", color: isPerfect ? "#4ade80" : "#f8fafc", life: 1 });
+          playPopSound(isPerfect ? 840 : 660);
         } else {
           combo = 0;
-          fever = Math.max(0, fever - 6);
-          shakeMs = 110;
-          popups.push({ x: hitX, y: hitY - 12, text: "WHIFF", color: "#fb7185", life: 0.85 });
+          shakeMs = 100;
+          popups.push({ x: hitX, y: hitY - 10, text: "MISS", color: "#f87171", life: 0.8 });
         }
-        updateHud();
+        updateHud(nowSongMs / 1000);
+      }
+
+      function drawCharacterWithLightsabers(cx, cy) {
+        // Torso & head (pixel-inspired crisp silhouette)
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(cx - 18, cy - 16, 36, 34);
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillRect(cx - 14, cy - 42, 28, 26);
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(cx - 9, cy - 33, 5, 5);
+        ctx.fillRect(cx + 4, cy - 33, 5, 5);
+
+        // Left arm + RED lightsaber
+        ctx.save();
+        ctx.translate(cx - 20, cy - 6);
+        ctx.rotate(-0.55 - leftSwing * 1.15);
+        ctx.fillStyle = "#475569";
+        ctx.fillRect(-10, -4, 14, 8);
+        ctx.shadowColor = "#ef4444";
+        ctx.shadowBlur = 16;
+        ctx.fillStyle = "#fca5a5";
+        ctx.fillRect(-76, -3, 66, 6);
+        ctx.restore();
+
+        // Right arm + BLUE lightsaber
+        ctx.save();
+        ctx.translate(cx + 20, cy - 6);
+        ctx.rotate(0.55 + rightSwing * 1.15);
+        ctx.fillStyle = "#475569";
+        ctx.fillRect(-4, -4, 14, 8);
+        ctx.shadowColor = "#38bdf8";
+        ctx.shadowBlur = 16;
+        ctx.fillStyle = "#bae6fd";
+        ctx.fillRect(10, -3, 66, 6);
+        ctx.restore();
       }
 
       function drawGame(nowMs) {
@@ -1731,34 +1757,41 @@
         ctx.save();
         if (shakeMs > 0) ctx.translate((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6);
 
+        // Beat Slides sunset/pier horizon gradient
         const sky = ctx.createLinearGradient(0, 0, 0, h);
-        sky.addColorStop(0, "#111827");
-        sky.addColorStop(0.55, "#1e293b");
-        sky.addColorStop(1, "#090d16");
+        sky.addColorStop(0, "#1e1b4b");
+        sky.addColorStop(0.35, "#be185d");
+        sky.addColorStop(0.62, "#fb923c");
+        sky.addColorStop(1, "#0f172a");
         ctx.fillStyle = sky;
         ctx.fillRect(0, 0, w, h);
 
-        const horizonY = 86;
-        const targetY = h - 96;
-        ctx.fillStyle = "#1f2433";
+        const horizonY = 104;
+        const targetY = h - 155;
+
+        // Perspective road
+        ctx.fillStyle = "#1f2937";
         ctx.beginPath();
-        ctx.moveTo(w * 0.41, horizonY); ctx.lineTo(w * 0.59, horizonY);
-        ctx.lineTo(w * 0.96, h); ctx.lineTo(w * 0.04, h);
+        ctx.moveTo(w * 0.42, horizonY); ctx.lineTo(w * 0.58, horizonY);
+        ctx.lineTo(w * 0.94, h - 76); ctx.lineTo(w * 0.06, h - 76);
         ctx.closePath(); ctx.fill();
 
-        ctx.strokeStyle = "rgba(255,255,255,0.28)";
-        ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(w * 0.5, horizonY); ctx.lineTo(w * 0.5, h); ctx.stroke();
+        // Center divider
+        ctx.strokeStyle = "#f8fafc";
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(w * 0.5, horizonY); ctx.lineTo(w * 0.5, h - 76); ctx.stroke();
 
-        const drawPad = (lane, flash) => {
-          const x = lane === 0 ? w * 0.24 : w * 0.56;
-          const padW = w * 0.2;
-          ctx.fillStyle = lane === 0 ? (flash > 0 ? "#f472b6" : "#db2777") : (flash > 0 ? "#7dd3fc" : "#0284c7");
-          ctx.beginPath(); ctx.roundRect(x, targetY - 12, padW, 24, 6); ctx.fill();
-          ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2; ctx.stroke();
+        // Target pads (Red Left, Blue Right)
+        const drawTarget = (lane, flash) => {
+          const x = lane === 0 ? w * 0.21 : w * 0.57;
+          const bw = w * 0.22;
+          ctx.fillStyle = lane === 0 ? (flash > 0 ? "#fca5a5" : "rgba(239,68,68,0.45)") : (flash > 0 ? "#bae6fd" : "rgba(56,189,248,0.45)");
+          ctx.strokeStyle = lane === 0 ? "#ef4444" : "#38bdf8";
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.roundRect(x, targetY - 14, bw, 28, 6); ctx.fill(); ctx.stroke();
         };
-        drawPad(0, leftFlash);
-        drawPad(1, rightFlash);
+        drawTarget(0, leftFlash);
+        drawTarget(1, rightFlash);
 
         const nowSongMs = state === "playing" ? (nowMs - songStartMs) : 0;
         const cfg = DIFF_CFG[selectedDiff] || DIFF_CFG.normal;
@@ -1768,39 +1801,38 @@
           if (n.hit || n.missed) continue;
           const dt = n.timeMs - nowSongMs;
           if (dt < -cfg.windowMs) {
-            n.missed = true; combo = 0; fever = Math.max(0, fever - 10); misses++;
-            popups.push({ x: n.lane === 0 ? w * 0.34 : w * 0.66, y: targetY, text: "MISS", color: "#f87171", life: 0.9 });
-            updateHud(); continue;
+            n.missed = true; combo = 0; misses++;
+            popups.push({ x: n.lane === 0 ? w * 0.32 : w * 0.68, y: targetY, text: "MISS", color: "#f87171", life: 0.9 });
+            updateHud(nowSongMs / 1000); continue;
           }
           if (dt > lookaheadMs) continue;
           const p = Math.max(0, Math.min(1.12, 1 - dt / lookaheadMs));
           const y = horizonY + (targetY - horizonY) * (p * p);
-          const scale = 0.26 + p * 0.74;
-          const centerX = w * 0.5 + (n.lane === 0 ? -1 : 1) * (24 + p * 86);
-          const bw = 62 * scale, bh = 18 * scale;
-          ctx.fillStyle = n.lane === 0 ? "#ec4899" : "#38bdf8";
-          ctx.beginPath(); ctx.roundRect(centerX - bw / 2, y - bh / 2, bw, bh, 5 * scale); ctx.fill();
+          const scale = 0.28 + p * 0.72;
+          const centerX = w * 0.5 + (n.lane === 0 ? -1 : 1) * (26 + p * 98);
+          const bw = 74 * scale, bh = 22 * scale;
+          ctx.fillStyle = n.lane === 0 ? "#ef4444" : "#38bdf8";
+          ctx.strokeStyle = "#f8fafc";
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.roundRect(centerX - bw / 2, y - bh / 2, bw, bh, 5 * scale); ctx.fill(); ctx.stroke();
         }
 
-        const shrugOffset = shrugAnim * -10;
-        ctx.fillStyle = "#e2e8f0";
-        ctx.beginPath(); ctx.arc(w * 0.5, h - 28 + shrugOffset, 22, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#ec4899"; ctx.fillRect(w * 0.5 - 38, h - 22 + shrugOffset, 20, 18);
-        ctx.fillStyle = "#38bdf8"; ctx.fillRect(w * 0.5 + 18, h - 22 + shrugOffset, 20, 18);
+        // Middle character holding Red & Blue lightsabers
+        drawCharacterWithLightsabers(w * 0.5, h - 122);
 
         for (let i = particles.length - 1; i >= 0; i--) {
           const pt = particles[i]; pt.x += pt.vx; pt.y += pt.vy; pt.life -= 0.05;
           if (pt.life <= 0) { particles.splice(i, 1); continue; }
           ctx.globalAlpha = pt.life; ctx.fillStyle = pt.color;
-          ctx.beginPath(); ctx.arc(pt.x, pt.y, 4, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, 4.5, 0, Math.PI * 2); ctx.fill();
         }
         ctx.globalAlpha = 1;
 
         for (let i = popups.length - 1; i >= 0; i--) {
-          const pop = popups[i]; pop.y -= 1.2; pop.life -= 0.035;
+          const pop = popups[i]; pop.y -= 1.3; pop.life -= 0.035;
           if (pop.life <= 0) { popups.splice(i, 1); continue; }
           ctx.globalAlpha = Math.max(0, pop.life);
-          ctx.font = "900 14px system-ui, sans-serif"; ctx.textAlign = "center";
+          ctx.font = "900 16px system-ui, sans-serif"; ctx.textAlign = "center";
           ctx.fillStyle = pop.color; ctx.fillText(pop.text, pop.x, pop.y);
         }
         ctx.globalAlpha = 1; ctx.restore();
@@ -1809,11 +1841,6 @@
       async function saveGameScore(finalScore, finalAcc, finalMaxCombo, trackTitle, diff) {
         const playerName = (playerInput.value || "").trim().slice(0, 20) || "guest";
         const entry = { playerName, trackId: selectedTrackId, trackTitle, difficulty: diff, score: finalScore, accuracy: finalAcc, maxCombo: finalMaxCombo, createdAt: Date.now() };
-        try {
-          const prev = JSON.parse(localStorage.getItem(STORAGE_BOARD_KEY) || "[]");
-          prev.push(entry); prev.sort((a, b) => b.score - a.score);
-          localStorage.setItem(STORAGE_BOARD_KEY, JSON.stringify(prev.slice(0, 30)));
-        } catch {}
         try {
           await fetch("/api/game/score", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(entry) });
         } catch {}
@@ -1826,17 +1853,10 @@
           const res = await fetch(`/api/game/leaderboard?trackId=${encodeURIComponent(selectedTrackId)}&difficulty=${encodeURIComponent(selectedDiff)}`, { cache: "no-store" });
           if (res.ok) { const data = await res.json(); if (Array.isArray(data.entries)) rows = data.entries; }
         } catch {}
-        if (!rows.length) {
-          try {
-            const local = JSON.parse(localStorage.getItem(STORAGE_BOARD_KEY) || "[]");
-            rows = local.filter((r) => r.trackId === selectedTrackId && r.difficulty === selectedDiff);
-            if (!rows.length) rows = local;
-          } catch {}
-        }
-        if (!rows.length) { el.innerHTML = `<div class="link-sub">No scores yet for this track/mode — be #1!</div>`; return; }
+        if (!rows.length) { el.innerHTML = `<div class="link-sub">No scores yet for this track/mode.</div>`; return; }
         el.innerHTML = rows.slice(0, 8).map((r, i) => `
           <div class="game-lb-row">
-            <div><strong>#${i + 1} ${escapeHtml(r.playerName || "guest")}</strong> <span class="link-sub">${escapeHtml(r.difficulty || "normal").toUpperCase()} · ${escapeHtml(r.trackTitle || "")}</span></div>
+            <div><strong>#${i + 1} ${escapeHtml(r.playerName || "guest")}</strong> <span class="link-sub">${escapeHtml(r.difficulty || "normal").toUpperCase()}</span></div>
             <strong style="color:#86efac;">${Number(r.score || 0).toLocaleString("en-US")}</strong>
           </div>
         `).join("");
@@ -1845,35 +1865,32 @@
       function exitToMenu() {
         state = "menu";
         inGameSession = false;
-        gameAudioKind = "none";
-        stopSynthBeat();
         cancelAnimationFrame(rafId);
         syncAudioRouting();
         vinyl.classList.remove("spin");
         pauseBtn.disabled = true;
         pauseBtn.textContent = "Pause";
         overlay.classList.remove("hidden");
-        statusLine.textContent = "Pick a track & difficulty · Starting pauses normal song";
+        statusLine.textContent = "Upload MP3/audio into public/gamemusic or load local file";
         drawGame(performance.now());
       }
 
       function finishGame() {
         state = "gameover";
         inGameSession = false;
-        gameAudioKind = "none";
-        stopSynthBeat();
+        cancelAnimationFrame(rafId);
         syncAudioRouting();
         vinyl.classList.remove("spin");
         pauseBtn.disabled = true;
         const total = hits + misses;
         const acc = total > 0 ? Math.round((hits / total) * 100) : 100;
-        const track = playlist.find((t) => t.id === selectedTrackId) || playlist[0];
-        saveGameScore(score, acc, maxCombo, track.title, selectedDiff);
+        const track = playlist.find((t) => t.id === selectedTrackId);
+        saveGameScore(score, acc, maxCombo, track?.title || "Track", selectedDiff);
         resultSummary.style.display = "block";
         resultSummary.textContent = `Finished! Score ${score.toLocaleString("en-US")} · Acc ${acc}% · Max Combo ${maxCombo}x`;
-        startBtn.textContent = "↻ Play Again";
+        startBtn.textContent = "Play Again";
         overlay.classList.remove("hidden");
-        statusLine.textContent = "Run complete · Score saved";
+        statusLine.textContent = "Full song complete";
         loadGameLeaderboard();
       }
 
@@ -1885,14 +1902,16 @@
         if (state === "playing") {
           leftFlash = Math.max(0, leftFlash - dtMs / 140);
           rightFlash = Math.max(0, rightFlash - dtMs / 140);
-          shrugAnim = Math.max(0, shrugAnim - dtMs / 180);
+          leftSwing = Math.max(0, leftSwing - dtMs / 160);
+          rightSwing = Math.max(0, rightSwing - dtMs / 160);
           shakeMs = Math.max(0, shakeMs - dtMs);
 
           const elapsedSec = (nowMs - songStartMs) / 1000;
           waveSpans.forEach((sp, i) => {
-            const amp = 25 + Math.abs(Math.sin(elapsedSec * 7 + i * 0.55)) * 70;
+            const amp = 22 + Math.abs(Math.sin(elapsedSec * 7.5 + i * 0.52)) * 74;
             sp.style.height = `${Math.round(amp)}%`;
           });
+          updateHud(elapsedSec);
           if (elapsedSec >= durationSec) { finishGame(); return; }
         }
 
@@ -1903,39 +1922,34 @@
       async function startGame() {
         if (!canRunAction()) return;
         const track = playlist.find((t) => t.id === selectedTrackId) || playlist[0];
+        if (!track || !track.url) {
+          showTopLoader("Load a song from gamemusic or local file first", "error", 2000);
+          return;
+        }
         state = "loading";
         startBtn.disabled = true;
         resultSummary.style.display = "none";
-        loadBar.style.width = "30%";
-        statusLine.textContent = `Loading ${track.title}…`;
-        trackTag.textContent = track.title.toUpperCase().slice(0, 18);
+        loadBar.style.width = "35%";
+        statusLine.textContent = `Analyzing full song: ${track.title}...`;
+        trackTag.textContent = track.title.toUpperCase().slice(0, 20);
 
-        score = 0; combo = 0; maxCombo = 0; fever = 0; hits = 0; misses = 0; shrugAnim = 0; shakeMs = 0;
+        score = 0; combo = 0; maxCombo = 0; hits = 0; misses = 0; shakeMs = 0;
         popups = []; particles = [];
-        updateHud();
 
-        durationSec = 45;
-        inGameSession = true;
-
-        // Always stop normal background song first before starting in-game music
         if (!bgm.paused) bgm.pause();
         bgm.muted = true;
+        inGameSession = true;
 
-        if (track.kind === "synth" || !track.url) {
-          gameAudioKind = "synth";
-          startSynthBeat(track.bpm);
-          syncAudioRouting();
-        } else {
-          gameAudioKind = "audio";
-          stopSynthBeat();
-          gameAudio.src = track.url;
-          gameAudio.currentTime = 0;
-          syncAudioRouting();
-          if (Number.isFinite(gameAudio.duration) && gameAudio.duration > 10) durationSec = Math.min(180, gameAudio.duration);
-        }
+        gameAudio.src = track.url;
+        gameAudio.currentTime = 0;
 
+        const analyzed = await analyzeAudioFile(track.url, selectedDiff);
+        durationSec = analyzed.duration;
+        notes = analyzed.notes;
         loadBar.style.width = "100%";
-        notes = buildBeatmap(track.bpm, selectedDiff, durationSec);
+
+        syncAudioRouting();
+        updateHud(0);
         overlay.classList.add("hidden");
         vinyl.classList.add("spin");
         pauseBtn.disabled = false;
@@ -1944,7 +1958,7 @@
         state = "playing";
         songStartMs = performance.now();
         lastFrameMs = songStartMs;
-        statusLine.textContent = `${track.title} · ${selectedDiff.toUpperCase()}`;
+        statusLine.textContent = `${track.title} · ${selectedDiff.toUpperCase()} (${formatClock(durationSec)})`;
         cancelAnimationFrame(rafId);
         rafId = requestAnimationFrame(gameLoop);
       }
@@ -1957,7 +1971,6 @@
           state = "paused";
           inGameSession = false;
           pausedAtMs = performance.now();
-          stopSynthBeat();
           syncAudioRouting();
           vinyl.classList.remove("spin");
           pauseBtn.textContent = "Resume";
@@ -1966,17 +1979,9 @@
           state = "playing";
           inGameSession = true;
           songStartMs += performance.now() - pausedAtMs;
-          const track = playlist.find((t) => t.id === selectedTrackId) || playlist[0];
-          if (track.kind === "synth" || !track.url) {
-            gameAudioKind = "synth";
-            startSynthBeat(track.bpm);
-          } else {
-            gameAudioKind = "audio";
-          }
           syncAudioRouting();
           vinyl.classList.add("spin");
           pauseBtn.textContent = "Pause";
-          statusLine.textContent = `${track.title} · ${selectedDiff.toUpperCase()}`;
           lastFrameMs = performance.now();
           rafId = requestAnimationFrame(gameLoop);
         }
@@ -1997,14 +2002,8 @@
         if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") triggerLaneHit(1);
       });
 
-      window.addEventListener("reachdawg:gamepause", () => {
-        if (state === "playing" || state === "paused") exitToMenu();
-      });
-      window.addEventListener("reachdawg:gameenter", () => {
-        applyGameZoom();
-        drawGame(performance.now());
-        loadGameLeaderboard();
-      });
+      window.addEventListener("reachdawg:gamepause", () => { if (state === "playing" || state === "paused") exitToMenu(); });
+      window.addEventListener("reachdawg:gameenter", () => { applyGameZoom(); drawGame(performance.now()); loadGameLeaderboard(); });
 
       applyGameZoom();
       drawGame(performance.now());
@@ -2026,15 +2025,7 @@
       const sec = Math.max(0, Math.floor(ms / 1000));
       if (sec < 5) return "just now";
       if (sec < 60) return `${sec}s ago`;
-      const min = Math.floor(sec / 60);
-      return `${min}m ago`;
-    }
-    function fallbackActivityIcon(kind) {
-      if (kind === "spotify" || kind === "listening") return "🎧";
-      if (kind === "streaming") return "📡";
-      if (kind === "watching") return "📺";
-      if (kind === "competing") return "🏆";
-      return "🎮";
+      return `${Math.floor(sec / 60)}m ago`;
     }
     function formatActivityTimer(act, nowMs) {
       if (!act) return "";
@@ -2045,12 +2036,7 @@
     function deduplicateActivities(data) {
       const raw = Array.isArray(data?.activities) ? data.activities : [];
       const spotifyItem = raw.find((a) => a && a.kind === "spotify");
-      const others = raw.filter((a) => {
-        if (!a) return false;
-        if (a.kind === "spotify") return false;
-        if (spotifyItem && (a.type === 2 || /^spotify$/i.test(String(a.name || "")))) return false;
-        return true;
-      });
+      const others = raw.filter((a) => a && a.kind !== "spotify" && !(spotifyItem && (a.type === 2 || /^spotify$/i.test(String(a.name || "")))));
       const merged = [];
       if (spotifyItem) merged.push(spotifyItem);
       else if (others[0]) merged.push(others[0]);
@@ -2067,14 +2053,10 @@
       container.innerHTML = list.map((act, idx) => {
         const prefix = act.kind === "spotify" ? "Spotify" : (act.prefix || "Activity");
         const title = act.kind === "spotify" ? (act.title || "Listening") : (act.name || "Activity");
-        const sub = act.kind === "spotify"
-          ? [act.state, act.album].filter(Boolean).join(" · ")
-          : [act.details, act.state].filter(Boolean).join(" · ");
+        const sub = act.kind === "spotify" ? [act.state, act.album].filter(Boolean).join(" · ") : [act.details, act.state].filter(Boolean).join(" · ");
         const timerText = formatActivityTimer(act, nowMs);
         const isCountdown = Boolean(act.endTimestamp && act.endTimestamp > nowMs);
-        const iconHtml = act.iconUrl
-          ? `<img src="${escapeHtml(act.iconUrl)}" alt="${escapeHtml(title)}" onerror="this.remove();this.parentElement.textContent='${fallbackActivityIcon(act.kind)}';" />`
-          : fallbackActivityIcon(act.kind);
+        const iconHtml = act.iconUrl ? `<img src="${escapeHtml(act.iconUrl)}" alt="${escapeHtml(title)}" onerror="this.remove();" />` : "LIVE";
         return `
           <div class="discord-activity-card" data-act-idx="${idx}">
             <div class="discord-act-icon-wrap">${iconHtml}</div>
@@ -2119,13 +2101,13 @@
     }
     document.getElementById("copyDiscordTagBtn").addEventListener("click", async () => {
       playPopSound(660);
-      try { await navigator.clipboard.writeText(DISCORD_HANDLE); showTopLoader(`Copied @${DISCORD_HANDLE} ✅`, "loaded", 1600); }
+      try { await navigator.clipboard.writeText(DISCORD_HANDLE); showTopLoader(`Copied @${DISCORD_HANDLE}`, "loaded", 1600); }
       catch { showTopLoader(`Tag: @${DISCORD_HANDLE}`, "loaded", 1800); }
     });
     function tickClockAndTimers() {
       const now = new Date(), nowMs = now.getTime();
       document.getElementById("liveHour").textContent = now.toLocaleTimeString([], { hour12: true });
-      document.getElementById("botLastUpdated").textContent = lastBotSyncAt ? formatAgo(nowMs - lastBotSyncAt) : "Syncing…";
+      document.getElementById("botLastUpdated").textContent = lastBotSyncAt ? formatAgo(nowMs - lastBotSyncAt) : "Syncing...";
       if (!latestBotStatus) return;
       activeRenderedActivities.forEach((act, idx) => {
         const badge = document.querySelector(`[data-act-timer="${idx}"]`);
@@ -2146,7 +2128,7 @@
     pollBotStatus();
     setInterval(pollBotStatus, 10000);
 
-    // Som Luy KHQR + USD/KHR unified display + donor name / anonymous / duplicate check
+    // Som Luy KHQR
     const thanksAudio = new Audio("/thanks.mp3");
     thanksAudio.preload = "auto";
     function playThanksSound() { unlockPopCtx(); thanksAudio.currentTime = 0; thanksAudio.play().catch(() => {}); }
@@ -2164,8 +2146,8 @@
 
     let selectedCurrency = "USD";
     const CURRENCY_CONFIG = {
-      USD: { prefix: "$", label: "Som Luy 🥺 — KHQR ($1 = 4,000៛)", min: "0.01", step: "0.01", placeholder: "0.01 or higher", defaultVal: "1", presets: [{ amt: "0.01", text: "$0.01" }, { amt: "0.10", text: "$0.10" }, { amt: "1", text: "$1" }, { amt: "5", text: "$5" }] },
-      KHR: { prefix: "៛", label: "Som Luy 🥺 — KHQR (4,000៛ = $1)", min: "100", step: "100", placeholder: "100 or higher", defaultVal: "4000", presets: [{ amt: "500", text: "500៛" }, { amt: "1000", text: "1,000៛" }, { amt: "4000", text: "4,000៛" }, { amt: "20000", text: "20,000៛" }] }
+      USD: { prefix: "$", label: "Som Luy — KHQR ($1 = 4,000៛)", min: "0.01", step: "0.01", placeholder: "0.01 or higher", defaultVal: "1", presets: [{ amt: "0.01", text: "$0.01" }, { amt: "0.10", text: "$0.10" }, { amt: "1", text: "$1" }, { amt: "5", text: "$5" }] },
+      KHR: { prefix: "៛", label: "Som Luy — KHQR (4,000៛ = $1)", min: "100", step: "100", placeholder: "100 or higher", defaultVal: "4000", presets: [{ amt: "500", text: "500៛" }, { amt: "1000", text: "1,000៛" }, { amt: "4000", text: "4,000៛" }, { amt: "20000", text: "20,000៛" }] }
     };
 
     function bindPresetButtons() {
@@ -2207,7 +2189,7 @@
         if (data?.exists) {
           matchedExistingName = data.name;
           const pair = formatPairFromTotals(data.totalUsd || 0, data.totalKhr || 0);
-          donorNameWarning.textContent = `⚠️ "${data.name}" is already on the leaderboard (${pair}, ${data.donationsCount} tips). If that's not you, change your name or check Anonymous — continuing will add to their total.`;
+          donorNameWarning.textContent = `"${data.name}" is already on the leaderboard (${pair}, ${data.donationsCount} tips). Change your name or check Anonymous to avoid merging.`;
           donorNameWarning.style.display = "block";
         } else { donorNameWarning.style.display = "none"; donorNameWarning.textContent = ""; }
       } catch { donorNameWarning.style.display = "none"; }
@@ -2219,9 +2201,9 @@
     noteInput.addEventListener("input", () => {
       if (noteAutoSent) return;
       const trimmed = noteInput.value.replace(/\s+/g, " ").trim();
-      preNoteStatus.textContent = trimmed ? "Typing…" : "";
+      preNoteStatus.textContent = trimmed ? "Typing..." : "";
       clearTimeout(noteSaveTimer);
-      noteSaveTimer = setTimeout(() => { if (!trimmed) { preNoteStatus.textContent = ""; return; } preNoteStatus.textContent = "Saved ✅ · sends after payment"; showTopLoader("Note saved ✅", "loaded", 1100); }, 380);
+      noteSaveTimer = setTimeout(() => { if (!trimmed) { preNoteStatus.textContent = ""; return; } preNoteStatus.textContent = "Saved · sends after payment"; showTopLoader("Note saved", "loaded", 1100); }, 380);
     });
     async function flushPendingNote(md5) {
       const thanksStatus = document.getElementById("noteStatus"), note = noteInput.value.replace(/\s+/g, " ").trim().slice(0, 140);
@@ -2245,7 +2227,7 @@
         if (left <= 0) {
           timerEl.textContent = "Expired"; timerEl.classList.add("expired"); qrBox.classList.add("is-expired");
           document.getElementById("qrMeta").textContent = "QR expired · generate a new one";
-          showTopLoader("KHQR expired (red alert)", "error", 2000);
+          showTopLoader("KHQR expired", "error", 2000);
           stopPolling(); clearInterval(countdownTimer); return;
         }
         timerEl.textContent = `${formatTimeLeft(left)} left`;
@@ -2254,7 +2236,7 @@
       tick(); countdownTimer = setInterval(tick, 1000);
     }
     function buildReceiptText(d) {
-      return ["========================================", "          LUY —  RECEIPT     ", "========================================", "Thank you for the Luy! Gamsahabnida", `Recipient : ${d.merchantName || "ReachDawg"}`, `From      : ${d.anonymous ? "Anonymous" : (d.donorName || "supporter")}`, `Amount    : ${formatPairFromAmount(d.amount, d.currency || "USD")}`, "Status    : PAID", `Reference : ${d.md5 || "-"}`, `Paid At   : ${new Date(d.paidAt || Date.now()).toLocaleString()}`, "========================================"].join("\n");
+      return ["========================================", "          LUY — RECEIPT               ", "========================================", `Recipient : ${d.merchantName || "ReachDawg"}`, `From      : ${d.anonymous ? "Anonymous" : (d.donorName || "supporter")}`, `Amount    : ${formatPairFromAmount(d.amount, d.currency || "USD")}`, "Status    : PAID", `Reference : ${d.md5 || "-"}`, `Paid At   : ${new Date(d.paidAt || Date.now()).toLocaleString()}`, "========================================"].join("\n");
     }
     function showThanks(amount, info = {}) {
       if (thanked) return; thanked = true; stopPolling(); clearInterval(countdownTimer);
@@ -2272,7 +2254,7 @@
       document.getElementById("rcptTime").textContent = new Date(merged.paidAt).toLocaleString();
       document.getElementById("noteStatus").textContent = "";
       document.getElementById("thanksBox").classList.add("active");
-      showTopLoader("Payment confirmed ✅", "loaded", 2400);
+      showTopLoader("Payment confirmed", "loaded", 2400);
       playThanksSound(); flushPendingNote(merged.md5); loadLeaderboard(currentLbRange);
     }
     async function checkPaymentStatusOnce(md5) {
@@ -2323,20 +2305,20 @@
         let blob, fileName = slipFileName;
         try { blob = await renderKhqrSlipBlob(src); } catch { blob = await (await fetch(src)).blob(); fileName = rawFileName; }
         const file = new File([blob], fileName, { type: "image/png" });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: "ReachDawg KHQR" }); showTopLoader("KHQR shared / saved ✅", "loaded", 1600); return; }
+        if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: "ReachDawg KHQR" }); showTopLoader("KHQR shared / saved", "loaded", 1600); return; }
         const url = URL.createObjectURL(blob), a = document.createElement("a"); a.href = url; a.download = fileName; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1500);
-        showTopLoader(`Saved ${fileName} ✅`, "loaded", 1600);
+        showTopLoader(`Saved ${fileName}`, "loaded", 1600);
       } catch { window.open(src, "_blank", "noopener"); showTopLoader("Opened QR — long press to save", "loaded", 2000); }
     });
     document.getElementById("downloadReceiptBtn").addEventListener("click", () => {
       if (!currentDonation) return; playPopSound(660);
       const blob = new Blob([buildReceiptText(currentDonation)], { type: "text/plain;charset=utf-8" }), url = URL.createObjectURL(blob), a = document.createElement("a");
       a.href = url; a.download = `som-luy-receipt-${String(currentDonation.md5 || "receipt").slice(0, 8)}.txt`; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
-      showTopLoader("Receipt saved ✅", "loaded", 1500);
+      showTopLoader("Receipt saved", "loaded", 1500);
     });
     document.getElementById("copyRefBtn").addEventListener("click", async () => {
       const ref = currentDonation?.md5; if (!ref) return; playPopSound(660);
-      try { await navigator.clipboard.writeText(ref); showTopLoader("Ref copied ✅", "loaded", 1500); } catch { showTopLoader(ref.slice(0, 12), "loaded", 1800); }
+      try { await navigator.clipboard.writeText(ref); showTopLoader("Ref copied", "loaded", 1500); } catch { showTopLoader(ref.slice(0, 12), "loaded", 1800); }
     });
     function renderActiveQr(data) {
       currentMd5 = String(data.md5 || "").trim(); if (!currentMd5) return;
@@ -2366,9 +2348,9 @@
       const anonymous = Boolean(anonToggle.checked), donorName = cleanDonorInput();
       if (!anonymous && donorName && donorName !== "anonymous") {
         await checkExistingDonorName();
-        if (matchedExistingName) { const ok = confirm(`"${matchedExistingName}" is already on the leaderboard. If that's you, click OK to add to their total. Otherwise click Cancel to change your name or use Anonymous.`); if (!ok) { showTopLoader("Cancelled", "error", 1500); return; } }
+        if (matchedExistingName) { const ok = confirm(`"${matchedExistingName}" is already on the leaderboard. Click OK to add to their total, or Cancel to change your name.`); if (!ok) { showTopLoader("Cancelled", "error", 1500); return; } }
       }
-      const btn = document.getElementById("genBtn"); btn.textContent = "Generating..."; btn.disabled = true; showTopLoader("Generating KHQR…", "loading", 0);
+      const btn = document.getElementById("genBtn"); btn.textContent = "Generating..."; btn.disabled = true; showTopLoader("Generating KHQR...", "loading", 0);
       thanked = false; noteAutoSent = false; noteInput.disabled = false; stopPolling(); clearInterval(countdownTimer); document.getElementById("thanksBox").classList.remove("active");
       try {
         const res = await fetch("/api/donate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ amount, currency: selectedCurrency, donorName, anonymous }) });
@@ -2377,7 +2359,7 @@
         if (!res.ok) { showTopLoader("KHQR failed", "error", 1800); return alert(data.error || "Error generating KHQR"); }
         const payload = { ...data, expiresAt: data.expiresAt || (Date.now() + 15 * 60 * 1000) };
         try { sessionStorage.setItem(LAST_QR_STORAGE_KEY, JSON.stringify(payload)); } catch {}
-        renderActiveQr(payload); startGenCooldown(KHQR_COOLDOWN_MS); showTopLoader("KHQR Ready ✅", "loaded", 1600);
+        renderActiveQr(payload); startGenCooldown(KHQR_COOLDOWN_MS); showTopLoader("KHQR Ready", "loaded", 1600);
       } catch { showTopLoader("Network error", "error", 2000); alert("Network error. Check if Railway is running."); }
       finally { if (!updateGenCooldownUi()) { btn.textContent = "Generate KHQR"; btn.disabled = false; } }
     });
