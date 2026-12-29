@@ -633,7 +633,6 @@
           <div class="khqr-body"><img id="qrImg" alt="Som Luy KHQR" crossorigin="anonymous" /></div>
         </div>
         <button class="btn-ok" id="downloadQrBtn" type="button">Save KHQR Image</button>
-        <button class="btn gen" id="checkPaidBtn" type="button">Check Payment Now</button>
       </div>
       <div class="thanks-box" id="thanksBox">
         <div class="thanks-title">Thanks for Luy😳, Gamsahabnida!</div>
@@ -1509,19 +1508,12 @@
       playThanksSound(); flushPendingNote(merged.md5); loadLeaderboard(currentLbRange);
     }
 
-    async function checkPaymentStatusOnce(md5, { manual = false } = {}) {
+    async function checkPaymentStatusOnce(md5) {
       if (!md5 || thanked) return;
-      if (manual) showTopLoader("Checking Bakong…", "loading", 0);
       try {
-        const st = await fetch(`/api/donate/status/${encodeURIComponent(md5)}?verify=1`, {
-          cache: "no-store",
-          headers: { "x-verify-paid": "1" }
-        });
+        const st = await fetch(`/api/donate/status/${encodeURIComponent(md5)}`, { cache: "no-store" });
         const info = await st.json().catch(() => ({}));
-        if (!st.ok) {
-          if (manual) showTopLoader(info.error || `Status ${st.status}`, "error", 2200);
-          return;
-        }
+        if (!st.ok) return;
         if (info.status === "paid" || info.paid === true) {
           stopPolling();
           showThanks(info.amount ?? currentDonation?.amount, { ...info, md5 });
@@ -1529,12 +1521,8 @@
           stopPolling();
           document.getElementById("qrMeta").textContent = "Daily Bakong limit hit · resets at 00:00 UTC";
           showTopLoader("Bakong quota hit", "error", 2400);
-        } else if (manual) {
-          showTopLoader("Still pending — try again shortly", "loaded", 1600);
         }
-      } catch {
-        if (manual) showTopLoader("Network error checking status", "error", 2000);
-      }
+      } catch {}
     }
 
     function startAutoPolling(md5, expiresAt) {
@@ -1543,7 +1531,7 @@
       const runCheck = async () => {
         if (thanked || !currentMd5 || currentMd5 !== md5) { stopPolling(); return; }
         if (document.hidden || Date.now() >= expiresAt || Date.now() - pollStartedAt >= MAX_AUTO_POLL_MS) { stopPolling(); return; }
-        await checkPaymentStatusOnce(md5, { manual: false });
+        await checkPaymentStatusOnce(md5);
       };
       runCheck();
       pollTimer = setInterval(runCheck, POLL_INTERVAL_MS);
@@ -1553,15 +1541,9 @@
       if (document.hidden) {
         stopPolling();
       } else if (currentMd5 && !thanked && currentDonation && Date.now() < currentDonation.expiresAt) {
-        checkPaymentStatusOnce(currentMd5, { manual: false });
+        checkPaymentStatusOnce(currentMd5);
         startAutoPolling(currentMd5, currentDonation.expiresAt);
       }
-    });
-
-    document.getElementById("checkPaidBtn").addEventListener("click", () => {
-      if (!currentMd5) return showTopLoader("Generate a KHQR first", "error", 1500);
-      playPopSound(620);
-      checkPaymentStatusOnce(currentMd5, { manual: true });
     });
 
     async function renderKhqrSlipBlob(qrSrc) {
