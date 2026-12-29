@@ -934,7 +934,7 @@
       </div>
     </section>
 
-    <audio id="bgm" src="/song.mp3" loop playsinline preload="none"></audio>
+    <audio id="bgm" src="/song.mp3" loop playsinline preload="auto"></audio>
     <audio id="gameAudio" playsinline preload="auto"></audio>
   </main>
 
@@ -1164,7 +1164,8 @@
     const bgm = document.getElementById("bgm");
     const gameAudio = document.getElementById("gameAudio");
     const audioFab = document.getElementById("audioFab");
-    let normalMusicEnabled = false;
+    let normalMusicEnabled = true;
+    let autoplayUnlocked = false;
     let inGameSession = false;
     let gameMusicPreference = true;
 
@@ -1178,6 +1179,27 @@
       const audioStateEl = document.getElementById("gAudioState");
       if (audioStateEl) audioStateEl.textContent = gameMusicPreference ? "On" : "Off";
     }
+
+    function tryAutoplayBgm() {
+      if (!normalMusicEnabled || activeTabName === "music" || activeTabName === "game" || document.hidden) {
+        return;
+      }
+      bgm.muted = false;
+      bgm.play().then(() => {
+        autoplayUnlocked = true;
+        syncAudioUi();
+      }).catch(() => {
+        syncAudioUi();
+      });
+    }
+
+    function unlockBgmOnce() {
+      if (autoplayUnlocked) return;
+      unlockPopCtx();
+      tryAutoplayBgm();
+    }
+    document.addEventListener("pointerdown", unlockBgmOnce, { passive: true });
+    document.addEventListener("keydown", unlockBgmOnce, { passive: true });
 
     function syncAudioRouting(reason = "") {
       const hidden = document.hidden;
@@ -1203,7 +1225,10 @@
 
       if (normalMusicEnabled && !onMusicOrGame && !hidden) {
         bgm.muted = false;
-        bgm.play().then(syncAudioUi).catch(() => syncAudioUi());
+        bgm.play().then(() => {
+          autoplayUnlocked = true;
+          syncAudioUi();
+        }).catch(() => syncAudioUi());
         if (reason) showTopLoader(reason, "loaded", 1200);
       } else {
         if (!bgm.paused) bgm.pause();
@@ -1376,6 +1401,7 @@
     window.addEventListener("load", async () => {
       enableIntro();
       syncAudioRouting();
+      tryAutoplayBgm();
       fetch("/api/visit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1605,7 +1631,7 @@
           }
         } catch {}
         if (!playlist.length) {
-          playlist = [{ id: "fallback-song", title: "Song (song.mp3)", url: "/song.mp3", kind: "fallback" }];
+          playlist = [];
         }
         renderPlaylistUI();
       }
