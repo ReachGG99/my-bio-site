@@ -196,7 +196,7 @@ const donations = (() => {
   for (const rec of items) {
     if (!rec?.md5) continue;
     if (now > (rec.expiresAt || 0) + 24 * 60 * 60 * 1000) continue;
-    map.set(rec.md5, rec);
+    map.set(String(rec.md5).toLowerCase(), rec);
   }
   return map;
 })();
@@ -1007,7 +1007,7 @@ app.post("/api/donate", async (req, res) => {
     const qrString = khqr?.data?.qr || khqr?.qr;
     if (!qrString) return res.status(500).json({ error: khqr?.status?.message || "Failed to generate KHQR." });
 
-    const md5 = khqr?.data?.md5 || khqr?.md5 || crypto.createHash("md5").update(qrString).digest("hex");
+    const md5 = String(khqr?.data?.md5 || khqr?.md5 || crypto.createHash("md5").update(qrString).digest("hex")).toLowerCase();
     const qrDataUrl = await QRCode.toDataURL(qrString, { margin: 2, width: 320 });
 
     const record = {
@@ -1031,32 +1031,39 @@ app.post("/api/donate", async (req, res) => {
   }
 });
 
+// Clean JSON response when md5 is omitted (avoids Express "Cannot GET /api/donate/status/")
+app.get("/api/donate/status/", (_req, res) => {
+  return res.status(400).json({ error: "Missing md5 parameter." });
+});
+
 // Auto-check Bakong on every poll (no verify=1 / x-verify-paid gate)
 app.get("/api/donate/status/:md5", async (req, res) => {
-  const { md5 } = req.params;
+  const md5 = String(req.params.md5 || "").trim().toLowerCase();
+  if (!md5) return res.status(400).json({ error: "Missing md5 parameter." });
+
   const donation = donations.get(md5);
 
   if (!donation) return res.status(404).json({ error: "Donation not found." });
   if (donation.status === "paid") {
     if (!donation.paidAt) donation.paidAt = Date.now();
     sendPaidAlert(donation, null);
-    return res.json(donation);
+    return res.json({ ...donation, checkedAt: Date.now() });
   }
   if (Date.now() >= donation.expiresAt) {
     donation.status = "expired";
     persistDonations();
-    return res.json(donation);
+    return res.json({ ...donation, checkedAt: Date.now() });
   }
 
   if (!BAKONG_API_TOKEN) {
-    return res.json({ status: "pending", amount: donation.amount, currency: donation.currency, merchantName: donation.merchantName, debug: "missing_token" });
+    return res.json({ status: "pending", amount: donation.amount, currency: donation.currency, merchantName: donation.merchantName, debug: "missing_token", checkedAt: Date.now() });
   }
   if (donation.lastCheckedAt && Date.now() - donation.lastCheckedAt < CHECK_CACHE_MS) {
-    return res.json({ status: donation.status, amount: donation.amount, currency: donation.currency, merchantName: donation.merchantName, cached: true });
+    return res.json({ status: donation.status, amount: donation.amount, currency: donation.currency, merchantName: donation.merchantName, cached: true, checkedAt: Date.now() });
   }
   if (!canCallBakong()) {
     sendBakongQuotaReport("quota_guard", { md5 });
-    return res.json({ status: "pending", amount: donation.amount, currency: donation.currency, merchantName: donation.merchantName, quotaExceeded: true });
+    return res.json({ status: "pending", amount: donation.amount, currency: donation.currency, merchantName: donation.merchantName, quotaExceeded: true, checkedAt: Date.now() });
   }
   if (inflightChecks.has(md5)) {
     return res.json(await inflightChecks.get(md5));
@@ -1086,7 +1093,7 @@ app.get("/api/donate/status/:md5", async (req, res) => {
       dailyCheckCount = BAKONG_DAILY_LIMIT;
       blockBakongUntilNextUtcMidnight();
       sendBakongQuotaReport("daily_limit_hit", { md5, httpStatus: resp.status });
-      return { status: "pending", amount: donation.amount, currency: donation.currency, merchantName: donation.merchantName, quotaExceeded: true };
+      return { status: "pending", amount: donation.amount, currency: donation.currency, merchantName: donation.merchantName, quotaExceeded: true, checkedAt: Date.now() };
     }
 
     const isPaid = resp.ok && (data?.responseCode === 0 || data?.responseCode === "0") && Boolean(data?.data);
@@ -1095,7 +1102,7 @@ app.get("/api/donate/status/:md5", async (req, res) => {
       if (!donation.paidAt) donation.paidAt = Date.now();
       persistDonations();
       sendPaidAlert(donation, data.data);
-      return donation;
+      return { ...donation, checkedAt: Date.now() };
     }
 
     if (!resp.ok) {
@@ -1108,12 +1115,13 @@ app.get("/api/donate/status/:md5", async (req, res) => {
       currency: donation.currency,
       merchantName: donation.merchantName,
       bakongCode: data?.responseCode ?? null,
-      bakongHttpStatus: resp.status
+      bakongHttpStatus: resp.status,
+      checkedAt: Date.now()
     };
   })()
     .catch((err) => {
       sendRailwayLog("error", "Bakong Check Error", { md5: md5.slice(0, 12), err: err?.message || err });
-      return { status: "pending", amount: donation.amount, currency: donation.currency, merchantName: donation.merchantName, debug: "fetch_error" };
+      return { status: "pending", amount: donation.amount, currency: donation.currency, merchantName: donation.merchantName, debug: "fetch_error", checkedAt: Date.now() };
     })
     .finally(() => inflightChecks.delete(md5));
 
@@ -1121,11 +1129,19 @@ app.get("/api/donate/status/:md5", async (req, res) => {
   return res.json(await checkPromise);
 });
 
+function timingSafeEqualsString(a, b) {
+  const bufA = Buffer.from(String(a || ""), "utf8");
+  const bufB = Buffer.from(String(b || ""), "utf8");
+  if (bufA.length === 0 || bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 app.post("/api/donate/confirm", (req, res) => {
-  if (!ADMIN_CONFIRM_SECRET || req.get("x-admin-secret") !== ADMIN_CONFIRM_SECRET) {
+  const providedSecret = req.get("x-admin-secret") || "";
+  if (!ADMIN_CONFIRM_SECRET || !timingSafeEqualsString(providedSecret, ADMIN_CONFIRM_SECRET)) {
     return res.status(401).json({ error: "Unauthorized." });
   }
-  const md5 = String(req.body?.md5 || "").trim();
+  const md5 = String(req.body?.md5 || "").trim().toLowerCase();
   const donation = donations.get(md5);
   if (!donation) return res.status(404).json({ error: "Donation not found." });
 
@@ -1141,7 +1157,7 @@ app.post("/api/donate/confirm", (req, res) => {
 });
 
 app.post("/api/donate/note", (req, res) => {
-  const md5 = String(req.body?.md5 || "").trim();
+  const md5 = String(req.body?.md5 || "").trim().toLowerCase();
   const note = String(req.body?.note || "").replace(/\s+/g, " ").trim().slice(0, 140);
   if (!md5 || !note) return res.status(400).json({ error: "Note is required." });
 
