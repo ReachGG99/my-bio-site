@@ -208,7 +208,7 @@
     .fx-btn.is-on { color: #e0f2fe; border-color: rgba(var(--glow-rgb), 0.65); background: rgba(var(--glow-rgb), 0.25); box-shadow: 0 0 12px rgba(var(--glow-rgb), 0.32); }
 
     .card {
-      position: relative; z-index: 20; width: 100%; max-width: 460px; background: var(--card);
+      position: relative; z-index: 20; width: 100%; max-width: 480px; background: var(--card);
       backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1.5px solid rgba(56, 189, 248, 0.38);
       border-radius: 26px; padding: 22px; overflow: hidden;
       box-shadow: 0 0 18px rgba(var(--glow-rgb), 0.28), 0 0 42px rgba(29, 78, 216, 0.22), 0 24px 64px rgba(0, 0, 0, 0.45), inset 0 0 16px rgba(var(--glow-rgb), 0.14);
@@ -222,10 +222,10 @@
       pointer-events: none; z-index: 2; animation: chaseOrbit 6.8s linear infinite, chasePulse 3.2s ease-in-out infinite;
     }
     .card > * { position: relative; z-index: 3; }
-    @media (min-width: 900px) { .card { max-width: 560px; padding: 28px; } }
+    @media (min-width: 900px) { .card { max-width: 580px; padding: 28px; } }
     @media (max-width: 520px) {
       body { padding: 12px; }
-      .card { padding: 16px; border-radius: 22px; }
+      .card { padding: 14px; border-radius: 22px; }
       .fx-controls { gap: 5px; }
       .fx-btn { padding: 6px 9px; font-size: 0.7rem; }
     }
@@ -247,7 +247,7 @@
     .bio { margin: 4px 0 0; color: var(--muted); font-size: 0.9rem; line-height: 1.35; }
 
     .tabs {
-      position: relative; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 18px; padding: 4px; border-radius: 14px;
+      position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; margin-top: 18px; padding: 4px; border-radius: 14px;
       background: rgba(0, 0, 0, 0.24); border: 1px solid rgba(56, 189, 248, 0.26); overflow: hidden; box-shadow: 0 0 12px rgba(var(--glow-rgb), 0.16);
     }
     .tabs::before, .tabs::after {
@@ -260,9 +260,10 @@
     .tabs.wave-rtl::after { animation: waveBarRTL 0.65s ease-out 1, waveBarRTL 2.4s linear infinite 0.65s; }
 
     .tab-btn {
-      position: relative; z-index: 2; border: 1px solid transparent; border-radius: 10px; padding: 9px 2px; font-size: 0.7rem; font-weight: 650;
+      position: relative; z-index: 2; border: 1px solid transparent; border-radius: 10px; padding: 9px 1px; font-size: 0.66rem; font-weight: 700;
       color: var(--muted); background: transparent; cursor: pointer; white-space: nowrap; transition: transform 0.18s ease, color 0.2s ease, border-color 0.2s ease;
     }
+    @media (min-width: 520px) { .tab-btn { font-size: 0.72rem; padding: 9px 4px; } }
     .tab-btn:hover { color: #bae6fd; border-color: rgba(56, 189, 248, 0.35); box-shadow: 0 0 10px rgba(var(--glow-rgb), 0.28); }
     .tab-btn.active {
       color: #e0f2fe; background: linear-gradient(110deg, var(--cyan) 0%, var(--accent) 38%, var(--deep-blue) 55%, var(--accent) 72%, var(--cyan) 100%);
@@ -291,6 +292,103 @@
       content: ""; position: absolute; top: 0; left: 0; width: 38%; height: 2px;
       background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.9), transparent); pointer-events: none; animation: cyanRunner 3.8s linear infinite;
     }
+
+    /* Rhythm Mini-Game Styles */
+    .game-shell { padding: 12px; display: grid; gap: 10px; }
+    .game-top-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .game-title-wrap { display: flex; flex-direction: column; gap: 2px; }
+    .game-title { font-weight: 850; font-size: 0.96rem; letter-spacing: 0.02em; color: #f0f9ff; }
+    .game-sub { font-size: 0.72rem; color: var(--muted); }
+    .game-hud { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .game-stat {
+      background: rgba(0, 0, 0, 0.34); border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 11px; padding: 6px 8px; text-align: center;
+    }
+    .game-stat-k { font-size: 0.63rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .game-stat-v { font-size: 0.9rem; font-weight: 850; color: #e0f2fe; font-variant-numeric: tabular-nums; }
+    .game-stage-wrap {
+      position: relative; border-radius: 16px; overflow: hidden;
+      border: 1.5px solid rgba(56, 189, 248, 0.42); background: #0b0e19;
+      box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.65);
+    }
+    .game-canvas { display: block; width: 100%; height: 320px; touch-action: none; user-select: none; }
+    .game-waveform-bar {
+      position: absolute; top: 8px; left: 8px; right: 8px; z-index: 4;
+      display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px;
+      background: rgba(12, 16, 28, 0.78); border: 1px solid rgba(244, 114, 182, 0.45);
+      backdrop-filter: blur(8px); pointer-events: none;
+    }
+    .game-vinyl {
+      width: 24px; height: 24px; border-radius: 999px; flex-shrink: 0;
+      background: radial-gradient(circle, #f472b6 0 26%, #111827 28% 58%, #38bdf8 62%, #111827 65% 100%);
+      border: 1px solid rgba(255,255,255,0.25);
+    }
+    .game-vinyl.spin { animation: spinDisc 1.6s linear infinite; }
+    @keyframes spinDisc { to { transform: rotate(360deg); } }
+    .game-wave-bars { flex: 1; display: flex; align-items: center; gap: 2px; height: 18px; overflow: hidden; }
+    .game-wave-bars span { flex: 1; height: 35%; border-radius: 2px; background: linear-gradient(180deg, #f472b6, #38bdf8); transition: height 0.08s ease; }
+    .game-track-tag { font-size: 0.68rem; font-weight: 800; color: #fbcfe8; white-space: nowrap; }
+
+    .game-overlay {
+      position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; justify-content: flex-end;
+      padding: 46px 12px 12px; background: linear-gradient(180deg, rgba(6, 9, 18, 0.25) 0%, rgba(6, 9, 18, 0.88) 42%, rgba(6, 9, 18, 0.96) 100%);
+      overflow-y: auto;
+    }
+    .game-overlay.hidden { display: none; }
+    .game-picker-grid { display: grid; gap: 8px; }
+    .game-field-label { font-size: 0.7rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px; }
+    .game-select, .game-name-input {
+      width: 100%; border-radius: 11px; border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(10, 15, 28, 0.85); color: #eef4ff; padding: 8px 10px; font-size: 0.84rem; font-weight: 650; outline: none;
+    }
+    .diff-pills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .diff-btn {
+      border: 1px solid var(--border); border-radius: 10px; padding: 8px 4px; font-size: 0.78rem; font-weight: 800;
+      color: var(--muted); background: rgba(255, 255, 255, 0.05); cursor: pointer;
+    }
+    .diff-btn.active[data-diff="easy"] { color: #dcfce7; border-color: #4ade80; background: rgba(34, 197, 94, 0.28); }
+    .diff-btn.active[data-diff="normal"] { color: #e0f2fe; border-color: #38bdf8; background: rgba(56, 189, 248, 0.28); }
+    .diff-btn.active[data-diff="hard"] { color: #fce7f3; border-color: #f472b6; background: rgba(236, 72, 153, 0.32); }
+
+    .load-progress { height: 6px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; margin-top: 6px; }
+    .load-progress > span { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #ec4899, #38bdf8, #4ade80); transition: width 0.2s ease; }
+
+    .game-touch-pads { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .pad-btn {
+      min-height: 76px; border-radius: 16px; border: 2px solid transparent; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+      font-weight: 900; touch-action: none; user-select: none; transition: transform 0.07s ease, filter 0.1s ease;
+    }
+    .pad-left {
+      background: linear-gradient(160deg, rgba(236, 72, 153, 0.32), rgba(131, 24, 67, 0.55));
+      border-color: rgba(244, 114, 182, 0.78); color: #fbcfe8;
+      box-shadow: 0 0 18px rgba(236, 72, 153, 0.28);
+    }
+    .pad-right {
+      background: linear-gradient(160deg, rgba(56, 189, 248, 0.32), rgba(29, 78, 216, 0.55));
+      border-color: rgba(56, 189, 248, 0.78); color: #e0f2fe;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.28);
+    }
+    .pad-btn.is-down { transform: scale(0.95); filter: brightness(1.38); }
+    .pad-arrow { font-size: 1.35rem; line-height: 1; }
+    .pad-label { font-size: 0.74rem; letter-spacing: 0.06em; }
+
+    .game-subtabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .game-subtab-btn {
+      border: 1px solid var(--border); border-radius: 10px; padding: 7px; font-size: 0.76rem; font-weight: 750;
+      color: var(--muted); background: rgba(0,0,0,0.25); cursor: pointer;
+    }
+    .game-subtab-btn.active { color: #e0f2fe; border-color: rgba(56,189,248,0.7); background: rgba(var(--glow-rgb), 0.28); }
+    .playlist-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 8px 10px; border-radius: 11px; background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+      font-size: 0.8rem;
+    }
+    .game-lb-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 0.8rem;
+    }
+    .game-lb-row:last-child { border-bottom: 0; }
 
     .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
     .stat-tile { padding: 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border); text-align: center; }
@@ -406,99 +504,25 @@
     .receipt-key { color: var(--muted); }
     .receipt-val { font-weight: 650; text-align: right; word-break: break-all; font-variant-numeric: tabular-nums; }
 
-    .discord-top-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 10px;
-      min-width: 0;
-    }
-    .discord-profile-cluster {
-      display: flex;
-      align-items: center;
-      gap: 11px;
-      min-width: 0;
-      flex: 1;
-    }
+    .discord-top-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; min-width: 0; }
+    .discord-profile-cluster { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1; }
     .discord-avatar-wrap { position: relative; width: 54px; height: 54px; flex-shrink: 0; }
     .discord-status-dot { position: absolute; right: -2px; bottom: -2px; width: 15px; height: 15px; border-radius: 999px; background: #ef4444; border: 2.5px solid #0b1220; box-shadow: 0 0 10px #ef4444; }
     .discord-status-dot.online { background: #4ade80; box-shadow: 0 0 10px #4ade80; }
     .discord-status-dot.dnd { background: #f87171; box-shadow: 0 0 10px #f87171; }
     .discord-status-dot.idle { background: #fbbf24; box-shadow: 0 0 10px #fbbf24; }
-    .discord-activities-panel {
-      display: grid;
-      gap: 8px;
-      margin-bottom: 10px;
-      min-width: 0;
-    }
-    .discord-activity-card {
-      display: flex;
-      align-items: center;
-      gap: 11px;
-      padding: 10px 12px;
-      border-radius: 14px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(56, 189, 248, 0.28);
-      min-width: 0;
-      overflow: hidden;
-    }
-    .discord-act-icon-wrap {
-      position: relative;
-      width: 48px;
-      height: 48px;
-      border-radius: 12px;
-      flex-shrink: 0;
-      background: rgba(0, 0, 0, 0.35);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      display: grid;
-      place-items: center;
-      overflow: hidden;
-      font-size: 1.2rem;
-    }
-    .discord-act-icon-wrap img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
+    .discord-activities-panel { display: grid; gap: 8px; margin-bottom: 10px; min-width: 0; }
+    .discord-activity-card { display: flex; align-items: center; gap: 11px; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(56, 189, 248, 0.28); min-width: 0; overflow: hidden; }
+    .discord-act-icon-wrap { position: relative; width: 48px; height: 48px; border-radius: 12px; flex-shrink: 0; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.14); display: grid; place-items: center; overflow: hidden; font-size: 1.2rem; }
+    .discord-act-icon-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .discord-act-body { min-width: 0; flex: 1; overflow: hidden; }
     .discord-act-prefix { font-size: 0.7rem; font-weight: 700; color: #7dd3fc; text-transform: uppercase; letter-spacing: 0.04em; }
     .discord-act-title { font-size: 0.88rem; font-weight: 750; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .discord-act-sub { font-size: 0.75rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .discord-act-timer {
-      font-size: 0.72rem;
-      font-weight: 750;
-      font-variant-numeric: tabular-nums;
-      color: #86efac;
-      white-space: nowrap;
-      flex-shrink: 0;
-      padding: 4px 8px;
-      border-radius: 999px;
-      background: rgba(34, 197, 94, 0.14);
-      border: 1px solid rgba(74, 222, 128, 0.35);
-    }
-    .discord-act-timer.countdown {
-      color: #bae6fd;
-      background: rgba(56, 189, 248, 0.16);
-      border-color: rgba(56, 189, 248, 0.4);
-    }
-    .discord-custom-status {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      margin-top: 3px;
-      font-size: 0.76rem;
-      color: #dbeafe;
-      max-width: 100%;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    @media (max-width: 440px) {
-      .discord-activity-card { flex-wrap: wrap; }
-      .discord-act-timer { margin-left: 59px; }
-    }
+    .discord-act-timer { font-size: 0.72rem; font-weight: 750; font-variant-numeric: tabular-nums; color: #86efac; white-space: nowrap; flex-shrink: 0; padding: 4px 8px; border-radius: 999px; background: rgba(34, 197, 94, 0.14); border: 1px solid rgba(74, 222, 128, 0.35); }
+    .discord-act-timer.countdown { color: #bae6fd; background: rgba(56, 189, 248, 0.16); border-color: rgba(56, 189, 248, 0.4); }
+    .discord-custom-status { display: inline-flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 0.76rem; color: #dbeafe; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    @media (max-width: 440px) { .discord-activity-card { flex-wrap: wrap; } .discord-act-timer { margin-left: 59px; } }
     .skeleton-line { display: inline-block; min-width: 78px; height: 13px; border-radius: 999px; background: linear-gradient(90deg, rgba(255,255,255,0.06), rgba(56,189,248,0.22), rgba(255,255,255,0.06)); background-size: 200% 100%; animation: skeletonSweep 1.3s ease-in-out infinite; }
     @keyframes skeletonSweep { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 
@@ -510,7 +534,7 @@
       .top-loader, .top-loader::after, .top-loader-dot, .skeleton-line, .touch-pop,
       .tabs::before, .tabs::after, .tab-btn.active, .khqr-slip, button::after, .btn::after, .btn-ok::after, .open-pill::after,
       .card::before, .avatar-btn::before, .panel.active::after, .tab-box::before, .link-card::before,
-      .qr-box::before, .qr-box.is-popping, .audio-fab.muted,
+      .qr-box::before, .qr-box.is-popping, .audio-fab.muted, .game-vinyl.spin,
       html.intro-ready .audio-fab, html.intro-ready .fx-controls, html.intro-ready .card, html.intro-ready .intro-item, .panel-pop .intro-item {
         animation: none !important;
       }
@@ -554,6 +578,7 @@
     <div class="tabs intro-item" data-from="up" style="--i:2" id="tabsBar">
       <button class="tab-btn active" data-tab="links" type="button">Links</button>
       <button class="tab-btn" data-tab="music" type="button">Spotify</button>
+      <button class="tab-btn" data-tab="game" type="button">Game</button>
       <button class="tab-btn" data-tab="somluy" type="button">Som Luy</button>
       <button class="tab-btn" data-tab="leaderboard" type="button">Board</button>
       <button class="tab-btn" data-tab="discord" type="button">Discord</button>
@@ -588,6 +613,99 @@
       </div>
       <div class="spotify-profile-row intro-item" data-from="up" style="--i:1">
         <a class="btn" href="https://open.spotify.com/user/315gqh36kwm2lptts2atkyf4xexq?si=ffwpPCgUTDaTsS2LbPxU5A&utm_source=copy-link" target="_blank" rel="noopener">Open Spotify Profile ↗</a>
+      </div>
+    </section>
+
+    <section class="panel" id="tab-game">
+      <div class="tab-box game-shell intro-item" data-from="up" style="--i:0">
+        <div class="game-top-bar">
+          <div class="game-title-wrap">
+            <div class="game-title">SHOULDERS TO BEAT</div>
+            <div class="game-sub" id="gameStatusLine">Pick a track &amp; difficulty · Tap Start</div>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="btn" id="gamePauseBtn" type="button" style="padding:6px 10px; font-size:0.74rem;" disabled>Pause</button>
+            <button class="btn" id="gameLobbyBtn" type="button" style="padding:6px 10px; font-size:0.74rem;">Menu</button>
+          </div>
+        </div>
+
+        <div class="game-hud">
+          <div class="game-stat"><div class="game-stat-k">Score</div><div class="game-stat-v" id="gScore">0</div></div>
+          <div class="game-stat"><div class="game-stat-k">Combo</div><div class="game-stat-v" id="gCombo">0x</div></div>
+          <div class="game-stat"><div class="game-stat-k">Fever</div><div class="game-stat-v" id="gFever">0%</div></div>
+          <div class="game-stat"><div class="game-stat-k">Acc</div><div class="game-stat-v" id="gAcc">100%</div></div>
+        </div>
+
+        <div class="game-stage-wrap">
+          <div class="game-waveform-bar">
+            <div class="game-vinyl" id="gVinyl"></div>
+            <div class="game-wave-bars" id="gWaveBars" aria-hidden="true"></div>
+            <div class="game-track-tag" id="gTrackTag">SLOWED MIX</div>
+          </div>
+
+          <canvas id="gameCanvas" class="game-canvas" width="520" height="320"></canvas>
+
+          <div class="game-overlay" id="gameOverlay">
+            <div class="game-picker-grid">
+              <div>
+                <div class="game-field-label">Music / Playlist</div>
+                <select class="game-select" id="gTrackSelect"></select>
+              </div>
+              <div>
+                <div class="game-field-label">Difficulty</div>
+                <div class="diff-pills" id="gDiffPills">
+                  <button class="diff-btn" data-diff="easy" type="button">EASY</button>
+                  <button class="diff-btn active" data-diff="normal" type="button">NORMAL</button>
+                  <button class="diff-btn" data-diff="hard" type="button">HARD</button>
+                </div>
+              </div>
+              <div>
+                <div class="game-field-label">Player Tag (Leaderboard)</div>
+                <input class="game-name-input" id="gPlayerName" type="text" maxlength="20" placeholder="e.g. reachdawg (optional)" />
+              </div>
+              <div id="gResultSummary" class="link-sub" style="display:none; color:#86efac; font-weight:750;"></div>
+              <div class="load-progress"><span id="gLoadBar"></span></div>
+              <button class="btn" id="gStartBtn" type="button" style="padding:11px; font-size:0.92rem;">▶ Load &amp; Start</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="game-touch-pads">
+          <button class="pad-btn pad-left" id="padLeft" type="button" aria-label="Left Shoulder Beat">
+            <span class="pad-arrow">⬅</span>
+            <span class="pad-label">LEFT · A</span>
+          </button>
+          <button class="pad-btn pad-right" id="padRight" type="button" aria-label="Right Shoulder Beat">
+            <span class="pad-arrow">➡</span>
+            <span class="pad-label">RIGHT · D</span>
+          </button>
+        </div>
+
+        <div class="game-subtabs">
+          <button class="game-subtab-btn active" data-gsub="playlist" type="button">🎵 Playlist &amp; Add Beats</button>
+          <button class="game-subtab-btn" data-gsub="board" type="button">🏅 Rhythm Leaderboard</button>
+        </div>
+
+        <div id="gSubPlaylist" class="receipt-card" style="margin-top:0; display:grid; gap:8px;">
+          <div id="gPlaylistList" style="display:grid; gap:6px;"></div>
+          <div style="display:grid; grid-template-columns: 1.2fr 0.7fr auto; gap:6px;">
+            <input class="game-name-input" id="gCustomTitle" type="text" maxlength="32" placeholder="Beat title..." style="padding:7px 9px; font-size:0.78rem;" />
+            <input class="game-name-input" id="gCustomBpm" type="number" min="70" max="200" value="128" placeholder="BPM" style="padding:7px 9px; font-size:0.78rem;" />
+            <button class="btn" id="gAddSynthBtn" type="button" style="padding:7px 10px; font-size:0.76rem;">+ Beat</button>
+          </div>
+          <label class="btn" style="text-align:center; font-size:0.76rem; padding:7px 10px;">
+            📁 Load Local MP3 / WAV / OGG
+            <input id="gAudioFileInput" type="file" accept="audio/*" style="display:none;" />
+          </label>
+        </div>
+
+        <div id="gSubBoard" class="receipt-card" style="margin-top:0; display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <span style="font-weight:750; font-size:0.82rem;">Top Scores (Track + Mode)</span>
+            <button class="btn" id="gRefreshBoardBtn" type="button" style="padding:4px 9px; font-size:0.7rem;">Refresh</button>
+          </div>
+          <div id="gBoardList"><div class="link-sub">Loading…</div></div>
+        </div>
       </div>
     </section>
 
@@ -1031,9 +1149,11 @@
         void targetPanel.offsetWidth;
         targetPanel.classList.add("panel-pop");
         showTopLoader(`${btn.textContent.trim()} tab`, "loaded", 950);
-        if (targetTab === "music") stopSiteAudioForSpotify();
+        if (targetTab === "music" || targetTab === "game") stopSiteAudioForSpotify();
         else resumeSiteAudioAfterSpotify();
+        if (targetTab !== "game") window.dispatchEvent(new Event("reachdawg:gamepause"));
         if (targetTab === "leaderboard") loadLeaderboard(currentLbRange);
+        if (targetTab === "game") window.dispatchEvent(new Event("reachdawg:gameenter"));
       });
     });
     document.getElementById("spotifyIframe").addEventListener("pointerdown", stopSiteAudioForSpotify);
@@ -1138,6 +1258,563 @@
         requestAnimationFrame(tick);
       }
       tick();
+    })();
+
+    // Shoulders to Beat Rhythm Mini-Game Engine + Playlist + Leaderboard
+    (() => {
+      const STORAGE_PLAYLIST_KEY = "reachdawg_rhythm_playlist_v1";
+      const STORAGE_BOARD_KEY = "reachdawg_rhythm_board_v1";
+      const STORAGE_NAME_KEY = "reachdawg_rhythm_player_name";
+
+      const DEFAULT_PLAYLIST = [
+        { id: "reach-slowed", title: "SLOWED MIX (Site)", bpm: 102, url: "/song.mp3", kind: "audio" },
+        { id: "neon-drift", title: "Phnom Penh Neon Beat", bpm: 124, url: "", kind: "synth" },
+        { id: "khqr-hyper", title: "Bakong Hyper Groove", bpm: 140, url: "", kind: "synth" }
+      ];
+
+      let playlist = [...DEFAULT_PLAYLIST];
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_PLAYLIST_KEY) || "null");
+        if (Array.isArray(saved) && saved.length) {
+          const customOnly = saved.filter((t) => t && t.id && !DEFAULT_PLAYLIST.some((d) => d.id === t.id));
+          playlist = [...DEFAULT_PLAYLIST, ...customOnly];
+        }
+      } catch {}
+
+      const DIFF_CFG = {
+        easy:   { speed: 0.56, noteGap: 1.0,  windowMs: 220, mult: 1.0 },
+        normal: { speed: 0.78, noteGap: 0.65, windowMs: 170, mult: 1.35 },
+        hard:   { speed: 1.02, noteGap: 0.42, windowMs: 130, mult: 1.8 }
+      };
+
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+      const overlay = document.getElementById("gameOverlay");
+      const trackSelect = document.getElementById("gTrackSelect");
+      const diffPills = document.getElementById("gDiffPills");
+      const playerInput = document.getElementById("gPlayerName");
+      const startBtn = document.getElementById("gStartBtn");
+      const pauseBtn = document.getElementById("gamePauseBtn");
+      const lobbyBtn = document.getElementById("gameLobbyBtn");
+      const loadBar = document.getElementById("gLoadBar");
+      const statusLine = document.getElementById("gameStatusLine");
+      const resultSummary = document.getElementById("gResultSummary");
+      const vinyl = document.getElementById("gVinyl");
+      const trackTag = document.getElementById("gTrackTag");
+      const waveWrap = document.getElementById("gWaveBars");
+      const padLeft = document.getElementById("padLeft");
+      const padRight = document.getElementById("padRight");
+
+      const waveSpans = Array.from({ length: 24 }, () => {
+        const s = document.createElement("span");
+        waveWrap.appendChild(s);
+        return s;
+      });
+
+      playerInput.value = localStorage.getItem(STORAGE_NAME_KEY) || "";
+      playerInput.addEventListener("input", () => localStorage.setItem(STORAGE_NAME_KEY, playerInput.value.trim().slice(0, 20)));
+
+      let selectedDiff = "normal";
+      let selectedTrackId = playlist[0].id;
+      let gameAudio = new Audio();
+      gameAudio.preload = "auto";
+      gameAudio.crossOrigin = "anonymous";
+
+      let state = "menu"; // menu | loading | playing | paused | gameover
+      let rafId = null;
+      let songStartMs = 0;
+      let pausedAtMs = 0;
+      let lastFrameMs = 0;
+      let durationSec = 48;
+      let notes = [];
+      let popups = [];
+      let particles = [];
+      let score = 0, combo = 0, maxCombo = 0, fever = 0, hits = 0, misses = 0, shrugAnim = 0, shakeMs = 0;
+      let leftFlash = 0, rightFlash = 0;
+      let synthTimer = null, synthStep = 0;
+
+      function renderPlaylistUI() {
+        trackSelect.innerHTML = playlist.map((t) => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.title)} · ${t.bpm} BPM</option>`).join("");
+        if (!playlist.some((t) => t.id === selectedTrackId)) selectedTrackId = playlist[0].id;
+        trackSelect.value = selectedTrackId;
+
+        document.getElementById("gPlaylistList").innerHTML = playlist.map((t) => `
+          <div class="playlist-item">
+            <div><strong>${escapeHtml(t.title)}</strong> <span class="link-sub">(${t.bpm} BPM · ${t.kind})</span></div>
+            <button class="btn" type="button" data-pick-track="${escapeHtml(t.id)}" style="padding:4px 9px; font-size:0.7rem;">Select</button>
+          </div>
+        `).join("");
+
+        document.querySelectorAll("[data-pick-track]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            selectedTrackId = btn.dataset.pickTrack;
+            trackSelect.value = selectedTrackId;
+            const tr = playlist.find((x) => x.id === selectedTrackId);
+            trackTag.textContent = (tr?.title || "TRACK").toUpperCase().slice(0, 18);
+            showTopLoader(`Picked ${tr?.title || "track"}`, "loaded", 1100);
+          });
+        });
+      }
+      renderPlaylistUI();
+
+      trackSelect.addEventListener("change", () => {
+        selectedTrackId = trackSelect.value;
+        const tr = playlist.find((x) => x.id === selectedTrackId);
+        trackTag.textContent = (tr?.title || "TRACK").toUpperCase().slice(0, 18);
+      });
+
+      diffPills.querySelectorAll(".diff-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectedDiff = btn.dataset.diff;
+          diffPills.querySelectorAll(".diff-btn").forEach((b) => b.classList.toggle("active", b === btn));
+          playPopSound(560);
+        });
+      });
+
+      document.querySelectorAll(".game-subtab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const mode = btn.dataset.gsub;
+          document.querySelectorAll(".game-subtab-btn").forEach((b) => b.classList.toggle("active", b === btn));
+          document.getElementById("gSubPlaylist").style.display = mode === "playlist" ? "grid" : "none";
+          document.getElementById("gSubBoard").style.display = mode === "board" ? "block" : "none";
+          if (mode === "board") loadGameLeaderboard();
+        });
+      });
+
+      document.getElementById("gAddSynthBtn").addEventListener("click", () => {
+        const title = (document.getElementById("gCustomTitle").value || "").trim() || `Custom Beat #${playlist.length + 1}`;
+        const bpm = Math.max(70, Math.min(200, Number(document.getElementById("gCustomBpm").value) || 128));
+        const item = { id: `beat-${Date.now()}`, title, bpm, url: "", kind: "synth" };
+        playlist.push(item);
+        selectedTrackId = item.id;
+        try { localStorage.setItem(STORAGE_PLAYLIST_KEY, JSON.stringify(playlist)); } catch {}
+        document.getElementById("gCustomTitle").value = "";
+        renderPlaylistUI();
+        showTopLoader(`Added "${title}"`, "loaded", 1400);
+      });
+
+      document.getElementById("gAudioFileInput").addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const url = URL.createObjectURL(file);
+        const item = { id: `local-${Date.now()}`, title: file.name.replace(/\.[^.]+$/, ""), bpm: 122, url, kind: "local" };
+        playlist.push(item);
+        selectedTrackId = item.id;
+        renderPlaylistUI();
+        showTopLoader(`Loaded ${item.title} ♪`, "loaded", 1500);
+      });
+
+      function buildBeatmap(bpm, diffKey, totalSec) {
+        const cfg = DIFF_CFG[diffKey] || DIFF_CFG.normal;
+        const beatSec = 60 / bpm;
+        const stepSec = Math.max(0.24, beatSec * cfg.noteGap);
+        const out = [];
+        let id = 1;
+        for (let t = 1.6; t < totalSec - 1.2; t += stepSec) {
+          const lane = Math.random() < 0.5 ? 0 : 1;
+          const isDouble = diffKey === "hard" && Math.random() < 0.2;
+          const isHold = diffKey !== "easy" && !isDouble && Math.random() < 0.14;
+          out.push({ id: id++, lane, timeMs: t * 1000, holdMs: isHold ? 360 : 0, hit: false, missed: false, holding: false });
+          if (isDouble) {
+            out.push({ id: id++, lane: lane === 0 ? 1 : 0, timeMs: t * 1000, holdMs: 0, hit: false, missed: false, holding: false });
+          }
+        }
+        return out;
+      }
+
+      function startSynthBeat(bpm) {
+        stopSynthBeat();
+        const intervalMs = Math.max(140, Math.round((60 / bpm) * 500));
+        synthStep = 0;
+        synthTimer = setInterval(() => {
+          if (state !== "playing") return;
+          unlockPopCtx();
+          if (!popCtx) return;
+          const t = popCtx.currentTime;
+          const osc = popCtx.createOscillator();
+          const gain = popCtx.createGain();
+          const isKick = synthStep % 2 === 0;
+          osc.type = isKick ? "sine" : "triangle";
+          osc.frequency.setValueAtTime(isKick ? 130 : 280, t);
+          osc.frequency.exponentialRampToValueAtTime(isKick ? 46 : 110, t + 0.09);
+          gain.gain.setValueAtTime(0.14, t);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+          osc.connect(gain);
+          gain.connect(popCtx.destination);
+          osc.start(t);
+          osc.stop(t + 0.13);
+          synthStep++;
+        }, intervalMs);
+      }
+
+      function stopSynthBeat() {
+        clearInterval(synthTimer);
+        synthTimer = null;
+      }
+
+      function updateHud() {
+        document.getElementById("gScore").textContent = String(score);
+        document.getElementById("gCombo").textContent = `${combo}x`;
+        document.getElementById("gFever").textContent = `${Math.min(100, fever)}%`;
+        const total = hits + misses;
+        const acc = total > 0 ? Math.round((hits / total) * 100) : 100;
+        document.getElementById("gAcc").textContent = `${acc}%`;
+      }
+
+      function spawnParticles(x, y, color) {
+        for (let i = 0; i < 8; i++) {
+          const ang = (Math.PI * 2 * i) / 8 + Math.random() * 0.4;
+          const spd = 1.5 + Math.random() * 3.2;
+          particles.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 1, color });
+        }
+      }
+
+      function triggerLaneHit(lane) {
+        if (state !== "playing") return;
+        const cfg = DIFF_CFG[selectedDiff] || DIFF_CFG.normal;
+        const nowSongMs = performance.now() - songStartMs;
+        if (lane === 0) { leftFlash = 1; padLeft.classList.add("is-down"); setTimeout(() => padLeft.classList.remove("is-down"), 90); }
+        else { rightFlash = 1; padRight.classList.add("is-down"); setTimeout(() => padRight.classList.remove("is-down"), 90); }
+
+        let bestNote = null, bestDiff = Infinity;
+        for (const n of notes) {
+          if (n.lane !== lane || n.hit || n.missed) continue;
+          const diff = Math.abs(n.timeMs - nowSongMs);
+          if (diff <= cfg.windowMs && diff < bestDiff) { bestDiff = diff; bestNote = n; }
+        }
+
+        const hitX = lane === 0 ? canvas.width * 0.34 : canvas.width * 0.66;
+        const hitY = canvas.height - 96;
+
+        if (bestNote) {
+          bestNote.hit = true;
+          const isPerfect = bestDiff <= cfg.windowMs * 0.48;
+          combo++;
+          maxCombo = Math.max(maxCombo, combo);
+          hits++;
+          fever = Math.min(100, fever + (isPerfect ? 12 : 7));
+          const feverMult = fever >= 100 ? 2 : 1;
+          const pts = Math.round((isPerfect ? 120 : 75) * (1 + Math.min(3, Math.floor(combo / 10) * 0.25)) * cfg.mult * feverMult);
+          score += pts;
+          shrugAnim = 1;
+          spawnParticles(hitX, hitY, lane === 0 ? "#f472b6" : "#38bdf8");
+          popups.push({ x: hitX, y: hitY - 12, text: isPerfect ? "PERFECT!" : "GREAT", color: isPerfect ? "#4ade80" : "#7dd3fc", life: 1 });
+          playPopSound(isPerfect ? 820 : 640);
+        } else {
+          combo = 0;
+          fever = Math.max(0, fever - 6);
+          shakeMs = 110;
+          popups.push({ x: hitX, y: hitY - 12, text: "WHIFF", color: "#fb7185", life: 0.85 });
+        }
+        updateHud();
+      }
+
+      function drawGame(nowMs) {
+        const w = canvas.width, h = canvas.height;
+        ctx.save();
+        if (shakeMs > 0) {
+          ctx.translate((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6);
+        }
+
+        // Sunset street backdrop
+        const sky = ctx.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, "#1e1b4b");
+        sky.addColorStop(0.45, "#be185d");
+        sky.addColorStop(0.75, "#fb923c");
+        sky.addColorStop(1, "#111827");
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, w, h);
+
+        // Perspective road
+        const horizonY = 86;
+        const targetY = h - 96;
+        ctx.fillStyle = "#26293b";
+        ctx.beginPath();
+        ctx.moveTo(w * 0.41, horizonY);
+        ctx.lineTo(w * 0.59, horizonY);
+        ctx.lineTo(w * 0.96, h);
+        ctx.lineTo(w * 0.04, h);
+        ctx.closePath();
+        ctx.fill();
+
+        // Center divider
+        ctx.strokeStyle = "rgba(255,255,255,0.35)";
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(w * 0.5, horizonY); ctx.lineTo(w * 0.5, h); ctx.stroke();
+
+        // Hit pads on road
+        const drawPad = (lane, flash) => {
+          const x = lane === 0 ? w * 0.24 : w * 0.56;
+          const padW = w * 0.2;
+          ctx.fillStyle = lane === 0 ? (flash > 0 ? "#f472b6" : "#db2777") : (flash > 0 ? "#7dd3fc" : "#0284c7");
+          ctx.beginPath();
+          ctx.roundRect(x, targetY - 12, padW, 24, 6);
+          ctx.fill();
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        };
+        drawPad(0, leftFlash);
+        drawPad(1, rightFlash);
+
+        // Notes
+        const nowSongMs = state === "playing" ? (nowMs - songStartMs) : 0;
+        const cfg = DIFF_CFG[selectedDiff] || DIFF_CFG.normal;
+        const lookaheadMs = 1750 / cfg.speed;
+
+        for (const n of notes) {
+          if (n.hit || n.missed) continue;
+          const dt = n.timeMs - nowSongMs;
+          if (dt < -cfg.windowMs) {
+            n.missed = true;
+            combo = 0;
+            fever = Math.max(0, fever - 10);
+            misses++;
+            popups.push({ x: n.lane === 0 ? w * 0.34 : w * 0.66, y: targetY, text: "MISS", color: "#f87171", life: 0.9 });
+            updateHud();
+            continue;
+          }
+          if (dt > lookaheadMs) continue;
+          const p = Math.max(0, Math.min(1.12, 1 - dt / lookaheadMs));
+          const y = horizonY + (targetY - horizonY) * (p * p);
+          const scale = 0.26 + p * 0.74;
+          const centerX = w * 0.5 + (n.lane === 0 ? -1 : 1) * (24 + p * 86);
+          const bw = 62 * scale;
+          const bh = 18 * scale;
+          ctx.fillStyle = n.lane === 0 ? "#ec4899" : "#38bdf8";
+          ctx.beginPath();
+          ctx.roundRect(centerX - bw / 2, y - bh / 2, bw, bh, 5 * scale);
+          ctx.fill();
+        }
+
+        // Character shrugging at bottom
+        const shrugOffset = shrugAnim * -10;
+        ctx.fillStyle = "#fce7f3";
+        ctx.beginPath(); ctx.arc(w * 0.5, h - 28 + shrugOffset, 22, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ec4899";
+        ctx.fillRect(w * 0.5 - 38, h - 22 + shrugOffset, 20, 18);
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillRect(w * 0.5 + 18, h - 22 + shrugOffset, 20, 18);
+
+        // Particles & popups
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.x += pt.vx; pt.y += pt.vy; pt.life -= 0.05;
+          if (pt.life <= 0) { particles.splice(i, 1); continue; }
+          ctx.globalAlpha = pt.life;
+          ctx.fillStyle = pt.color;
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, 4, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        for (let i = popups.length - 1; i >= 0; i--) {
+          const pop = popups[i];
+          pop.y -= 1.2; pop.life -= 0.035;
+          if (pop.life <= 0) { popups.splice(i, 1); continue; }
+          ctx.globalAlpha = Math.max(0, pop.life);
+          ctx.font = "900 14px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillStyle = pop.color;
+          ctx.fillText(pop.text, pop.x, pop.y);
+        }
+        ctx.globalAlpha = 1;
+        ctx.restore();
+      }
+
+      async function saveGameScore(finalScore, finalAcc, finalMaxCombo, trackTitle, diff) {
+        const playerName = (playerInput.value || "").trim().slice(0, 20) || "guest";
+        const entry = { playerName, trackId: selectedTrackId, trackTitle, difficulty: diff, score: finalScore, accuracy: finalAcc, maxCombo: finalMaxCombo, createdAt: Date.now() };
+        try {
+          const prev = JSON.parse(localStorage.getItem(STORAGE_BOARD_KEY) || "[]");
+          prev.push(entry);
+          prev.sort((a, b) => b.score - a.score);
+          localStorage.setItem(STORAGE_BOARD_KEY, JSON.stringify(prev.slice(0, 30)));
+        } catch {}
+
+        try {
+          await fetch("/api/game/score", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(entry)
+          });
+        } catch {}
+      }
+
+      async function loadGameLeaderboard() {
+        const el = document.getElementById("gBoardList");
+        let rows = [];
+        try {
+          const res = await fetch(`/api/game/leaderboard?trackId=${encodeURIComponent(selectedTrackId)}&difficulty=${encodeURIComponent(selectedDiff)}`, { cache: "no-store" });
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data.entries)) rows = data.entries;
+          }
+        } catch {}
+        if (!rows.length) {
+          try {
+            const local = JSON.parse(localStorage.getItem(STORAGE_BOARD_KEY) || "[]");
+            rows = local.filter((r) => r.trackId === selectedTrackId && r.difficulty === selectedDiff);
+            if (!rows.length) rows = local;
+          } catch {}
+        }
+        if (!rows.length) {
+          el.innerHTML = `<div class="link-sub">No scores yet for this track/mode — be #1!</div>`;
+          return;
+        }
+        el.innerHTML = rows.slice(0, 8).map((r, i) => `
+          <div class="game-lb-row">
+            <div><strong>#${i + 1} ${escapeHtml(r.playerName || "guest")}</strong> <span class="link-sub">${escapeHtml(r.difficulty || "normal").toUpperCase()} · ${escapeHtml(r.trackTitle || "")}</span></div>
+            <strong style="color:#86efac;">${Number(r.score || 0).toLocaleString("en-US")}</strong>
+          </div>
+        `).join("");
+      }
+
+      function finishGame() {
+        state = "gameover";
+        stopSynthBeat();
+        try { gameAudio.pause(); } catch {}
+        vinyl.classList.remove("spin");
+        pauseBtn.disabled = true;
+        const total = hits + misses;
+        const acc = total > 0 ? Math.round((hits / total) * 100) : 100;
+        const track = playlist.find((t) => t.id === selectedTrackId) || playlist[0];
+        saveGameScore(score, acc, maxCombo, track.title, selectedDiff);
+        resultSummary.style.display = "block";
+        resultSummary.textContent = `Finished! Score ${score.toLocaleString("en-US")} · Acc ${acc}% · Max Combo ${maxCombo}x`;
+        startBtn.textContent = "↻ Play Again";
+        overlay.classList.remove("hidden");
+        statusLine.textContent = "Run complete · Score saved";
+        loadGameLeaderboard();
+      }
+
+      function gameLoop(nowMs) {
+        if (!lastFrameMs) lastFrameMs = nowMs;
+        const dtMs = Math.min(50, nowMs - lastFrameMs);
+        lastFrameMs = nowMs;
+
+        if (state === "playing") {
+          leftFlash = Math.max(0, leftFlash - dtMs / 140);
+          rightFlash = Math.max(0, rightFlash - dtMs / 140);
+          shrugAnim = Math.max(0, shrugAnim - dtMs / 180);
+          shakeMs = Math.max(0, shakeMs - dtMs);
+
+          const elapsedSec = (nowMs - songStartMs) / 1000;
+          waveSpans.forEach((sp, i) => {
+            const amp = 25 + Math.abs(Math.sin(elapsedSec * 7 + i * 0.55)) * 70;
+            sp.style.height = `${Math.round(amp)}%`;
+          });
+
+          if (elapsedSec >= durationSec) {
+            finishGame();
+            return;
+          }
+        }
+
+        drawGame(nowMs);
+        if (state === "playing" || state === "paused") {
+          rafId = requestAnimationFrame(gameLoop);
+        }
+      }
+
+      async function startGame() {
+        const track = playlist.find((t) => t.id === selectedTrackId) || playlist[0];
+        state = "loading";
+        resultSummary.style.display = "none";
+        loadBar.style.width = "25%";
+        statusLine.textContent = `Loading ${track.title}…`;
+        trackTag.textContent = track.title.toUpperCase().slice(0, 18);
+
+        score = 0; combo = 0; maxCombo = 0; fever = 0; hits = 0; misses = 0; shrugAnim = 0; shakeMs = 0;
+        popups = []; particles = [];
+        updateHud();
+
+        durationSec = 45;
+        if (track.url) {
+          try {
+            gameAudio.src = track.url;
+            gameAudio.currentTime = 0;
+            await gameAudio.play();
+            if (Number.isFinite(gameAudio.duration) && gameAudio.duration > 10) {
+              durationSec = Math.min(180, gameAudio.duration);
+            }
+          } catch {
+            startSynthBeat(track.bpm);
+          }
+        } else {
+          startSynthBeat(track.bpm);
+        }
+
+        loadBar.style.width = "85%";
+        notes = buildBeatmap(track.bpm, selectedDiff, durationSec);
+        loadBar.style.width = "100%";
+
+        overlay.classList.add("hidden");
+        vinyl.classList.add("spin");
+        pauseBtn.disabled = false;
+        pauseBtn.textContent = "Pause";
+        state = "playing";
+        songStartMs = performance.now();
+        lastFrameMs = songStartMs;
+        statusLine.textContent = `${track.title} · ${selectedDiff.toUpperCase()}`;
+        cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(gameLoop);
+      }
+
+      startBtn.addEventListener("click", () => { unlockPopCtx(); startGame(); });
+
+      pauseBtn.addEventListener("click", () => {
+        if (state === "playing") {
+          state = "paused";
+          pausedAtMs = performance.now();
+          stopSynthBeat();
+          try { gameAudio.pause(); } catch {}
+          vinyl.classList.remove("spin");
+          pauseBtn.textContent = "Resume";
+          statusLine.textContent = "Paused";
+        } else if (state === "paused") {
+          state = "playing";
+          songStartMs += performance.now() - pausedAtMs;
+          const track = playlist.find((t) => t.id === selectedTrackId) || playlist[0];
+          if (track.url && gameAudio.src) gameAudio.play().catch(() => startSynthBeat(track.bpm));
+          else startSynthBeat(track.bpm);
+          vinyl.classList.add("spin");
+          pauseBtn.textContent = "Pause";
+          statusLine.textContent = `${track.title} · ${selectedDiff.toUpperCase()}`;
+          lastFrameMs = performance.now();
+          rafId = requestAnimationFrame(gameLoop);
+        }
+      });
+
+      lobbyBtn.addEventListener("click", () => {
+        if (state === "playing") pauseBtn.click();
+        overlay.classList.remove("hidden");
+        statusLine.textContent = "Pick a track & difficulty · Tap Start";
+      });
+
+      padLeft.addEventListener("pointerdown", (e) => { e.preventDefault(); triggerLaneHit(0); });
+      padRight.addEventListener("pointerdown", (e) => { e.preventDefault(); triggerLaneHit(1); });
+      canvas.addEventListener("pointerdown", (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const relX = (e.clientX - rect.left) / rect.width;
+        triggerLaneHit(relX < 0.5 ? 0 : 1);
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (activeTabName !== "game" || state !== "playing") return;
+        if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a") triggerLaneHit(0);
+        if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") triggerLaneHit(1);
+      });
+
+      window.addEventListener("reachdawg:gamepause", () => {
+        if (state === "playing") pauseBtn.click();
+      });
+      window.addEventListener("reachdawg:gameenter", () => {
+        drawGame(performance.now());
+        loadGameLeaderboard();
+      });
+
+      drawGame(performance.now());
+      loadGameLeaderboard();
     })();
 
     // Discord tab live poller + deduplicated activities + elapsed/countdown timers
