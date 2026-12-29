@@ -218,7 +218,7 @@ const apiRateHits = new Map();
 
 const BAKONG_DAILY_LIMIT = 100;
 const MAX_DAILY_BAKONG_CHECKS = 95;
-const CHECK_CACHE_MS = 12_000;
+const CHECK_CACHE_MS = 20_000;
 
 let dailyCheckCount = 0;
 let dailyCheckDay = new Date().toISOString().slice(0, 10);
@@ -462,8 +462,8 @@ function sendBakongQuotaReport(reason, extra = {}) {
   const remaining = Math.max(0, BAKONG_DAILY_LIMIT - used);
   const now = Date.now();
 
-  if ((reason === "quota_guard" || reason === "missing_verify_flag") && now - lastQuotaWebhookAt < 10 * 60 * 1000) return;
-  if (reason === "quota_guard" || reason === "missing_verify_flag") lastQuotaWebhookAt = now;
+  if (reason === "quota_guard" && now - lastQuotaWebhookAt < 10 * 60 * 1000) return;
+  if (reason === "quota_guard") lastQuotaWebhookAt = now;
 
   enqueueWebhook(DISCORD_LOG_WEBHOOK_URL, {
     username: "Railway Telemetry",
@@ -1031,6 +1031,7 @@ app.post("/api/donate", async (req, res) => {
   }
 });
 
+// Auto-check Bakong on every poll (no verify=1 / x-verify-paid gate)
 app.get("/api/donate/status/:md5", async (req, res) => {
   const { md5 } = req.params;
   const donation = donations.get(md5);
@@ -1047,16 +1048,10 @@ app.get("/api/donate/status/:md5", async (req, res) => {
     return res.json(donation);
   }
 
-  const verifyRequested = req.query?.verify === "1" || req.get("x-verify-paid") === "1";
-  if (!verifyRequested) {
-    sendBakongQuotaReport("missing_verify_flag", { md5 });
-    return res.json({ status: "pending", amount: donation.amount, currency: donation.currency, merchantName: donation.merchantName, verifyRequired: true });
-  }
   if (!BAKONG_API_TOKEN) {
     return res.json({ status: "pending", amount: donation.amount, currency: donation.currency, merchantName: donation.merchantName, debug: "missing_token" });
   }
   if (donation.lastCheckedAt && Date.now() - donation.lastCheckedAt < CHECK_CACHE_MS) {
-    sendBakongQuotaReport("cache_hit", { md5 });
     return res.json({ status: donation.status, amount: donation.amount, currency: donation.currency, merchantName: donation.merchantName, cached: true });
   }
   if (!canCallBakong()) {
@@ -1064,7 +1059,6 @@ app.get("/api/donate/status/:md5", async (req, res) => {
     return res.json({ status: "pending", amount: donation.amount, currency: donation.currency, merchantName: donation.merchantName, quotaExceeded: true });
   }
   if (inflightChecks.has(md5)) {
-    sendBakongQuotaReport("dedupe_hit", { md5 });
     return res.json(await inflightChecks.get(md5));
   }
 
