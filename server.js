@@ -995,6 +995,57 @@ async function fetchOptionalBotTelemetry() {
   }
 }
 
+// Game music playlist (scans public/gamemusic recursively, ignores .gitkeep)
+const GAMEMUSIC_DIR = path.join(process.cwd(), "public", "gamemusic");
+const AUDIO_EXT_RE = /\.(mp3|wav|ogg|m4a|flac|aac|mp4)$/i;
+
+function scanAudioFilesRecursive(dirPath, relPrefix = "") {
+  const results = [];
+  const entries = fs.readdirSync(dirPath, { withFileTypes: true });
+  for (const entry of entries) {
+    if (entry.name.startsWith(".")) continue;
+    const relPath = relPrefix ? `${relPrefix}/${entry.name}` : entry.name;
+    const fullPath = path.join(dirPath, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...scanAudioFilesRecursive(fullPath, relPath));
+    } else if (entry.isFile() && AUDIO_EXT_RE.test(entry.name)) {
+      results.push(relPath);
+    }
+  }
+  return results;
+}
+
+app.get("/api/playlist", (_req, res) => {
+  try {
+    if (!fs.existsSync(GAMEMUSIC_DIR)) {
+      return res.json({ files: [], tracks: [] });
+    }
+
+    const relFiles = scanAudioFilesRecursive(GAMEMUSIC_DIR).sort((a, b) =>
+      a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" })
+    );
+
+    const files = relFiles.map(
+      (rel) => `/gamemusic/${rel.split("/").map(encodeURIComponent).join("/")}`
+    );
+
+    const tracks = relFiles.map((rel, idx) => {
+      const baseName = rel.split("/").pop().replace(/\.[^.]+$/, "");
+      return {
+        id: `server-${idx}`,
+        title: baseName.replace(/[-_]+/g, " ").trim() || baseName,
+        url: files[idx],
+        kind: "server"
+      };
+    });
+
+    return res.json({ files, tracks });
+  } catch (err) {
+    console.error("Playlist scan failed:", err);
+    return res.status(500).json({ error: "Failed to read gamemusic folder" });
+  }
+});
+
 app.get("/api/health", (_req, res) => {
   syncQuotaDay();
   res.json({
