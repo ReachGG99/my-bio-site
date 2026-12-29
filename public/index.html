@@ -124,7 +124,6 @@
     .bg-video-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .bg-video-wrap::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5, 8, 15, 0.18), rgba(5, 8, 15, 0.34)); }
 
-    /* Non-GUI editorial backdrop when on Game tab (no snow, no AI glow spam) */
     .game-clean-backdrop {
       position: fixed;
       inset: 0;
@@ -360,7 +359,6 @@
     .game-wave-bars span { flex: 1; height: 35%; border-radius: 2px; background: linear-gradient(180deg, #38bdf8, #0284c7); transition: height 0.08s ease; }
     .game-track-tag { font-size: 0.68rem; font-weight: 800; color: #e2e8f0; white-space: nowrap; }
 
-    /* Three-dot menu inside Game */
     .game-menu-wrap { position: relative; }
     .dots-btn {
       width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--border);
@@ -602,7 +600,7 @@
   <div class="game-clean-backdrop" aria-hidden="true"></div>
   <canvas id="snowCanvas" aria-hidden="true"></canvas>
 
-  <button class="audio-fab muted" id="audioFab" type="button" aria-label="Toggle in-game music" aria-pressed="false" title="Drag to move · Music only plays inside game">
+  <button class="audio-fab muted" id="audioFab" type="button" aria-label="Toggle background music" aria-pressed="false" title="Drag to move · Toggle normal background music">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" />
       <line class="eq-bar eq-1" x1="3" y1="9" x2="3" y2="5" /><line class="eq-bar eq-2" x1="12" y1="4" x2="12" y2="1.5" />
@@ -673,7 +671,7 @@
         <div class="game-top-bar">
           <div class="game-title-wrap">
             <div class="game-title">SHOULDERS TO BEAT</div>
-            <div class="game-sub" id="gameStatusLine">Pick a track &amp; difficulty · Music stays off until in-game</div>
+            <div class="game-sub" id="gameStatusLine">Pick a track &amp; difficulty · Starting pauses normal song</div>
           </div>
           <div style="display:flex; gap:6px; align-items:center;">
             <button class="btn" id="gamePauseBtn" type="button" style="padding:6px 10px; font-size:0.74rem;" disabled>Pause</button>
@@ -702,7 +700,7 @@
             <div class="game-waveform-bar">
               <div class="game-vinyl" id="gVinyl"></div>
               <div class="game-wave-bars" id="gWaveBars" aria-hidden="true"></div>
-              <div class="game-track-tag" id="gTrackTag">SLOWED MIX</div>
+              <div class="game-track-tag" id="gTrackTag">SONG</div>
             </div>
 
             <canvas id="gameCanvas" class="game-canvas" width="520" height="320"></canvas>
@@ -893,6 +891,7 @@
     </section>
 
     <audio id="bgm" src="/song.mp3" loop playsinline preload="none"></audio>
+    <audio id="gameAudio" playsinline preload="none"></audio>
   </main>
 
   <div class="lightbox" id="lightbox" aria-hidden="true"><img src="/avatar.jpg" alt="ReachDawg full profile picture" /></div>
@@ -901,6 +900,48 @@
     const DISCORD_HANDLE = "reachdawg";
     const VC_LABEL_OVERRIDES = { "1409163859939557429": "Chill Zone" };
     const FX_RATE = 4000;
+
+    function titleFromFilePath(filePath, fallback = "Untitled Track") {
+      const raw = String(filePath || "").trim();
+      if (!raw) return fallback;
+
+      const cleanPath = raw
+        .split(/[?#]/)[0]
+        .replace(/^\/?public\//i, "")
+        .replace(/^\/+/, "");
+
+      const parts = cleanPath.split("/").filter(Boolean);
+      if (!parts.length) return fallback;
+
+      const fileName = parts[parts.length - 1].replace(/\.(mp3|wav|ogg|m4a|flac|aac)$/i, "");
+      const folderName = parts.length > 1 ? parts[parts.length - 2] : "";
+
+      const prettify = (s) =>
+        s
+          .replace(/[-_]+/g, " ")
+          .replace(/\s+/g, " ")
+          .trim()
+          .replace(/\b\w/g, (ch) => ch.toUpperCase());
+
+      const prettyTitle = prettify(fileName) || fallback;
+      const prettyFolder = folderName && !/^(audio|music|songs|tracks|files)$/i.test(folderName)
+        ? prettify(folderName)
+        : "";
+
+      return prettyFolder ? `${prettyTitle} · ${prettyFolder}` : prettyTitle;
+    }
+
+    function trackFromPublicFile(filePath, bpm = 120, idPrefix = "pub") {
+      const normalizedUrl = "/" + String(filePath || "").replace(/^\/?public\//i, "").replace(/^\/+/, "");
+      return {
+        id: `${idPrefix}-${normalizedUrl.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+        title: titleFromFilePath(filePath),
+        sourcePath: filePath,
+        url: normalizedUrl,
+        bpm,
+        kind: "audio"
+      };
+    }
 
     function toUsdAndKhr(amount, currency = "USD") {
       const n = Number(amount) || 0;
@@ -1075,13 +1116,19 @@
 
     document.querySelectorAll("#tab-links .link-card").forEach((el) => el.addEventListener("click", () => playPopSound(620)));
 
+    // Audio routing: normal #bgm outside active game, #gameAudio inside active game
     const bgm = document.getElementById("bgm");
+    const gameAudio = document.getElementById("gameAudio");
     const audioFab = document.getElementById("audioFab");
+    let normalMusicEnabled = false;
     let inGameSession = false;
     let gameMusicPreference = true;
+    let gameAudioKind = "none"; // "none" | "audio" | "synth"
 
     function syncAudioUi() {
-      const isPlaying = !bgm.paused && !bgm.muted;
+      const normalPlaying = !bgm.paused && !bgm.muted;
+      const gamePlaying = inGameSession && gameMusicPreference && (gameAudioKind === "synth" || (!gameAudio.paused && !gameAudio.muted));
+      const isPlaying = normalPlaying || gamePlaying;
       audioFab.classList.toggle("playing", isPlaying);
       audioFab.classList.toggle("muted", !isPlaying);
       audioFab.setAttribute("aria-pressed", String(isPlaying));
@@ -1089,23 +1136,47 @@
       if (audioStateEl) audioStateEl.textContent = gameMusicPreference ? "On" : "Off";
     }
 
-    function syncMusicGate(reason = "") {
-      const shouldPlay = activeTabName === "game" && inGameSession && gameMusicPreference && !document.hidden;
-      if (!shouldPlay) {
+    function syncAudioRouting(reason = "") {
+      const hidden = document.hidden;
+      const onSpotify = activeTabName === "music";
+
+      if (inGameSession && gameMusicPreference && !hidden) {
+        // Stop normal song completely while in-game music is active
+        if (!bgm.paused) bgm.pause();
+        bgm.muted = true;
+
+        if (gameAudioKind === "audio" && gameAudio.src) {
+          gameAudio.muted = false;
+          gameAudio.play().then(syncAudioUi).catch(() => syncAudioUi());
+        } else {
+          if (!gameAudio.paused) gameAudio.pause();
+          gameAudio.muted = true;
+          syncAudioUi();
+        }
+        if (reason) showTopLoader(reason, "loaded", 1200);
+        return;
+      }
+
+      // Not in an active game session: stop game audio track
+      if (!gameAudio.paused) gameAudio.pause();
+      gameAudio.muted = true;
+
+      if (normalMusicEnabled && !onSpotify && !hidden) {
+        bgm.muted = false;
+        bgm.play().then(syncAudioUi).catch(() => syncAudioUi());
+        if (reason) showTopLoader(reason, "loaded", 1200);
+      } else {
         if (!bgm.paused) bgm.pause();
         bgm.muted = true;
         syncAudioUi();
-        return;
+        if (reason) showTopLoader(reason, "error", 1200);
       }
-      bgm.muted = false;
-      bgm.play().then(syncAudioUi).catch(() => syncAudioUi());
-      if (reason) showTopLoader(reason, "loaded", 1200);
     }
 
     function stopSiteAudioForSpotify() {
+      normalMusicEnabled = false;
       inGameSession = false;
-      syncMusicGate();
-      showTopLoader("Music off outside active game", "error", 1400);
+      syncAudioRouting("Paused for Spotify");
     }
 
     function escapeHtml(str) {
@@ -1208,10 +1279,11 @@
         showTopLoader(`${btn.textContent.trim()} tab`, "loaded", 950);
         if (targetTab !== "game") {
           inGameSession = false;
-          syncMusicGate();
+          gameAudioKind = "none";
+          syncAudioRouting();
           window.dispatchEvent(new Event("reachdawg:gamepause"));
         } else {
-          syncMusicGate();
+          syncAudioRouting();
           window.dispatchEvent(new Event("reachdawg:gameenter"));
         }
         if (targetTab === "leaderboard") loadLeaderboard(currentLbRange);
@@ -1221,7 +1293,7 @@
 
     window.addEventListener("load", async () => {
       enableIntro();
-      syncMusicGate();
+      syncAudioRouting();
       fetch("/api/visit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1257,12 +1329,13 @@
         if (!dragging) return; dragging = false; audioFab.classList.remove("dragging");
         if (moved) return;
         unlockPopCtx();
-        if (activeTabName !== "game" || !inGameSession) {
-          showTopLoader("Music only plays inside an active game", "error", 1600);
+        if (inGameSession) {
+          gameMusicPreference = !gameMusicPreference;
+          syncAudioRouting(gameMusicPreference ? "In-game music on ♪" : "In-game music off");
           return;
         }
-        gameMusicPreference = !gameMusicPreference;
-        syncMusicGate(gameMusicPreference ? "In-game music on ♪" : "In-game music off");
+        normalMusicEnabled = !normalMusicEnabled;
+        syncAudioRouting(normalMusicEnabled ? "Background song playing ♪" : "Background song paused");
       };
       audioFab.addEventListener("pointerup", finishDrag);
       audioFab.addEventListener("pointercancel", finishDrag);
@@ -1287,7 +1360,7 @@
         for (const f of flakes) {
           f.phase += 0.02; f.x += f.vx + Math.sin(f.phase) * 0.28; f.y += f.vy;
           if (f.x < 0) f.x = w; if (f.x > w) f.x = 0;
-          const overKhqr = khqrRect && f.x >= khqrRect.left - pad && f.x <= khqrRect.right + pad && f.y >= khqrRect.top - pad && f.y <= khqrRect.bottom + pad;
+          const overKhqr = khqrRect && f.x >= khqrRect.left - pad && f.x <= khqrRect.right + pad && f.y >= khqrRect.top - pad && p.y <= khqrRect.bottom + pad;
           let landed = false;
           if (!overKhqr && Math.random() < 0.035) {
             for (const rect of targets) { if (f.x >= rect.left + 4 && f.x <= rect.right - 4 && Math.abs(f.y - rect.top) <= 3.5 && piles.length < 260) { piles.push({ x: f.x, y: rect.top + 1, r: Math.min(3.6, f.r + 0.6) }); landed = true; break; } }
@@ -1302,7 +1375,7 @@
       tick();
     })();
 
-    // Shoulders to Beat Rhythm Mini-Game Engine + Three-Dot Menu + Anti-Spam Guards
+    // Shoulders to Beat Rhythm Mini-Game Engine + Path-Derived Playlist + Audio Switcher
     (() => {
       const STORAGE_PLAYLIST_KEY = "reachdawg_rhythm_playlist_v1";
       const STORAGE_BOARD_KEY = "reachdawg_rhythm_board_v1";
@@ -1311,7 +1384,7 @@
       const ACTION_COOLDOWN_MS = 320;
 
       const DEFAULT_PLAYLIST = [
-        { id: "reach-slowed", title: "SLOWED MIX (Site)", bpm: 102, url: "/song.mp3", kind: "audio" },
+        trackFromPublicFile("/public/song.mp3", 102, "default"),
         { id: "neon-drift", title: "Phnom Penh Neon Beat", bpm: 124, url: "", kind: "synth" },
         { id: "khqr-hyper", title: "Bakong Hyper Groove", bpm: 140, url: "", kind: "synth" }
       ];
@@ -1422,7 +1495,7 @@
           applyGameZoom();
         } else if (action === "audio") {
           gameMusicPreference = !gameMusicPreference;
-          syncMusicGate(gameMusicPreference ? "In-game music on ♪" : "In-game music off");
+          syncAudioRouting(gameMusicPreference ? "In-game music on ♪" : "In-game music off");
         } else if (action === "menu") {
           exitToMenu();
           setDotsOpen(false);
@@ -1446,6 +1519,8 @@
         trackSelect.innerHTML = playlist.map((t) => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.title)} · ${t.bpm} BPM</option>`).join("");
         if (!playlist.some((t) => t.id === selectedTrackId)) selectedTrackId = playlist[0].id;
         trackSelect.value = selectedTrackId;
+        const activeTrack = playlist.find((t) => t.id === selectedTrackId) || playlist[0];
+        trackTag.textContent = (activeTrack?.title || "TRACK").toUpperCase().slice(0, 18);
 
         document.getElementById("gPlaylistList").innerHTML = playlist.map((t) => `
           <div class="playlist-item">
@@ -1465,6 +1540,38 @@
         });
       }
       renderPlaylistUI();
+
+      async function loadServerPlaylist() {
+        try {
+          const res = await fetch("/api/playlist", { cache: "no-store" });
+          if (!res.ok) return;
+          const data = await res.json();
+          const files = Array.isArray(data?.files) ? data.files : Array.isArray(data) ? data : [];
+          if (!files.length) return;
+
+          const mapped = files.map((item, idx) => {
+            if (typeof item === "string") return trackFromPublicFile(item, 120, `srv-${idx}`);
+            const path = item.path || item.url || "";
+            return {
+              ...trackFromPublicFile(path, Number(item.bpm) || 120, `srv-${idx}`),
+              id: item.id || `srv-${idx}`,
+              title: item.title || titleFromFilePath(path),
+              bpm: Number(item.bpm) || 120
+            };
+          });
+
+          const existingUrls = new Set(playlist.map((t) => t.url).filter(Boolean));
+          for (const track of mapped) {
+            if (track.url && !existingUrls.has(track.url)) {
+              playlist.unshift(track);
+              existingUrls.add(track.url);
+            }
+          }
+          selectedTrackId = playlist[0].id;
+          renderPlaylistUI();
+        } catch {}
+      }
+      loadServerPlaylist();
 
       trackSelect.addEventListener("change", () => {
         selectedTrackId = trackSelect.value;
@@ -1505,8 +1612,9 @@
       document.getElementById("gAudioFileInput").addEventListener("change", (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
+        const relPath = file.webkitRelativePath || file.name;
         const url = URL.createObjectURL(file);
-        const item = { id: `local-${Date.now()}`, title: file.name.replace(/\.[^.]+$/, ""), bpm: 122, url, kind: "local" };
+        const item = { id: `local-${Date.now()}`, title: titleFromFilePath(relPath), url, bpm: 122, kind: "local" };
         playlist.push(item);
         selectedTrackId = item.id;
         renderPlaylistUI();
@@ -1536,7 +1644,7 @@
         const intervalMs = Math.max(140, Math.round((60 / bpm) * 500));
         synthStep = 0;
         synthTimer = setInterval(() => {
-          if (state !== "playing" || !gameMusicPreference) return;
+          if (state !== "playing" || !gameMusicPreference || !inGameSession || document.hidden) return;
           unlockPopCtx();
           if (!popCtx) return;
           const t = popCtx.currentTime;
@@ -1737,22 +1845,24 @@
       function exitToMenu() {
         state = "menu";
         inGameSession = false;
+        gameAudioKind = "none";
         stopSynthBeat();
         cancelAnimationFrame(rafId);
-        syncMusicGate();
+        syncAudioRouting();
         vinyl.classList.remove("spin");
         pauseBtn.disabled = true;
         pauseBtn.textContent = "Pause";
         overlay.classList.remove("hidden");
-        statusLine.textContent = "Pick a track & difficulty · Music stays off until in-game";
+        statusLine.textContent = "Pick a track & difficulty · Starting pauses normal song";
         drawGame(performance.now());
       }
 
       function finishGame() {
         state = "gameover";
         inGameSession = false;
+        gameAudioKind = "none";
         stopSynthBeat();
-        syncMusicGate();
+        syncAudioRouting();
         vinyl.classList.remove("spin");
         pauseBtn.disabled = true;
         const total = hits + misses;
@@ -1806,14 +1916,22 @@
 
         durationSec = 45;
         inGameSession = true;
+
+        // Always stop normal background song first before starting in-game music
+        if (!bgm.paused) bgm.pause();
+        bgm.muted = true;
+
         if (track.kind === "synth" || !track.url) {
+          gameAudioKind = "synth";
           startSynthBeat(track.bpm);
-          syncMusicGate();
+          syncAudioRouting();
         } else {
-          bgm.src = track.url;
-          bgm.currentTime = 0;
-          syncMusicGate();
-          if (Number.isFinite(bgm.duration) && bgm.duration > 10) durationSec = Math.min(180, bgm.duration);
+          gameAudioKind = "audio";
+          stopSynthBeat();
+          gameAudio.src = track.url;
+          gameAudio.currentTime = 0;
+          syncAudioRouting();
+          if (Number.isFinite(gameAudio.duration) && gameAudio.duration > 10) durationSec = Math.min(180, gameAudio.duration);
         }
 
         loadBar.style.width = "100%";
@@ -1840,7 +1958,7 @@
           inGameSession = false;
           pausedAtMs = performance.now();
           stopSynthBeat();
-          syncMusicGate();
+          syncAudioRouting();
           vinyl.classList.remove("spin");
           pauseBtn.textContent = "Resume";
           statusLine.textContent = "Paused";
@@ -1849,8 +1967,13 @@
           inGameSession = true;
           songStartMs += performance.now() - pausedAtMs;
           const track = playlist.find((t) => t.id === selectedTrackId) || playlist[0];
-          if (track.kind === "synth" || !track.url) startSynthBeat(track.bpm);
-          syncMusicGate();
+          if (track.kind === "synth" || !track.url) {
+            gameAudioKind = "synth";
+            startSynthBeat(track.bpm);
+          } else {
+            gameAudioKind = "audio";
+          }
+          syncAudioRouting();
           vinyl.classList.add("spin");
           pauseBtn.textContent = "Pause";
           statusLine.textContent = `${track.title} · ${selectedDiff.toUpperCase()}`;
@@ -2171,7 +2294,7 @@
       runCheck(); pollTimer = setInterval(runCheck, POLL_INTERVAL_MS);
     }
     document.addEventListener("visibilitychange", () => {
-      syncMusicGate();
+      syncAudioRouting();
       if (document.hidden) stopPolling();
       else if (currentMd5 && !thanked && currentDonation && Date.now() < currentDonation.expiresAt) { checkPaymentStatusOnce(currentMd5); startAutoPolling(currentMd5, currentDonation.expiresAt); }
     });
