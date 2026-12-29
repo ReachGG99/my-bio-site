@@ -69,6 +69,8 @@ const DONATIONS_FILE = path.join(DATA_DIR, "donations.json");
 
 const FX_RATE = 4000;
 const MAX_DONATIONS = 2000;
+const MAX_LEADERBOARD_ENTRIES = 5000;
+const MAX_TX_HISTORY = 25000;
 
 function readJsonSafe(filePath, fallback) {
   try {
@@ -129,7 +131,7 @@ const leaderboardState = (() => {
     paidCount: Number(saved.paidCount) || 0,
     recordedMd5: new Set(Array.isArray(saved.recordedMd5) ? saved.recordedMd5.slice(-5000) : []),
     entries: Array.isArray(saved.entries) ? saved.entries : [],
-    txHistory: Array.isArray(saved.txHistory) ? saved.txHistory.slice(-10000) : []
+    txHistory: Array.isArray(saved.txHistory) ? saved.txHistory.slice(-MAX_TX_HISTORY) : []
   };
 })();
 
@@ -160,8 +162,8 @@ function persistLeaderboard() {
     totalReceivedKhr: leaderboardState.totalReceivedKhr,
     paidCount: leaderboardState.paidCount,
     recordedMd5: Array.from(leaderboardState.recordedMd5).slice(-5000),
-    entries: leaderboardState.entries.slice(0, 200),
-    txHistory: leaderboardState.txHistory.slice(-10000)
+    entries: leaderboardState.entries.slice(0, MAX_LEADERBOARD_ENTRIES),
+    txHistory: leaderboardState.txHistory.slice(-MAX_TX_HISTORY)
   });
 }
 
@@ -225,7 +227,7 @@ const KHQR_REUSE_WINDOW_MS = Number(process.env.KHQR_REUSE_WINDOW_MS || 2 * 60 *
 const donateCooldownByIp = new Map();
 
 const API_RATE_WINDOW_MS = 60 * 1000;
-const API_RATE_MAX = 45;
+const API_RATE_MAX = 120; // raised slightly for live mid-game score checkpoints
 const apiRateHits = new Map();
 
 const BAKONG_DAILY_LIMIT = 100;
@@ -542,6 +544,48 @@ function computePoints(usd, khr) {
   return (Number(usd) || 0) + (Number(khr) || 0) / FX_RATE;
 }
 
+function computeEntrySortScore(e) {
+  const tipPoints = computePoints(e.totalUsd, e.totalKhr);
+  const gameScore = Number(e.bestScore ?? e.totalScore ?? 0) || 0;
+  return { tipPoints, gameScore };
+}
+
+function sortLeaderboardEntries() {
+  leaderboardState.entries.sort((a, b) => {
+    const sa = computeEntrySortScore(a);
+    const sb = computeEntrySortScore(b);
+    if (sb.tipPoints !== sa.tipPoints) return sb.tipPoints - sa.tipPoints;
+    return sb.gameScore - sa.gameScore;
+  });
+}
+
+function ensureLeaderboardEntry(key, name, anonymous = false, meta = {}) {
+  let entry = leaderboardState.entries.find((e) => e.key === key);
+  if (!entry) {
+    entry = {
+      key,
+      name: anonymous ? "Anonymous" : String(name || "supporter").toLowerCase(),
+      anonymous: Boolean(anonymous),
+      bankName: meta.bankName || "Bakong",
+      countryFlag: meta.countryFlag || "🌐",
+      totalUsd: 0,
+      totalKhr: 0,
+      donationsCount: 0,
+      lastPaidAt: null,
+      note: "",
+      currentScore: 0,
+      bestScore: 0,
+      totalScore: 0,
+      gamesPlayed: 0,
+      lastScoreAt: null
+    };
+    leaderboardState.entries.push(entry);
+  }
+  if (meta.bankName) entry.bankName = meta.bankName;
+  if (meta.countryFlag) entry.countryFlag = meta.countryFlag;
+  return entry;
+}
+
 function recordPaidLeaderboard(donation, txData) {
   if (!donation || leaderboardState.recordedMd5.has(donation.md5)) return;
   const meta = extractPaymentMeta(txData, donation);
@@ -561,6 +605,7 @@ function recordPaidLeaderboard(donation, txData) {
   donation.entryKey = key;
 
   leaderboardState.txHistory.push({
+    type: "tip",
     md5: donation.md5,
     key,
     name: isAnon ? "Anonymous" : meta.senderName.toLowerCase(),
@@ -569,39 +614,25 @@ function recordPaidLeaderboard(donation, txData) {
     countryFlag: donation.countryFlag || "🌐",
     amountUsd: currency === "KHR" ? 0 : amountNum,
     amountKhr: currency === "KHR" ? amountNum : 0,
+    score: 0,
     paidAt
   });
-  if (leaderboardState.txHistory.length > 10000) {
-    leaderboardState.txHistory = leaderboardState.txHistory.slice(-10000);
+  if (leaderboardState.txHistory.length > MAX_TX_HISTORY) {
+    leaderboardState.txHistory = leaderboardState.txHistory.slice(-MAX_TX_HISTORY);
   }
 
-  const existing = !isAnon ? leaderboardState.entries.find((e) => e.key === key && !e.anonymous) : null;
-  if (existing) {
-    if (currency === "KHR") existing.totalKhr = (existing.totalKhr || 0) + amountNum;
-    else existing.totalUsd = (existing.totalUsd || 0) + amountNum;
-    existing.donationsCount = (existing.donationsCount || 1) + 1;
-    existing.lastPaidAt = paidAt;
-    existing.bankName = meta.bankName || existing.bankName;
-    if (donation.countryFlag) existing.countryFlag = donation.countryFlag;
-  } else {
-    leaderboardState.entries.push({
-      key,
-      name: isAnon ? "Anonymous" : meta.senderName.toLowerCase(),
-      anonymous: isAnon,
-      bankName: meta.bankName,
-      countryFlag: donation.countryFlag || "🌐",
-      totalUsd: currency === "KHR" ? 0 : amountNum,
-      totalKhr: currency === "KHR" ? amountNum : 0,
-      donationsCount: 1,
-      lastPaidAt: paidAt,
-      note: ""
-    });
-  }
-
-  leaderboardState.entries.sort(
-    (a, b) => computePoints(b.totalUsd, b.totalKhr) - computePoints(a.totalUsd, a.totalKhr)
+  const entry = ensureLeaderboardEntry(
+    key,
+    isAnon ? "Anonymous" : meta.senderName.toLowerCase(),
+    isAnon,
+    { bankName: meta.bankName, countryFlag: donation.countryFlag || "🌐" }
   );
+  if (currency === "KHR") entry.totalKhr = (Number(entry.totalKhr) || 0) + amountNum;
+  else entry.totalUsd = (Number(entry.totalUsd) || 0) + amountNum;
+  entry.donationsCount = (Number(entry.donationsCount) || 0) + 1;
+  entry.lastPaidAt = paidAt;
 
+  sortLeaderboardEntries();
   persistLeaderboard();
 }
 
@@ -621,9 +652,14 @@ function buildRangeLeaderboard(range, now = Date.now()) {
       totalUsd: Number((e.totalUsd || 0).toFixed(2)),
       totalKhr: Math.round(e.totalKhr || 0),
       points: Number(computePoints(e.totalUsd, e.totalKhr).toFixed(4)),
-      donationsCount: e.donationsCount || 1,
+      donationsCount: e.donationsCount || 0,
       lastPaidAt: e.lastPaidAt || null,
-      note: e.note || ""
+      note: e.note || "",
+      currentScore: Number(e.currentScore) || 0,
+      bestScore: Number(e.bestScore) || 0,
+      totalScore: Number(e.totalScore) || 0,
+      gamesPlayed: Number(e.gamesPlayed) || 0,
+      lastScoreAt: e.lastScoreAt || null
     }));
     const totalUsd = entries.reduce((sum, e) => sum + e.totalUsd, 0);
     const totalKhr = entries.reduce((sum, e) => sum + e.totalKhr, 0);
@@ -637,17 +673,20 @@ function buildRangeLeaderboard(range, now = Date.now()) {
     };
   }
 
-  const noteByKey = new Map();
+  const metaByKey = new Map();
   for (const e of leaderboardState.entries) {
-    if (e.note) noteByKey.set(e.key, e.note);
+    metaByKey.set(e.key, e);
   }
 
   const grouped = new Map();
   let txCount = 0;
   for (const tx of leaderboardState.txHistory) {
     if ((tx.paidAt || 0) < cutoff) continue;
-    txCount += 1;
+    const isTip = tx.type !== "score" && ((Number(tx.amountUsd) || 0) > 0 || (Number(tx.amountKhr) || 0) > 0);
+    if (isTip) txCount += 1;
+
     const key = tx.key || (tx.anonymous ? `anon:${tx.md5}` : `user:${tx.name}`);
+    const base = metaByKey.get(key);
     const cur = grouped.get(key) || {
       key,
       name: tx.anonymous ? "Anonymous" : String(tx.name || "supporter").toLowerCase(),
@@ -658,12 +697,22 @@ function buildRangeLeaderboard(range, now = Date.now()) {
       totalKhr: 0,
       donationsCount: 0,
       lastPaidAt: 0,
-      note: noteByKey.get(key) || ""
+      note: base?.note || "",
+      currentScore: Number(base?.currentScore) || 0,
+      bestScore: Number(base?.bestScore) || 0,
+      totalScore: Number(base?.totalScore) || 0,
+      gamesPlayed: Number(base?.gamesPlayed) || 0,
+      lastScoreAt: base?.lastScoreAt || null
     };
     cur.totalUsd += Number(tx.amountUsd) || 0;
     cur.totalKhr += Number(tx.amountKhr) || 0;
-    cur.donationsCount += 1;
-    cur.lastPaidAt = Math.max(cur.lastPaidAt, tx.paidAt || 0);
+    if (isTip) {
+      cur.donationsCount += 1;
+      cur.lastPaidAt = Math.max(cur.lastPaidAt, tx.paidAt || 0);
+    }
+    if (Number(tx.score) > 0) {
+      cur.bestScore = Math.max(cur.bestScore, Number(tx.score));
+    }
     if (tx.bankName) cur.bankName = tx.bankName;
     if (tx.countryFlag) cur.countryFlag = tx.countryFlag;
     grouped.set(key, cur);
@@ -676,7 +725,7 @@ function buildRangeLeaderboard(range, now = Date.now()) {
       totalKhr: Math.round(e.totalKhr),
       points: Number(computePoints(e.totalUsd, e.totalKhr).toFixed(4))
     }))
-    .sort((a, b) => b.points - a.points);
+    .sort((a, b) => b.points - a.points || b.bestScore - a.bestScore);
 
   const totalUsd = entries.reduce((sum, e) => sum + e.totalUsd, 0);
   const totalKhr = entries.reduce((sum, e) => sum + e.totalKhr, 0);
@@ -708,6 +757,7 @@ function getHighestPointsSummary() {
       points: top.points,
       totalUsd: top.totalUsd,
       totalKhr: top.totalKhr,
+      bestScore: top.bestScore,
       donationsCount: top.donationsCount,
       lastPaidAt: top.lastPaidAt
     };
@@ -956,6 +1006,85 @@ app.post("/api/visit", async (req, res) => {
   });
 });
 
+// Save current / live score even if the player does not end the game
+app.post("/api/score/save", (req, res) => {
+  const player = normalizeDonorName(req.body?.playerName ?? req.body?.name, Boolean(req.body?.anonymous));
+  if (player.anonymous || !player.key) {
+    return res.status(400).json({ error: "Player name is required to save score." });
+  }
+
+  const rawScore = Number(req.body?.score);
+  if (!Number.isFinite(rawScore) || rawScore < 0) {
+    return res.status(400).json({ error: "Invalid score." });
+  }
+
+  const score = Math.min(Math.floor(rawScore), 1_000_000_000);
+  const mode = req.body?.mode === "add" ? "add" : "max";
+  const isFinal = Boolean(req.body?.isFinal);
+  const sessionId = String(req.body?.sessionId || "").slice(0, 64);
+  const now = Date.now();
+
+  const ip = getClientIp(req);
+  const headerCountry = getHeaderCountry(req);
+  const countryFlag = headerCountry ? countryFlagEmoji(headerCountry) : "🌐";
+
+  const entry = ensureLeaderboardEntry(player.key, player.name, false, { countryFlag });
+  entry.currentScore = score;
+  if (mode === "add") {
+    entry.totalScore = (Number(entry.totalScore) || 0) + score;
+    entry.bestScore = Math.max(Number(entry.bestScore) || 0, entry.totalScore, score);
+  } else {
+    entry.bestScore = Math.max(Number(entry.bestScore) || 0, score);
+    entry.totalScore = Math.max(Number(entry.totalScore) || 0, entry.bestScore);
+  }
+  if (isFinal) {
+    entry.gamesPlayed = (Number(entry.gamesPlayed) || 0) + 1;
+  }
+  entry.lastScoreAt = now;
+
+  leaderboardState.txHistory.push({
+    type: "score",
+    sessionId,
+    key: player.key,
+    name: player.name,
+    anonymous: false,
+    countryFlag,
+    score,
+    amountUsd: 0,
+    amountKhr: 0,
+    paidAt: now
+  });
+  if (leaderboardState.txHistory.length > MAX_TX_HISTORY) {
+    leaderboardState.txHistory = leaderboardState.txHistory.slice(-MAX_TX_HISTORY);
+  }
+
+  sortLeaderboardEntries();
+  persistLeaderboard();
+
+  return res.json({
+    ok: true,
+    savedMidGame: !isFinal,
+    ipHash: hashIp(ip),
+    entry: {
+      key: entry.key,
+      name: entry.name,
+      currentScore: entry.currentScore,
+      bestScore: entry.bestScore,
+      totalScore: entry.totalScore,
+      gamesPlayed: entry.gamesPlayed,
+      totalUsd: Number((entry.totalUsd || 0).toFixed(2)),
+      totalKhr: Math.round(entry.totalKhr || 0),
+      lastScoreAt: entry.lastScoreAt
+    }
+  });
+});
+
+// Explicit game-end endpoint (also records completed game)
+app.post("/api/score/end", (req, res, next) => {
+  req.body = { ...(req.body || {}), isFinal: true };
+  return app._router.handle(req, res, next);
+});
+
 // Check if a normalized username is already on the leaderboard
 app.get("/api/leaderboard/check", (req, res) => {
   const donor = normalizeDonorName(req.query?.name, false);
@@ -971,7 +1100,9 @@ app.get("/api/leaderboard/check", (req, res) => {
     name: entry.name,
     totalUsd: Number((entry.totalUsd || 0).toFixed(2)),
     totalKhr: Math.round(entry.totalKhr || 0),
-    donationsCount: entry.donationsCount || 1,
+    donationsCount: entry.donationsCount || 0,
+    bestScore: Number(entry.bestScore) || 0,
+    currentScore: Number(entry.currentScore) || 0,
     bankName: entry.bankName || "Bakong",
     countryFlag: entry.countryFlag || "🌐"
   });
@@ -982,6 +1113,8 @@ app.get("/api/leaderboard", (req, res) => {
   const range = ["weekly", "monthly", "alltime"].includes(String(req.query?.range || ""))
     ? String(req.query.range)
     : "alltime";
+  const rawLimit = Number(req.query?.limit);
+  const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(200, Math.floor(rawLimit))) : 100;
   const board = buildRangeLeaderboard(range);
 
   return res.json({
@@ -995,7 +1128,7 @@ app.get("/api/leaderboard", (req, res) => {
     entriesCount: board.entries.length,
     highestPoints: getHighestPointsSummary(),
     byDevice: statsState.byDevice,
-    entries: board.entries.slice(0, 25).map((e, idx) => ({
+    entries: board.entries.slice(0, limit).map((e, idx) => ({
       rank: idx + 1,
       name: e.name,
       anonymous: e.anonymous,
@@ -1005,7 +1138,12 @@ app.get("/api/leaderboard", (req, res) => {
       totalKhr: e.totalKhr,
       points: e.points,
       donationsCount: e.donationsCount,
-      lastPaidAt: e.lastPaidAt
+      lastPaidAt: e.lastPaidAt,
+      currentScore: e.currentScore,
+      bestScore: e.bestScore,
+      totalScore: e.totalScore,
+      gamesPlayed: e.gamesPlayed,
+      lastScoreAt: e.lastScoreAt
     }))
   });
 });
