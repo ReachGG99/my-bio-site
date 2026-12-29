@@ -482,22 +482,20 @@
     .load-progress { height: 6px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; margin-top: 4px; }
     .load-progress > span { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #ef4444, #38bdf8); transition: width 0.2s ease; }
 
-    .game-subtabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-    .game-subtab-btn {
-      border: 1px solid var(--border); border-radius: 10px; padding: 7px; font-size: 0.76rem; font-weight: 750;
-      color: var(--muted); background: rgba(0,0,0,0.25); cursor: pointer;
-    }
-    .game-subtab-btn.active { color: #e0f2fe; border-color: rgba(56,189,248,0.7); background: rgba(var(--glow-rgb), 0.28); }
     .playlist-item {
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
       padding: 8px 10px; border-radius: 11px; background: rgba(255,255,255,0.05); border: 1px solid var(--border);
       font-size: 0.8rem;
     }
-    .game-lb-row {
-      display: flex; justify-content: space-between; align-items: center; gap: 8px;
-      padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 0.8rem;
+
+    .board-subtabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .board-subtab {
+      border: 1px solid var(--border); border-radius: 11px; padding: 8px 10px; font-size: 0.78rem; font-weight: 750;
+      color: var(--muted); background: rgba(0, 0, 0, 0.25); cursor: pointer;
     }
-    .game-lb-row:last-child { border-bottom: 0; }
+    .board-subtab.active {
+      color: #e0f2fe; border-color: rgba(56, 189, 248, 0.72); background: rgba(var(--glow-rgb), 0.28);
+    }
 
     .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
     .stat-tile { padding: 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border); text-align: center; }
@@ -791,7 +789,7 @@
                   </div>
                 </div>
                 <div>
-                  <div class="game-field-label">Player Tag (Leaderboard)</div>
+                  <div class="game-field-label">Player Tag (Board → Game Score)</div>
                   <input class="game-name-input" id="gPlayerName" type="text" maxlength="20" placeholder="e.g. reachdawg (optional)" />
                 </div>
                 <div id="gResultSummary" class="link-sub" style="display:none; color:#86efac; font-weight:750;"></div>
@@ -802,25 +800,12 @@
           </div>
         </div>
 
-        <div class="game-subtabs">
-          <button class="game-subtab-btn active" data-gsub="playlist" type="button">gamemusic Folder &amp; File</button>
-          <button class="game-subtab-btn" data-gsub="board" type="button">Leaderboard</button>
-        </div>
-
         <div id="gSubPlaylist" class="receipt-card" style="margin-top:0; display:grid; gap:8px;">
           <div id="gPlaylistList" style="display:grid; gap:6px;"></div>
           <label class="btn" style="text-align:center; font-size:0.78rem; padding:9px 10px;">
             Load Local Audio / MP4 / MP3 / WAV / OGG
             <input id="gAudioFileInput" type="file" accept="audio/*,video/mp4,.mp3,.wav,.ogg,.m4a,.aac,.flac" style="display:none;" />
           </label>
-        </div>
-
-        <div id="gSubBoard" class="receipt-card" style="margin-top:0; display:none;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-            <span style="font-weight:750; font-size:0.82rem;">Top Scores (Track + Mode)</span>
-            <button class="btn" id="gRefreshBoardBtn" type="button" style="padding:4px 9px; font-size:0.7rem;">Refresh</button>
-          </div>
-          <div id="gBoardList"><div class="link-sub">Loading...</div></div>
         </div>
       </div>
     </section>
@@ -889,20 +874,24 @@
     <section class="panel" id="tab-leaderboard">
       <div class="tab-box intro-item" data-from="up" style="--i:0; padding:14px;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-          <div style="font-weight:700; font-size:0.95rem;">Global Som Luy Leaderboard</div>
+          <div id="boardTitle" style="font-weight:700; font-size:0.95rem;">Global Som Luy Leaderboard</div>
           <button class="btn" id="refreshLbBtn" type="button" style="padding:5px 10px; font-size:0.74rem;">Refresh</button>
+        </div>
+        <div class="board-subtabs" role="tablist" aria-label="Board categories">
+          <button class="board-subtab active" data-board="luy" type="button">Donations (Som Luy)</button>
+          <button class="board-subtab" data-board="game" type="button">Game Score</button>
         </div>
         <div class="lb-range-tabs" role="tablist" aria-label="Leaderboard timeframe">
           <button class="lb-range-btn" data-range="weekly" type="button">Weekly</button>
           <button class="lb-range-btn" data-range="monthly" type="button">Monthly</button>
           <button class="lb-range-btn active" data-range="alltime" type="button">All-Time</button>
         </div>
-        <div class="stats-grid">
+        <div class="stats-grid" id="luyStatsGrid">
           <div class="stat-tile"><div class="stat-label">Total Views</div><div class="stat-num" id="lbTotalViews">—</div></div>
           <div class="stat-tile"><div class="stat-label">Total USD</div><div class="stat-num" id="lbTotalUsd">$0.00</div></div>
           <div class="stat-tile"><div class="stat-label">Total KHR</div><div class="stat-num" id="lbTotalKhr">0៛</div></div>
         </div>
-        <div class="receipt-card" style="margin-top:0; margin-bottom:10px;">
+        <div class="receipt-card" id="luyMetaCard" style="margin-top:0; margin-bottom:10px;">
           <div class="receipt-row"><span class="receipt-key">Unique Users</span><span class="receipt-val" id="lbUniqueUsers">—</span></div>
           <div class="receipt-row"><span class="receipt-key">Devices</span><span class="receipt-val" id="lbDevices">—</span></div>
         </div>
@@ -1192,11 +1181,15 @@
 
     function syncAudioRouting(reason = "") {
       const hidden = document.hidden;
-      const onSpotify = activeTabName === "music";
+      const onMusicOrGame = activeTabName === "music" || activeTabName === "game";
 
-      if (inGameSession && gameMusicPreference && !hidden) {
+      // Always pause background music (bgm) on Spotify & Game tabs
+      if (onMusicOrGame || hidden) {
         if (!bgm.paused) bgm.pause();
         bgm.muted = true;
+      }
+
+      if (inGameSession && gameMusicPreference && activeTabName === "game" && !hidden) {
         if (gameAudio.src) {
           gameAudio.muted = false;
           gameAudio.play().then(syncAudioUi).catch(() => syncAudioUi());
@@ -1208,7 +1201,7 @@
       if (!gameAudio.paused) gameAudio.pause();
       gameAudio.muted = true;
 
-      if (normalMusicEnabled && !onSpotify && !hidden) {
+      if (normalMusicEnabled && !onMusicOrGame && !hidden) {
         bgm.muted = false;
         bgm.play().then(syncAudioUi).catch(() => syncAudioUi());
         if (reason) showTopLoader(reason, "loaded", 1200);
@@ -1234,16 +1227,37 @@
         .replace(/"/g, "&quot;");
     }
 
+    let currentBoardType = "luy";
     let currentLbRange = "alltime";
     let latestVisitorFlag = "🌐";
 
-    async function loadLeaderboard(range = currentLbRange) {
+    function syncBoardUi() {
+      document.querySelectorAll(".board-subtab").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.board === currentBoardType);
+      });
+      const titleEl = document.getElementById("boardTitle");
+      if (titleEl) {
+        titleEl.textContent = currentBoardType === "game"
+          ? "Global Game Score Leaderboard"
+          : "Global Som Luy Leaderboard";
+      }
+      const isLuy = currentBoardType === "luy";
+      document.getElementById("luyStatsGrid").style.display = isLuy ? "grid" : "none";
+      document.getElementById("luyMetaCard").style.display = isLuy ? "block" : "none";
+    }
+
+    async function loadLeaderboard(range = currentLbRange, board = currentBoardType) {
       currentLbRange = range;
+      currentBoardType = board === "game" ? "game" : "luy";
+      syncBoardUi();
       document.querySelectorAll(".lb-range-btn").forEach((btn) => {
         btn.classList.toggle("active", btn.dataset.range === currentLbRange);
       });
       try {
-        const res = await fetch(`/api/leaderboard?range=${encodeURIComponent(currentLbRange)}`, { cache: "no-store" });
+        const res = await fetch(
+          `/api/leaderboard?board=${encodeURIComponent(currentBoardType)}&range=${encodeURIComponent(currentLbRange)}&limit=50`,
+          { cache: "no-store" }
+        );
         if (!res.ok) return;
         const data = await res.json();
         document.getElementById("lbTotalViews").textContent = Number(data.totalViews || 0).toLocaleString("en-US");
@@ -1264,16 +1278,28 @@
         const listEl = document.getElementById("lbList");
         const entries = Array.isArray(data.entries) ? data.entries : [];
         if (!entries.length) {
-          listEl.innerHTML = `<div class="link-sub" style="text-align:center;">No paid Luy in ${escapeHtml(currentLbRange)} — be #1!</div>`;
+          listEl.innerHTML = `<div class="link-sub" style="text-align:center;">No ${currentBoardType === "game" ? "game scores" : "paid Luy"} in ${escapeHtml(currentLbRange)} — be #1!</div>`;
         } else {
-          listEl.innerHTML = entries.slice(0, 10).map((e, idx) => {
-            const amt = formatPairFromTotals(e.totalUsd || 0, e.totalKhr || 0);
+          listEl.innerHTML = entries.slice(0, 20).map((e, idx) => {
             const displayName = e.anonymous ? "Anonymous" : String(e.name || "supporter").toLowerCase();
-            const flagPrefix = idx === 1 ? `${escapeHtml(e.countryFlag || latestVisitorFlag)} ` : "";
+            const flag = escapeHtml(e.countryFlag || latestVisitorFlag);
+            if (currentBoardType === "game") {
+              const best = Number(e.bestScore || 0).toLocaleString("en-US");
+              return `
+                <div class="lb-row">
+                  <div>
+                    <div class="lb-name">#${e.rank || idx + 1} ${flag} ${escapeHtml(displayName)}</div>
+                    <div class="lb-sub">${Number(e.gamesPlayed || 0)} games</div>
+                  </div>
+                  <div class="lb-amt">${best} pts</div>
+                </div>
+              `;
+            }
+            const amt = formatPairFromTotals(e.totalUsd || 0, e.totalKhr || 0);
             return `
               <div class="lb-row">
                 <div>
-                  <div class="lb-name">#${e.rank} ${flagPrefix}${escapeHtml(displayName)}</div>
+                  <div class="lb-name">#${e.rank || idx + 1} ${flag} ${escapeHtml(displayName)}</div>
                   <div class="lb-sub">${escapeHtml(e.bankName || "Bakong")}</div>
                 </div>
                 <div class="lb-amt">${amt}</div>
@@ -1284,16 +1310,23 @@
       } catch {}
     }
 
+    document.querySelectorAll(".board-subtab").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        playPopSound(560);
+        await loadLeaderboard(currentLbRange, btn.dataset.board);
+      });
+    });
+
     document.querySelectorAll(".lb-range-btn").forEach((btn) => {
       btn.addEventListener("click", async () => {
         playPopSound(560);
-        await loadLeaderboard(btn.dataset.range);
+        await loadLeaderboard(btn.dataset.range, currentBoardType);
       });
     });
 
     document.getElementById("refreshLbBtn").addEventListener("click", async () => {
       playPopSound(600);
-      await loadLeaderboard(currentLbRange);
+      await loadLeaderboard(currentLbRange, currentBoardType);
       showTopLoader("Leaderboard updated", "loaded", 1200);
     });
 
@@ -1335,7 +1368,7 @@
           syncAudioRouting();
           window.dispatchEvent(new Event("reachdawg:gameenter"));
         }
-        if (targetTab === "leaderboard") loadLeaderboard(currentLbRange);
+        if (targetTab === "leaderboard") loadLeaderboard(currentLbRange, currentBoardType);
       });
     });
     document.getElementById("spotifyIframe").addEventListener("pointerdown", stopSiteAudioForSpotify);
@@ -1352,7 +1385,7 @@
         .then((r) => r.ok ? r.json() : null)
         .then((v) => {
           if (v?.countryFlag) latestVisitorFlag = v.countryFlag;
-          return loadLeaderboard(currentLbRange);
+          return loadLeaderboard(currentLbRange, currentBoardType);
         })
         .catch(() => {});
 
@@ -1378,9 +1411,17 @@
         if (!dragging) return; dragging = false; audioFab.classList.remove("dragging");
         if (moved) return;
         unlockPopCtx();
-        if (inGameSession) {
+        if (activeTabName === "game") {
+          if (!inGameSession) {
+            syncAudioRouting("Paused in Game tab");
+            return;
+          }
           gameMusicPreference = !gameMusicPreference;
           syncAudioRouting(gameMusicPreference ? "Game music on" : "Game music off");
+          return;
+        }
+        if (activeTabName === "music") {
+          syncAudioRouting("Paused for Spotify");
           return;
         }
         normalMusicEnabled = !normalMusicEnabled;
@@ -1584,16 +1625,6 @@
         });
       });
 
-      document.querySelectorAll(".game-subtab-btn").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const mode = btn.dataset.gsub;
-          document.querySelectorAll(".game-subtab-btn").forEach((b) => b.classList.toggle("active", b === btn));
-          document.getElementById("gSubPlaylist").style.display = mode === "playlist" ? "grid" : "none";
-          document.getElementById("gSubBoard").style.display = mode === "board" ? "block" : "none";
-          if (mode === "board") loadGameLeaderboard();
-        });
-      });
-
       document.getElementById("gAudioFileInput").addEventListener("change", (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -1604,11 +1635,6 @@
         selectedTrackId = item.id;
         renderPlaylistUI();
         showTopLoader(`Loaded ${item.title}`, "loaded", 1500);
-      });
-
-      document.getElementById("gRefreshBoardBtn").addEventListener("click", () => {
-        playPopSound(580);
-        loadGameLeaderboard();
       });
 
       let state = "menu";
@@ -1846,28 +1872,17 @@
         ctx.globalAlpha = 1; ctx.restore();
       }
 
-      async function saveGameScore(finalScore, finalAcc, finalMaxCombo, trackTitle, diff) {
-        const playerName = (playerInput.value || "").trim().slice(0, 20) || "guest";
-        const entry = { playerName, trackId: selectedTrackId, trackTitle, difficulty: diff, score: finalScore, accuracy: finalAcc, maxCombo: finalMaxCombo, createdAt: Date.now() };
+      async function saveGameScore(finalScore) {
+        const playerName = (playerInput.value || "").trim().slice(0, 20);
+        if (!playerName) return;
         try {
-          await fetch("/api/game/score", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(entry) });
+          await fetch("/api/score/end", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({ playerName, score: finalScore, isFinal: true })
+          });
         } catch {}
-      }
-
-      async function loadGameLeaderboard() {
-        const el = document.getElementById("gBoardList");
-        let rows = [];
-        try {
-          const res = await fetch(`/api/game/leaderboard?trackId=${encodeURIComponent(selectedTrackId)}&difficulty=${encodeURIComponent(selectedDiff)}`, { cache: "no-store" });
-          if (res.ok) { const data = await res.json(); if (Array.isArray(data.entries)) rows = data.entries; }
-        } catch {}
-        if (!rows.length) { el.innerHTML = `<div class="link-sub">No scores yet for this track/mode.</div>`; return; }
-        el.innerHTML = rows.slice(0, 8).map((r, i) => `
-          <div class="game-lb-row">
-            <div><strong>#${i + 1} ${escapeHtml(r.playerName || "guest")}</strong> <span class="link-sub">${escapeHtml(r.difficulty || "normal").toUpperCase()}</span></div>
-            <strong style="color:#86efac;">${Number(r.score || 0).toLocaleString("en-US")}</strong>
-          </div>
-        `).join("");
       }
 
       function exitToMenu() {
@@ -1892,14 +1907,13 @@
         pauseBtn.disabled = true;
         const total = hits + misses;
         const acc = total > 0 ? Math.round((hits / total) * 100) : 100;
-        const track = playlist.find((t) => t.id === selectedTrackId);
-        saveGameScore(score, acc, maxCombo, track?.title || "Track", selectedDiff);
+        saveGameScore(score);
         resultSummary.style.display = "block";
         resultSummary.textContent = `Finished! Score ${score.toLocaleString("en-US")} · Acc ${acc}% · Max Combo ${maxCombo}x`;
         startBtn.textContent = "Play Again";
         overlay.classList.remove("hidden");
         statusLine.textContent = "Full song complete";
-        loadGameLeaderboard();
+        if (currentBoardType === "game") loadLeaderboard(currentLbRange, "game");
       }
 
       function gameLoop(nowMs) {
@@ -2011,11 +2025,10 @@
       });
 
       window.addEventListener("reachdawg:gamepause", () => { if (state === "playing" || state === "paused") exitToMenu(); });
-      window.addEventListener("reachdawg:gameenter", () => { applyGameZoom(); drawGame(performance.now()); loadGameLeaderboard(); });
+      window.addEventListener("reachdawg:gameenter", () => { applyGameZoom(); drawGame(performance.now()); });
 
       applyGameZoom();
       drawGame(performance.now());
-      loadGameLeaderboard();
     })();
 
     // Discord tab live poller
@@ -2221,7 +2234,7 @@
         const res = await fetch("/api/donate/note", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ md5, note }) });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) { thanksStatus.textContent = data.error || "Note couldn't send yet."; return; }
-        noteAutoSent = true; noteInput.disabled = true; preNoteStatus.textContent = "Sent to Reach after payment!"; thanksStatus.textContent = "Note sent to Reach!"; loadLeaderboard(currentLbRange);
+        noteAutoSent = true; noteInput.disabled = true; preNoteStatus.textContent = "Sent to Reach after payment!"; thanksStatus.textContent = "Note sent to Reach!"; loadLeaderboard(currentLbRange, currentBoardType);
       } catch { thanksStatus.textContent = "Network error sending note."; }
     }
     function formatTimeLeft(ms) { const totalSec = Math.max(0, Math.floor(ms / 1000)); return `${String(Math.floor(totalSec / 60)).padStart(2, "0")}:${String(totalSec % 60).padStart(2, "0")}`; }
@@ -2263,7 +2276,7 @@
       document.getElementById("noteStatus").textContent = "";
       document.getElementById("thanksBox").classList.add("active");
       showTopLoader("Payment confirmed", "loaded", 2400);
-      playThanksSound(); flushPendingNote(merged.md5); loadLeaderboard(currentLbRange);
+      playThanksSound(); flushPendingNote(merged.md5); loadLeaderboard(currentLbRange, currentBoardType);
     }
     async function checkPaymentStatusOnce(md5) {
       const cleanMd5 = String(md5 || "").trim(); if (!cleanMd5 || thanked) return;
