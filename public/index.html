@@ -406,7 +406,6 @@
     .receipt-key { color: var(--muted); }
     .receipt-val { font-weight: 650; text-align: right; word-break: break-all; font-variant-numeric: tabular-nums; }
 
-    /* Discord presence header + side-by-side activity card (phone & PC safe) */
     .discord-top-row {
       display: flex;
       align-items: center;
@@ -1509,20 +1508,38 @@
     }
 
     async function checkPaymentStatusOnce(md5) {
-      if (!md5 || thanked) return;
+      const cleanMd5 = String(md5 || "").trim();
+      if (!cleanMd5 || thanked) return;
+      const metaEl = document.getElementById("qrMeta");
       try {
-        const st = await fetch(`/api/donate/status/${encodeURIComponent(md5)}`, { cache: "no-store" });
+        const st = await fetch(`/api/donate/status/${encodeURIComponent(cleanMd5)}`, { cache: "no-store" });
         const info = await st.json().catch(() => ({}));
-        if (!st.ok) return;
+        if (!st.ok) {
+          if (metaEl) metaEl.textContent = `Check failed (${st.status}) · ref ${cleanMd5.slice(0, 8)}`;
+          return;
+        }
         if (info.status === "paid" || info.paid === true) {
           stopPolling();
-          showThanks(info.amount ?? currentDonation?.amount, { ...info, md5 });
-        } else if (info.quotaExceeded) {
-          stopPolling();
-          document.getElementById("qrMeta").textContent = "Daily Bakong limit hit · resets at 00:00 UTC";
-          showTopLoader("Bakong quota hit", "error", 2400);
+          showThanks(info.amount ?? currentDonation?.amount, { ...info, md5: cleanMd5 });
+          return;
         }
-      } catch {}
+        if (info.quotaExceeded) {
+          stopPolling();
+          if (metaEl) metaEl.textContent = "Daily Bakong limit hit · resets at 00:00 UTC";
+          showTopLoader("Bakong quota hit", "error", 2400);
+          return;
+        }
+        if (info.debug === "missing_token") {
+          if (metaEl) metaEl.textContent = "Bakong token missing on server";
+          return;
+        }
+        if (metaEl) {
+          const t = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+          metaEl.textContent = `Auto-checking Bakong · ${t} · ref ${cleanMd5.slice(0, 8)}`;
+        }
+      } catch {
+        if (metaEl) metaEl.textContent = `Auto-check network error · ref ${cleanMd5.slice(0, 8)}`;
+      }
     }
 
     function startAutoPolling(md5, expiresAt) {
@@ -1648,10 +1665,11 @@
     });
 
     function renderActiveQr(data) {
-      currentMd5 = data.md5;
+      currentMd5 = String(data.md5 || "").trim();
+      if (!currentMd5) return;
       const expiresAt = data.expiresAt || (Date.now() + 15 * 60 * 1000), merchantName = data.merchantName || "ReachDawg";
       currentDonation = {
-        md5: data.md5,
+        md5: currentMd5,
         amount: data.amount,
         currency: data.currency || "USD",
         merchantName,
@@ -1662,7 +1680,7 @@
       document.getElementById("khqrName").textContent = merchantName.toUpperCase();
       document.getElementById("khqrAmount").textContent = formatPairFromAmount(data.amount, currentDonation.currency);
       document.getElementById("qrImg").src = data.qrDataUrl;
-      document.getElementById("qrMeta").textContent = `Auto-checking Bakong · ref ${data.md5.slice(0, 8)}`;
+      document.getElementById("qrMeta").textContent = `Auto-checking Bakong · ref ${currentMd5.slice(0, 8)}`;
       const qrBox = document.getElementById("qrBox");
       qrBox.style.display = "block"; qrBox.classList.remove("is-popping"); void qrBox.offsetWidth; qrBox.classList.add("is-popping");
       startCountdown(expiresAt); startAutoPolling(currentMd5, expiresAt);
