@@ -68,6 +68,7 @@ const GEO_CACHE_FILE = path.join(DATA_DIR, "geo_cache.json");
 const DONATIONS_FILE = path.join(DATA_DIR, "donations.json");
 
 const FX_RATE = 4000;
+const MAX_DONATIONS = 2000;
 
 function readJsonSafe(filePath, fallback) {
   try {
@@ -90,6 +91,15 @@ function writeJsonSafe(filePath, data) {
   }
 }
 
+function addBoundedToSet(set, value, maxSize) {
+  if (set.has(value)) return;
+  if (set.size >= maxSize) {
+    const oldest = set.values().next().value;
+    if (oldest !== undefined) set.delete(oldest);
+  }
+  set.add(value);
+}
+
 const statsState = (() => {
   const saved = readJsonSafe(STATS_FILE, { totalViews: 0, byCountry: {}, byDevice: {} });
   return {
@@ -101,7 +111,7 @@ const statsState = (() => {
 
 const visitorsSet = (() => {
   const saved = readJsonSafe(VISITORS_FILE, { ids: [] });
-  return new Set(Array.isArray(saved.ids) ? saved.ids.slice(0, 50000) : []);
+  return new Set(Array.isArray(saved.ids) ? saved.ids.slice(-50000) : []);
 })();
 
 const leaderboardState = (() => {
@@ -110,14 +120,16 @@ const leaderboardState = (() => {
     totalReceivedKhr: 0,
     paidCount: 0,
     recordedMd5: [],
-    entries: []
+    entries: [],
+    txHistory: []
   });
   return {
     totalReceivedUsd: Number(saved.totalReceivedUsd) || 0,
     totalReceivedKhr: Number(saved.totalReceivedKhr) || 0,
     paidCount: Number(saved.paidCount) || 0,
-    recordedMd5: new Set(Array.isArray(saved.recordedMd5) ? saved.recordedMd5 : []),
-    entries: Array.isArray(saved.entries) ? saved.entries : []
+    recordedMd5: new Set(Array.isArray(saved.recordedMd5) ? saved.recordedMd5.slice(-5000) : []),
+    entries: Array.isArray(saved.entries) ? saved.entries : [],
+    txHistory: Array.isArray(saved.txHistory) ? saved.txHistory.slice(-10000) : []
   };
 })();
 
@@ -148,7 +160,8 @@ function persistLeaderboard() {
     totalReceivedKhr: leaderboardState.totalReceivedKhr,
     paidCount: leaderboardState.paidCount,
     recordedMd5: Array.from(leaderboardState.recordedMd5).slice(-5000),
-    entries: leaderboardState.entries.slice(0, 200)
+    entries: leaderboardState.entries.slice(0, 200),
+    txHistory: leaderboardState.txHistory.slice(-10000)
   });
 }
 
@@ -187,7 +200,6 @@ const BANK_CODES = {
   bakong: "Bakong Wallet"
 };
 
-const MAX_DONATIONS = 2000;
 const donations = (() => {
   const saved = readJsonSafe(DONATIONS_FILE, { items: [] });
   const map = new Map();
@@ -243,6 +255,8 @@ function normalizeDonorName(rawName, anonymous) {
 }
 
 function getClientIp(req) {
+  const cfIp = req.get("cf-connecting-ip");
+  if (cfIp) return cfIp.trim();
   const xf = req.get("x-forwarded-for");
   if (typeof xf === "string" && xf.length > 0) return xf.split(",")[0].trim();
   return req.ip || req.socket?.remoteAddress || "unknown";
@@ -524,6 +538,10 @@ function extractPaymentMeta(txData, donation) {
   };
 }
 
+function computePoints(usd, khr) {
+  return (Number(usd) || 0) + (Number(khr) || 0) / FX_RATE;
+}
+
 function recordPaidLeaderboard(donation, txData) {
   if (!donation || leaderboardState.recordedMd5.has(donation.md5)) return;
   const meta = extractPaymentMeta(txData, donation);
@@ -532,7 +550,7 @@ function recordPaidLeaderboard(donation, txData) {
   const paidAt = donation.paidAt || Date.now();
   const isAnon = Boolean(donation.anonymous);
 
-  leaderboardState.recordedMd5.add(donation.md5);
+  addBoundedToSet(leaderboardState.recordedMd5, donation.md5, 5000);
   leaderboardState.paidCount += 1;
   if (currency === "KHR") leaderboardState.totalReceivedKhr += amountNum;
   else leaderboardState.totalReceivedUsd += amountNum;
@@ -541,6 +559,21 @@ function recordPaidLeaderboard(donation, txData) {
     ? `anon:${donation.md5}`
     : (donation.donorKey || `user:${meta.senderName.toLowerCase()}`);
   donation.entryKey = key;
+
+  leaderboardState.txHistory.push({
+    md5: donation.md5,
+    key,
+    name: isAnon ? "Anonymous" : meta.senderName.toLowerCase(),
+    anonymous: isAnon,
+    bankName: meta.bankName,
+    countryFlag: donation.countryFlag || "🌐",
+    amountUsd: currency === "KHR" ? 0 : amountNum,
+    amountKhr: currency === "KHR" ? amountNum : 0,
+    paidAt
+  });
+  if (leaderboardState.txHistory.length > 10000) {
+    leaderboardState.txHistory = leaderboardState.txHistory.slice(-10000);
+  }
 
   const existing = !isAnon ? leaderboardState.entries.find((e) => e.key === key && !e.anonymous) : null;
   if (existing) {
@@ -565,13 +598,127 @@ function recordPaidLeaderboard(donation, txData) {
     });
   }
 
-  leaderboardState.entries.sort((a, b) => {
-    const aScore = (Number(a.totalUsd) || 0) + (Number(a.totalKhr) || 0) / FX_RATE;
-    const bScore = (Number(b.totalUsd) || 0) + (Number(b.totalKhr) || 0) / FX_RATE;
-    return bScore - aScore;
-  });
+  leaderboardState.entries.sort(
+    (a, b) => computePoints(b.totalUsd, b.totalKhr) - computePoints(a.totalUsd, a.totalKhr)
+  );
 
   persistLeaderboard();
+}
+
+function buildRangeLeaderboard(range, now = Date.now()) {
+  const cutoff =
+    range === "weekly" ? now - 7 * 24 * 60 * 60 * 1000 :
+    range === "monthly" ? now - 30 * 24 * 60 * 60 * 1000 :
+    0;
+
+  if (!cutoff) {
+    const entries = leaderboardState.entries.map((e) => ({
+      key: e.key,
+      name: e.anonymous ? "Anonymous" : String(e.name || "supporter").toLowerCase(),
+      anonymous: Boolean(e.anonymous),
+      bankName: e.bankName || "Bakong",
+      countryFlag: e.countryFlag || "🌐",
+      totalUsd: Number((e.totalUsd || 0).toFixed(2)),
+      totalKhr: Math.round(e.totalKhr || 0),
+      points: Number(computePoints(e.totalUsd, e.totalKhr).toFixed(4)),
+      donationsCount: e.donationsCount || 1,
+      lastPaidAt: e.lastPaidAt || null,
+      note: e.note || ""
+    }));
+    const totalUsd = entries.reduce((sum, e) => sum + e.totalUsd, 0);
+    const totalKhr = entries.reduce((sum, e) => sum + e.totalKhr, 0);
+    return {
+      range: "alltime",
+      totalReceivedUsd: Number(totalUsd.toFixed(2)),
+      totalReceivedKhr: Math.round(totalKhr),
+      totalPoints: Number(computePoints(totalUsd, totalKhr).toFixed(4)),
+      paidCount: leaderboardState.paidCount,
+      entries
+    };
+  }
+
+  const noteByKey = new Map();
+  for (const e of leaderboardState.entries) {
+    if (e.note) noteByKey.set(e.key, e.note);
+  }
+
+  const grouped = new Map();
+  let txCount = 0;
+  for (const tx of leaderboardState.txHistory) {
+    if ((tx.paidAt || 0) < cutoff) continue;
+    txCount += 1;
+    const key = tx.key || (tx.anonymous ? `anon:${tx.md5}` : `user:${tx.name}`);
+    const cur = grouped.get(key) || {
+      key,
+      name: tx.anonymous ? "Anonymous" : String(tx.name || "supporter").toLowerCase(),
+      anonymous: Boolean(tx.anonymous),
+      bankName: tx.bankName || "Bakong",
+      countryFlag: tx.countryFlag || "🌐",
+      totalUsd: 0,
+      totalKhr: 0,
+      donationsCount: 0,
+      lastPaidAt: 0,
+      note: noteByKey.get(key) || ""
+    };
+    cur.totalUsd += Number(tx.amountUsd) || 0;
+    cur.totalKhr += Number(tx.amountKhr) || 0;
+    cur.donationsCount += 1;
+    cur.lastPaidAt = Math.max(cur.lastPaidAt, tx.paidAt || 0);
+    if (tx.bankName) cur.bankName = tx.bankName;
+    if (tx.countryFlag) cur.countryFlag = tx.countryFlag;
+    grouped.set(key, cur);
+  }
+
+  const entries = Array.from(grouped.values())
+    .map((e) => ({
+      ...e,
+      totalUsd: Number(e.totalUsd.toFixed(2)),
+      totalKhr: Math.round(e.totalKhr),
+      points: Number(computePoints(e.totalUsd, e.totalKhr).toFixed(4))
+    }))
+    .sort((a, b) => b.points - a.points);
+
+  const totalUsd = entries.reduce((sum, e) => sum + e.totalUsd, 0);
+  const totalKhr = entries.reduce((sum, e) => sum + e.totalKhr, 0);
+
+  return {
+    range,
+    totalReceivedUsd: Number(totalUsd.toFixed(2)),
+    totalReceivedKhr: Math.round(totalKhr),
+    totalPoints: Number(computePoints(totalUsd, totalKhr).toFixed(4)),
+    paidCount: txCount,
+    entries
+  };
+}
+
+function getHighestPointsSummary() {
+  const now = Date.now();
+  const weekly = buildRangeLeaderboard("weekly", now);
+  const monthly = buildRangeLeaderboard("monthly", now);
+  const alltime = buildRangeLeaderboard("alltime", now);
+
+  const formatLeader = (board) => {
+    const top = board.entries[0] || null;
+    if (!top) return null;
+    return {
+      name: top.name,
+      anonymous: top.anonymous,
+      bankName: top.bankName,
+      countryFlag: top.countryFlag,
+      points: top.points,
+      totalUsd: top.totalUsd,
+      totalKhr: top.totalKhr,
+      donationsCount: top.donationsCount,
+      lastPaidAt: top.lastPaidAt
+    };
+  };
+
+  return {
+    fxRate: FX_RATE,
+    weekly: formatLeader(weekly),
+    monthly: formatLeader(monthly),
+    alltime: formatLeader(alltime)
+  };
 }
 
 function attachNoteToLeaderboard(md5, note) {
@@ -761,7 +908,7 @@ app.post("/api/visit", async (req, res) => {
     );
   }
   if (!visitorsSet.has(vid)) {
-    visitorsSet.add(vid);
+    addBoundedToSet(visitorsSet, vid, 50000);
     isNewVisitor = true;
     persistVisitors();
   }
@@ -770,7 +917,7 @@ app.post("/api/visit", async (req, res) => {
   const alreadyCountedToday = dailyViewsState.keys.has(dailyKey);
 
   if (!alreadyCountedToday) {
-    dailyViewsState.keys.add(dailyKey);
+    addBoundedToSet(dailyViewsState.keys, dailyKey, 50000);
     persistDailyViews();
 
     statsState.totalViews += 1;
@@ -830,42 +977,35 @@ app.get("/api/leaderboard/check", (req, res) => {
   });
 });
 
-// Global Leaderboard + Total Luy + Total Views (weekly / monthly / alltime)
+// Global Leaderboard + Highest Points (weekly / monthly / alltime)
 app.get("/api/leaderboard", (req, res) => {
   const range = ["weekly", "monthly", "alltime"].includes(String(req.query?.range || ""))
     ? String(req.query.range)
     : "alltime";
-  const now = Date.now();
-  const cutoff =
-    range === "weekly" ? now - 7 * 24 * 60 * 60 * 1000 :
-    range === "monthly" ? now - 30 * 24 * 60 * 60 * 1000 :
-    0;
-
-  const filtered = cutoff
-    ? leaderboardState.entries.filter((e) => (e.lastPaidAt || 0) >= cutoff)
-    : leaderboardState.entries;
-
-  const rangeUsd = filtered.reduce((sum, e) => sum + (Number(e.totalUsd) || 0), 0);
-  const rangeKhr = filtered.reduce((sum, e) => sum + (Number(e.totalKhr) || 0), 0);
+  const board = buildRangeLeaderboard(range);
 
   return res.json({
-    range,
+    range: board.range,
     totalViews: statsState.totalViews,
     uniqueVisitors: visitorsSet.size,
-    totalReceivedUsd: Number(rangeUsd.toFixed(2)),
-    totalReceivedKhr: Math.round(rangeKhr),
-    paidCount: filtered.length,
+    totalReceivedUsd: board.totalReceivedUsd,
+    totalReceivedKhr: board.totalReceivedKhr,
+    totalPoints: board.totalPoints,
+    paidCount: board.paidCount,
+    entriesCount: board.entries.length,
+    highestPoints: getHighestPointsSummary(),
     byDevice: statsState.byDevice,
-    entries: filtered.slice(0, 25).map((e, idx) => ({
+    entries: board.entries.slice(0, 25).map((e, idx) => ({
       rank: idx + 1,
-      name: e.anonymous ? "Anonymous" : String(e.name || "supporter").toLowerCase(),
-      anonymous: Boolean(e.anonymous),
+      name: e.name,
+      anonymous: e.anonymous,
       bankName: e.bankName,
-      countryFlag: e.countryFlag || "🌐",
-      totalUsd: Number((e.totalUsd || 0).toFixed(2)),
-      totalKhr: Math.round(e.totalKhr || 0),
-      donationsCount: e.donationsCount || 1,
-      lastPaidAt: e.lastPaidAt || null
+      countryFlag: e.countryFlag,
+      totalUsd: e.totalUsd,
+      totalKhr: e.totalKhr,
+      points: e.points,
+      donationsCount: e.donationsCount,
+      lastPaidAt: e.lastPaidAt
     }))
   });
 });
