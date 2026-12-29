@@ -227,7 +227,7 @@ const KHQR_REUSE_WINDOW_MS = Number(process.env.KHQR_REUSE_WINDOW_MS || 2 * 60 *
 const donateCooldownByIp = new Map();
 
 const API_RATE_WINDOW_MS = 60 * 1000;
-const API_RATE_MAX = 120; // raised slightly for live mid-game score checkpoints
+const API_RATE_MAX = 120;
 const apiRateHits = new Map();
 
 const BAKONG_DAILY_LIMIT = 100;
@@ -366,6 +366,19 @@ function readCookie(req, name) {
     if (k === name) return decodeURIComponent(v.join("="));
   }
   return "";
+}
+
+function getCallerPlayerToken(req) {
+  const headerTok = String(req.get("x-player-token") || "").trim();
+  const bodyTok = String(req.body?.playerToken || "").trim();
+  const cookieTok = String(readCookie(req, "rd_player_token") || "").trim();
+  return headerTok || bodyTok || cookieTok;
+}
+
+function hashPlayerToken(token) {
+  const clean = String(token || "").trim();
+  if (!clean) return "";
+  return crypto.createHash("sha256").update(clean).digest("hex").slice(0, 32);
 }
 
 function apiRateLimit(req, res, next) {
@@ -544,18 +557,12 @@ function computePoints(usd, khr) {
   return (Number(usd) || 0) + (Number(khr) || 0) / FX_RATE;
 }
 
-function computeEntrySortScore(e) {
-  const tipPoints = computePoints(e.totalUsd, e.totalKhr);
-  const gameScore = Number(e.bestScore ?? e.totalScore ?? 0) || 0;
-  return { tipPoints, gameScore };
-}
-
 function sortLeaderboardEntries() {
   leaderboardState.entries.sort((a, b) => {
-    const sa = computeEntrySortScore(a);
-    const sb = computeEntrySortScore(b);
-    if (sb.tipPoints !== sa.tipPoints) return sb.tipPoints - sa.tipPoints;
-    return sb.gameScore - sa.gameScore;
+    const aPts = computePoints(a.totalUsd, a.totalKhr);
+    const bPts = computePoints(b.totalUsd, b.totalKhr);
+    if (bPts !== aPts) return bPts - aPts;
+    return (Number(b.bestScore) || 0) - (Number(a.bestScore) || 0);
   });
 }
 
@@ -567,7 +574,9 @@ function ensureLeaderboardEntry(key, name, anonymous = false, meta = {}) {
       name: anonymous ? "Anonymous" : String(name || "supporter").toLowerCase(),
       anonymous: Boolean(anonymous),
       bankName: meta.bankName || "Bakong",
+      country: meta.country || "Unknown",
       countryFlag: meta.countryFlag || "🌐",
+      ownerTokenHash: meta.ownerTokenHash || "",
       totalUsd: 0,
       totalKhr: 0,
       donationsCount: 0,
@@ -582,7 +591,9 @@ function ensureLeaderboardEntry(key, name, anonymous = false, meta = {}) {
     leaderboardState.entries.push(entry);
   }
   if (meta.bankName) entry.bankName = meta.bankName;
-  if (meta.countryFlag) entry.countryFlag = meta.countryFlag;
+  if (meta.country && meta.country !== "Unknown") entry.country = meta.country;
+  if (meta.countryFlag && meta.countryFlag !== "🌐") entry.countryFlag = meta.countryFlag;
+  if (meta.ownerTokenHash && !entry.ownerTokenHash) entry.ownerTokenHash = meta.ownerTokenHash;
   return entry;
 }
 
@@ -593,6 +604,8 @@ function recordPaidLeaderboard(donation, txData) {
   const currency = meta.currencyVal === "KHR" ? "KHR" : "USD";
   const paidAt = donation.paidAt || Date.now();
   const isAnon = Boolean(donation.anonymous);
+  const country = donation.country || "Unknown";
+  const countryFlag = donation.countryFlag || countryFlagEmoji(country);
 
   addBoundedToSet(leaderboardState.recordedMd5, donation.md5, 5000);
   leaderboardState.paidCount += 1;
@@ -611,7 +624,8 @@ function recordPaidLeaderboard(donation, txData) {
     name: isAnon ? "Anonymous" : meta.senderName.toLowerCase(),
     anonymous: isAnon,
     bankName: meta.bankName,
-    countryFlag: donation.countryFlag || "🌐",
+    country,
+    countryFlag,
     amountUsd: currency === "KHR" ? 0 : amountNum,
     amountKhr: currency === "KHR" ? amountNum : 0,
     score: 0,
@@ -625,7 +639,7 @@ function recordPaidLeaderboard(donation, txData) {
     key,
     isAnon ? "Anonymous" : meta.senderName.toLowerCase(),
     isAnon,
-    { bankName: meta.bankName, countryFlag: donation.countryFlag || "🌐" }
+    { bankName: meta.bankName, country, countryFlag }
   );
   if (currency === "KHR") entry.totalKhr = (Number(entry.totalKhr) || 0) + amountNum;
   else entry.totalUsd = (Number(entry.totalUsd) || 0) + amountNum;
@@ -636,123 +650,176 @@ function recordPaidLeaderboard(donation, txData) {
   persistLeaderboard();
 }
 
-function buildRangeLeaderboard(range, now = Date.now()) {
+function buildTopCountries(entries, boardType) {
+  const map = new Map();
+  for (const e of entries) {
+    const code = String(e.country || "Unknown").toUpperCase();
+    if (code === "UNKNOWN" || code === "LOCAL") continue;
+    const cur = map.get(code) || {
+      country: code,
+      countryFlag: e.countryFlag || countryFlagEmoji(code),
+      count: 0,
+      value: 0
+    };
+    cur.count += 1;
+    cur.value += boardType === "game" ? (Number(e.bestScore) || 0) : (Number(e.points) || 0);
+    map.set(code, cur);
+  }
+  return Array.from(map.values())
+    .sort((a, b) => b.value - a.value || b.count - a.count)
+    .slice(0, 8);
+}
+
+function buildBoard(boardType, range, now = Date.now()) {
+  const isGame = boardType === "game";
   const cutoff =
     range === "weekly" ? now - 7 * 24 * 60 * 60 * 1000 :
     range === "monthly" ? now - 30 * 24 * 60 * 60 * 1000 :
     0;
 
+  const metaByKey = new Map();
+  for (const e of leaderboardState.entries) metaByKey.set(e.key, e);
+
   if (!cutoff) {
-    const entries = leaderboardState.entries.map((e) => ({
-      key: e.key,
-      name: e.anonymous ? "Anonymous" : String(e.name || "supporter").toLowerCase(),
-      anonymous: Boolean(e.anonymous),
-      bankName: e.bankName || "Bakong",
-      countryFlag: e.countryFlag || "🌐",
-      totalUsd: Number((e.totalUsd || 0).toFixed(2)),
-      totalKhr: Math.round(e.totalKhr || 0),
-      points: Number(computePoints(e.totalUsd, e.totalKhr).toFixed(4)),
-      donationsCount: e.donationsCount || 0,
-      lastPaidAt: e.lastPaidAt || null,
-      note: e.note || "",
-      currentScore: Number(e.currentScore) || 0,
-      bestScore: Number(e.bestScore) || 0,
-      totalScore: Number(e.totalScore) || 0,
-      gamesPlayed: Number(e.gamesPlayed) || 0,
-      lastScoreAt: e.lastScoreAt || null
-    }));
-    const totalUsd = entries.reduce((sum, e) => sum + e.totalUsd, 0);
-    const totalKhr = entries.reduce((sum, e) => sum + e.totalKhr, 0);
+    const filtered = leaderboardState.entries.filter((e) =>
+      isGame
+        ? (Number(e.bestScore) || 0) > 0 || (Number(e.currentScore) || 0) > 0
+        : (Number(e.totalUsd) || 0) > 0 || (Number(e.totalKhr) || 0) > 0
+    );
+
+    const mapped = filtered.map((e) => {
+      const totalUsd = Number((Number(e.totalUsd) || 0).toFixed(2));
+      const totalKhr = Math.round(Number(e.totalKhr) || 0);
+      const points = Number(computePoints(totalUsd, totalKhr).toFixed(4));
+      const bestScore = Number(e.bestScore) || 0;
+      const country = e.country || "Unknown";
+      return {
+        key: e.key,
+        name: e.anonymous ? "Anonymous" : String(e.name || "supporter").toLowerCase(),
+        anonymous: Boolean(e.anonymous),
+        bankName: e.bankName || "Bakong",
+        country,
+        countryFlag: e.countryFlag || countryFlagEmoji(country),
+        totalUsd,
+        totalKhr,
+        points,
+        donationsCount: Number(e.donationsCount) || 0,
+        lastPaidAt: e.lastPaidAt || null,
+        note: e.note || "",
+        currentScore: Number(e.currentScore) || 0,
+        bestScore,
+        totalScore: Number(e.totalScore) || bestScore,
+        gamesPlayed: Number(e.gamesPlayed) || 0,
+        lastScoreAt: e.lastScoreAt || null
+      };
+    });
+
+    mapped.sort((a, b) =>
+      isGame
+        ? b.bestScore - a.bestScore || b.points - a.points
+        : b.points - a.points || b.bestScore - a.bestScore
+    );
+
+    const totalUsd = mapped.reduce((s, e) => s + e.totalUsd, 0);
+    const totalKhr = mapped.reduce((s, e) => s + e.totalKhr, 0);
+
     return {
+      board: isGame ? "game" : "luy",
       range: "alltime",
       totalReceivedUsd: Number(totalUsd.toFixed(2)),
       totalReceivedKhr: Math.round(totalKhr),
       totalPoints: Number(computePoints(totalUsd, totalKhr).toFixed(4)),
       paidCount: leaderboardState.paidCount,
-      entries
+      topCountries: buildTopCountries(mapped, isGame ? "game" : "luy"),
+      entries: mapped
     };
-  }
-
-  const metaByKey = new Map();
-  for (const e of leaderboardState.entries) {
-    metaByKey.set(e.key, e);
   }
 
   const grouped = new Map();
   let txCount = 0;
+
   for (const tx of leaderboardState.txHistory) {
     if ((tx.paidAt || 0) < cutoff) continue;
     const isTip = tx.type !== "score" && ((Number(tx.amountUsd) || 0) > 0 || (Number(tx.amountKhr) || 0) > 0);
+    const scoreVal = Number(tx.score) || 0;
+    if (isGame && scoreVal <= 0) continue;
+    if (!isGame && !isTip) continue;
     if (isTip) txCount += 1;
 
     const key = tx.key || (tx.anonymous ? `anon:${tx.md5}` : `user:${tx.name}`);
     const base = metaByKey.get(key);
+    const country = tx.country || base?.country || "Unknown";
     const cur = grouped.get(key) || {
       key,
       name: tx.anonymous ? "Anonymous" : String(tx.name || "supporter").toLowerCase(),
       anonymous: Boolean(tx.anonymous),
-      bankName: tx.bankName || "Bakong",
-      countryFlag: tx.countryFlag || "🌐",
+      bankName: tx.bankName || base?.bankName || "Bakong",
+      country,
+      countryFlag: tx.countryFlag || base?.countryFlag || countryFlagEmoji(country),
       totalUsd: 0,
       totalKhr: 0,
       donationsCount: 0,
       lastPaidAt: 0,
       note: base?.note || "",
       currentScore: Number(base?.currentScore) || 0,
-      bestScore: Number(base?.bestScore) || 0,
+      bestScore: 0,
       totalScore: Number(base?.totalScore) || 0,
       gamesPlayed: Number(base?.gamesPlayed) || 0,
       lastScoreAt: base?.lastScoreAt || null
     };
+
     cur.totalUsd += Number(tx.amountUsd) || 0;
     cur.totalKhr += Number(tx.amountKhr) || 0;
     if (isTip) {
       cur.donationsCount += 1;
       cur.lastPaidAt = Math.max(cur.lastPaidAt, tx.paidAt || 0);
     }
-    if (Number(tx.score) > 0) {
-      cur.bestScore = Math.max(cur.bestScore, Number(tx.score));
-    }
-    if (tx.bankName) cur.bankName = tx.bankName;
-    if (tx.countryFlag) cur.countryFlag = tx.countryFlag;
+    if (scoreVal > cur.bestScore) cur.bestScore = scoreVal;
     grouped.set(key, cur);
   }
 
-  const entries = Array.from(grouped.values())
-    .map((e) => ({
-      ...e,
-      totalUsd: Number(e.totalUsd.toFixed(2)),
-      totalKhr: Math.round(e.totalKhr),
-      points: Number(computePoints(e.totalUsd, e.totalKhr).toFixed(4))
-    }))
-    .sort((a, b) => b.points - a.points || b.bestScore - a.bestScore);
+  const mapped = Array.from(grouped.values())
+    .map((e) => {
+      const totalUsd = Number(e.totalUsd.toFixed(2));
+      const totalKhr = Math.round(e.totalKhr);
+      return {
+        ...e,
+        totalUsd,
+        totalKhr,
+        points: Number(computePoints(totalUsd, totalKhr).toFixed(4))
+      };
+    })
+    .sort((a, b) =>
+      isGame
+        ? b.bestScore - a.bestScore || b.points - a.points
+        : b.points - a.points || b.bestScore - a.bestScore
+    );
 
-  const totalUsd = entries.reduce((sum, e) => sum + e.totalUsd, 0);
-  const totalKhr = entries.reduce((sum, e) => sum + e.totalKhr, 0);
+  const totalUsd = mapped.reduce((s, e) => s + e.totalUsd, 0);
+  const totalKhr = mapped.reduce((s, e) => s + e.totalKhr, 0);
 
   return {
+    board: isGame ? "game" : "luy",
     range,
     totalReceivedUsd: Number(totalUsd.toFixed(2)),
     totalReceivedKhr: Math.round(totalKhr),
     totalPoints: Number(computePoints(totalUsd, totalKhr).toFixed(4)),
     paidCount: txCount,
-    entries
+    topCountries: buildTopCountries(mapped, isGame ? "game" : "luy"),
+    entries: mapped
   };
 }
 
 function getHighestPointsSummary() {
   const now = Date.now();
-  const weekly = buildRangeLeaderboard("weekly", now);
-  const monthly = buildRangeLeaderboard("monthly", now);
-  const alltime = buildRangeLeaderboard("alltime", now);
-
-  const formatLeader = (board) => {
+  const pickTop = (board) => {
     const top = board.entries[0] || null;
     if (!top) return null;
     return {
       name: top.name,
       anonymous: top.anonymous,
       bankName: top.bankName,
+      country: top.country,
       countryFlag: top.countryFlag,
       points: top.points,
       totalUsd: top.totalUsd,
@@ -765,9 +832,16 @@ function getHighestPointsSummary() {
 
   return {
     fxRate: FX_RATE,
-    weekly: formatLeader(weekly),
-    monthly: formatLeader(monthly),
-    alltime: formatLeader(alltime)
+    luy: {
+      weekly: pickTop(buildBoard("luy", "weekly", now)),
+      monthly: pickTop(buildBoard("luy", "monthly", now)),
+      alltime: pickTop(buildBoard("luy", "alltime", now))
+    },
+    game: {
+      weekly: pickTop(buildBoard("game", "weekly", now)),
+      monthly: pickTop(buildBoard("game", "monthly", now)),
+      alltime: pickTop(buildBoard("game", "alltime", now))
+    }
   };
 }
 
@@ -1006,8 +1080,7 @@ app.post("/api/visit", async (req, res) => {
   });
 });
 
-// Save current / live score even if the player does not end the game
-app.post("/api/score/save", (req, res) => {
+function handleScoreSave(req, res, isFinalOverride = false) {
   const player = normalizeDonorName(req.body?.playerName ?? req.body?.name, Boolean(req.body?.anonymous));
   if (player.anonymous || !player.key) {
     return res.status(400).json({ error: "Player name is required to save score." });
@@ -1019,24 +1092,45 @@ app.post("/api/score/save", (req, res) => {
   }
 
   const score = Math.min(Math.floor(rawScore), 1_000_000_000);
-  const mode = req.body?.mode === "add" ? "add" : "max";
-  const isFinal = Boolean(req.body?.isFinal);
+  const isFinal = Boolean(isFinalOverride || req.body?.isFinal);
+  const confirmOverwrite = Boolean(req.body?.confirmOverwrite);
   const sessionId = String(req.body?.sessionId || "").slice(0, 64);
   const now = Date.now();
 
+  const callerToken = getCallerPlayerToken(req);
+  const callerTokenHash = hashPlayerToken(callerToken);
+
+  const existing = leaderboardState.entries.find((e) => e.key === player.key && !e.anonymous);
+  if (existing?.ownerTokenHash && callerTokenHash !== existing.ownerTokenHash && !confirmOverwrite) {
+    return res.status(409).json({
+      conflict: true,
+      name: existing.name,
+      bestScore: Number(existing.bestScore) || 0,
+      country: existing.country || "Unknown",
+      countryFlag: existing.countryFlag || "🌐",
+      warning: `Name "${existing.name}" already exists on the leaderboard. Confirm it's you to save under this name.`
+    });
+  }
+
   const ip = getClientIp(req);
   const headerCountry = getHeaderCountry(req);
-  const countryFlag = headerCountry ? countryFlagEmoji(headerCountry) : "🌐";
+  const country = headerCountry || existing?.country || "Unknown";
+  const countryFlag = headerCountry ? countryFlagEmoji(headerCountry) : (existing?.countryFlag || "🌐");
 
-  const entry = ensureLeaderboardEntry(player.key, player.name, false, { countryFlag });
-  entry.currentScore = score;
-  if (mode === "add") {
-    entry.totalScore = (Number(entry.totalScore) || 0) + score;
-    entry.bestScore = Math.max(Number(entry.bestScore) || 0, entry.totalScore, score);
-  } else {
-    entry.bestScore = Math.max(Number(entry.bestScore) || 0, score);
-    entry.totalScore = Math.max(Number(entry.totalScore) || 0, entry.bestScore);
-  }
+  const issuedToken = callerToken || crypto.randomBytes(16).toString("hex");
+  const issuedHash = hashPlayerToken(issuedToken);
+
+  const entry = ensureLeaderboardEntry(player.key, player.name, false, {
+    country,
+    countryFlag,
+    ownerTokenHash: confirmOverwrite ? issuedHash : (existing?.ownerTokenHash || issuedHash)
+  });
+
+  const prevBest = Number(entry.bestScore) || 0;
+  const savedHigher = score > prevBest;
+  entry.bestScore = Math.max(prevBest, score);
+  entry.currentScore = Math.max(Number(entry.currentScore) || 0, score);
+  entry.totalScore = Math.max(Number(entry.totalScore) || 0, entry.bestScore);
   if (isFinal) {
     entry.gamesPlayed = (Number(entry.gamesPlayed) || 0) + 1;
   }
@@ -1048,6 +1142,7 @@ app.post("/api/score/save", (req, res) => {
     key: player.key,
     name: player.name,
     anonymous: false,
+    country,
     countryFlag,
     score,
     amountUsd: 0,
@@ -1061,13 +1156,23 @@ app.post("/api/score/save", (req, res) => {
   sortLeaderboardEntries();
   persistLeaderboard();
 
+  const isSecure = req.secure || req.get("x-forwarded-proto") === "https";
+  res.setHeader(
+    "Set-Cookie",
+    `rd_player_token=${encodeURIComponent(issuedToken)}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${isSecure ? "; Secure" : ""}`
+  );
+
   return res.json({
     ok: true,
+    savedHigher,
     savedMidGame: !isFinal,
+    playerToken: issuedToken,
     ipHash: hashIp(ip),
     entry: {
       key: entry.key,
       name: entry.name,
+      country: entry.country,
+      countryFlag: entry.countryFlag,
       currentScore: entry.currentScore,
       bestScore: entry.bestScore,
       totalScore: entry.totalScore,
@@ -1077,26 +1182,30 @@ app.post("/api/score/save", (req, res) => {
       lastScoreAt: entry.lastScoreAt
     }
   });
-});
+}
 
-// Explicit game-end endpoint (also records completed game)
-app.post("/api/score/end", (req, res, next) => {
-  req.body = { ...(req.body || {}), isFinal: true };
-  return app._router.handle(req, res, next);
-});
+// Save current / live score (and exit-to-menu saves) — keeps highest score by name
+app.post("/api/score/save", (req, res) => handleScoreSave(req, res, false));
 
-// Check if a normalized username is already on the leaderboard
+// Explicit game-end endpoint
+app.post("/api/score/end", (req, res) => handleScoreSave(req, res, true));
+
+// Check if a normalized username is already on the leaderboard + whether caller owns it
 app.get("/api/leaderboard/check", (req, res) => {
   const donor = normalizeDonorName(req.query?.name, false);
   if (donor.anonymous || !donor.key) {
-    return res.json({ exists: false });
+    return res.json({ exists: false, ownedByCaller: false });
   }
   const entry = leaderboardState.entries.find((e) => e.key === donor.key && !e.anonymous);
   if (!entry) {
-    return res.json({ exists: false });
+    return res.json({ exists: false, ownedByCaller: false });
   }
+  const callerHash = hashPlayerToken(getCallerPlayerToken(req));
+  const ownedByCaller = !entry.ownerTokenHash || (callerHash && callerHash === entry.ownerTokenHash);
+
   return res.json({
     exists: true,
+    ownedByCaller,
     name: entry.name,
     totalUsd: Number((entry.totalUsd || 0).toFixed(2)),
     totalKhr: Math.round(entry.totalKhr || 0),
@@ -1104,20 +1213,23 @@ app.get("/api/leaderboard/check", (req, res) => {
     bestScore: Number(entry.bestScore) || 0,
     currentScore: Number(entry.currentScore) || 0,
     bankName: entry.bankName || "Bakong",
+    country: entry.country || "Unknown",
     countryFlag: entry.countryFlag || "🌐"
   });
 });
 
-// Global Leaderboard + Highest Points (weekly / monthly / alltime)
+// Board API: 2 tabs (luy | game) + weekly / monthly / alltime + country breakdown
 app.get("/api/leaderboard", (req, res) => {
+  const boardType = String(req.query?.board || "").toLowerCase() === "game" ? "game" : "luy";
   const range = ["weekly", "monthly", "alltime"].includes(String(req.query?.range || ""))
     ? String(req.query.range)
     : "alltime";
   const rawLimit = Number(req.query?.limit);
   const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(200, Math.floor(rawLimit))) : 100;
-  const board = buildRangeLeaderboard(range);
+  const board = buildBoard(boardType, range);
 
   return res.json({
+    board: board.board,
     range: board.range,
     totalViews: statsState.totalViews,
     uniqueVisitors: visitorsSet.size,
@@ -1126,6 +1238,7 @@ app.get("/api/leaderboard", (req, res) => {
     totalPoints: board.totalPoints,
     paidCount: board.paidCount,
     entriesCount: board.entries.length,
+    topCountries: board.topCountries,
     highestPoints: getHighestPointsSummary(),
     byDevice: statsState.byDevice,
     entries: board.entries.slice(0, limit).map((e, idx) => ({
@@ -1133,6 +1246,7 @@ app.get("/api/leaderboard", (req, res) => {
       name: e.name,
       anonymous: e.anonymous,
       bankName: e.bankName,
+      country: e.country,
       countryFlag: e.countryFlag,
       totalUsd: e.totalUsd,
       totalKhr: e.totalKhr,
@@ -1291,7 +1405,7 @@ app.post("/api/donate", async (req, res) => {
     const record = {
       md5, amount, currency, merchantName: BAKONG_MERCHANT_NAME, qrDataUrl,
       donorName: donor.name, donorKey: donor.key, anonymous: donor.anonymous,
-      countryFlag,
+      country, countryFlag,
       status: "pending", createdAt: now, expiresAt, paidAt: null,
       lastCheckedAt: 0, discordSent: false, noteSent: false, entryKey: ""
     };
@@ -1301,7 +1415,7 @@ app.post("/api/donate", async (req, res) => {
 
     return res.json({
       md5, amount, currency, merchantName: BAKONG_MERCHANT_NAME, expiresAt, qrDataUrl,
-      donorName: donor.name, anonymous: donor.anonymous, countryFlag
+      donorName: donor.name, anonymous: donor.anonymous, country, countryFlag
     });
   } catch (err) {
     sendRailwayLog("error", "KHQR Generation Failed", { message: err?.message || err });
