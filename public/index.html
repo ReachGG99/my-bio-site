@@ -834,7 +834,7 @@
         <div class="game-top-bar">
           <div class="game-title-wrap">
             <div class="game-title">BEAT SLICES</div>
-            <div class="game-sub" id="gameStatusLine">Pure beats only · Tap L / R · Hold sustained beats · L+R on heavy drops</div>
+            <div class="game-sub" id="gameStatusLine">Instrumental beats only · L/R taps · Hold L/R on sustained bass/synth · L+R on heavy drops</div>
           </div>
           <div style="display:flex; gap:6px; align-items:center;">
             <button class="btn" id="gamePauseBtn" type="button" style="padding:6px 10px; font-size:0.74rem;" disabled>Pause</button>
@@ -1593,7 +1593,7 @@
       ensureSnowLoop();
     })();
 
-    // BEAT SLICES Engine — Pure Beat / Drum / Bass Pattern Reader (NO vocal/singing triggers)
+    // BEAT SLICES Engine — Instrumental Beat / Drum / Bass Pattern Reader (Vocal/singing mids suppressed)
     (() => {
       const STORAGE_NAME_KEY = "reachdawg_rhythm_player_name";
       const STORAGE_OFFSET_KEY = "reachdawg_rhythm_offset_ms";
@@ -1608,9 +1608,9 @@
       const GAME_BG_THEMES = ["sakura", "candy", "voxel", "sunset"];
 
       const DIFF_CFG = {
-        easy:   { speed: 0.82, stepMs: 480, minGapMs: 260, holdTailBufferMs: 420, windowMs: 300, mult: 1.0, blocks: 1, color: "#4ade80", maxBothRatio: 0.12 },
-        normal: { speed: 1.04, stepMs: 340, minGapMs: 190, holdTailBufferMs: 350, windowMs: 255, mult: 1.35, blocks: 2, color: "#38bdf8", maxBothRatio: 0.18 },
-        hard:   { speed: 1.30, stepMs: 245, minGapMs: 145, holdTailBufferMs: 280, windowMs: 215, mult: 1.8, blocks: 4, color: "#f472b6", maxBothRatio: 0.24 }
+        easy:   { speed: 0.82, stepMs: 520, minGapMs: 340, holdTailBufferMs: 480, windowMs: 300, mult: 1.0, blocks: 1, color: "#4ade80", maxBothRatio: 0.14 },
+        normal: { speed: 1.04, stepMs: 370, minGapMs: 250, holdTailBufferMs: 420, windowMs: 255, mult: 1.35, blocks: 2, color: "#38bdf8", maxBothRatio: 0.20 },
+        hard:   { speed: 1.30, stepMs: 270, minGapMs: 185, holdTailBufferMs: 350, windowMs: 215, mult: 1.8, blocks: 4, color: "#f472b6", maxBothRatio: 0.26 }
       };
 
       const gameStage = document.getElementById("gameStage");
@@ -1906,61 +1906,77 @@
         };
       }
 
-      // Beat-only pattern reader: uses ONLY sub-bass/kick, snare/clap, and hi-hat transients.
-      // Mid-band vocal/singing energy is explicitly ignored so singing never floods the chart.
-      function buildBeatOnlyPattern(frames, totalSec, diffKey, seedKey) {
+      // Clean instrumental beat-only chart generator:
+      // - Suppresses vocal mid-range (~220Hz–3.2kHz) during analysis
+      // - Reads sub-bass/kick (LEFT tap + LEFT hold) and crisp snare/hat transients (RIGHT tap + RIGHT hold)
+      // - Uses song-specific phrase/section variation (kick-roll, snare-sync, alternating, hold-left, hold-right, BOTH drop)
+      // - Enforces clean spacing so upcoming notes never look messy during singing sections
+      function buildInstrumentalBeatPattern(frames, totalSec, diffKey, seedKey) {
         const cfg = DIFF_CFG[diffKey] || DIFF_CFG.normal;
-        const rng = mulberry32(hashSeed(`${seedKey}:${diffKey}:beat`));
+        const seed = hashSeed(`${seedKey}:${diffKey}:inst`);
+        const rng = mulberry32(seed);
         const out = [];
         const cues = [];
         const minGapSec = cfg.minGapMs / 1000;
-        const hopSec = frames.length > 1 ? (frames[1].timeSec - frames[0].timeSec || 0.04) : 0.04;
+        const hopSec = frames.length > 1 ? (frames[1].timeSec - frames[0].timeSec || 0.036) : 0.036;
 
         let id = 1;
         let lastLaneTime = [-99, -99];
         let lastAnyTime = -99;
         let holdBusyUntil = [-99, -99];
         let bothCount = 0;
+        let holdLeftCount = 0;
+        let holdRightCount = 0;
         let lastCueSec = -99;
 
-        // Compute adaptive beat thresholds from the track's own kick/snare/hat stats
         const kickVals = frames.map((f) => f.kickFlux).sort((a, b) => a - b);
         const snareVals = frames.map((f) => f.snareFlux).sort((a, b) => a - b);
-        const p72Kick = kickVals[Math.floor(kickVals.length * 0.72)] || 0.14;
-        const p72Snare = snareVals[Math.floor(snareVals.length * 0.72)] || 0.14;
-        const kickThresh = Math.max(0.09, Math.min(0.32, p72Kick * 0.92));
-        const snareThresh = Math.max(0.09, Math.min(0.32, p72Snare * 0.92));
+        const p78Kick = kickVals[Math.floor(kickVals.length * 0.78)] || 0.16;
+        const p78Snare = snareVals[Math.floor(snareVals.length * 0.78)] || 0.16;
 
-        const maxBothAllowed = Math.max(3, Math.floor((totalSec / 12) * (cfg.maxBothRatio / 0.18)));
+        // Higher, cleaner thresholds so vocals/ad-libs never create spam notes
+        const kickThresh = Math.max(0.12, Math.min(0.36, p78Kick * 1.05));
+        const snareThresh = Math.max(0.12, Math.min(0.36, p78Snare * 1.05));
+
+        const maxBothAllowed = Math.max(3, Math.floor((totalSec / 10) * (cfg.maxBothRatio / 0.20)));
+        const phraseStyleOffset = seed % 4;
 
         for (let i = 1; i < frames.length - 1; i++) {
           const f = frames[i];
           const t = f.timeSec;
-          if (t < 1.0 || t > totalSec - 0.8) continue;
+          if (t < 1.1 || t > totalSec - 0.9) continue;
 
-          const kickHit = f.kickFlux >= kickThresh && f.kick >= f.kickFlux * 0.85;
-          const snareHit = f.snareFlux >= snareThresh;
-          const isBeat = kickHit || snareHit;
-          if (!isBeat) continue;
+          // Local peak check so nearby frames of the same drum hit don't duplicate
+          const prev = frames[i - 1];
+          const next = frames[i + 1];
+          const kickPeak = f.kickFlux >= kickThresh && f.kickFlux >= prev.kickFlux * 0.98 && f.kickFlux >= next.kickFlux * 0.95;
+          const snarePeak = f.snareFlux >= snareThresh && f.snareFlux >= prev.snareFlux * 0.98 && f.snareFlux >= next.snareFlux * 0.95;
 
-          // Heavy beat drop cue (purely drum/sub-bass driven)
-          if (f.kick > 0.82 && f.snare > 0.65 && f.kickFlux > kickThresh * 1.35 && t - lastCueSec >= 6.0) {
-            cues.push({ timeMs: Math.round(t * 1000), durationMs: 1150, text: "DROP" });
+          if (!kickPeak && !snarePeak) continue;
+          if (t - lastAnyTime < minGapSec * 0.85) continue;
+
+          // Section phrase varies every ~8 seconds for distinct patterns
+          const sectionIdx = Math.floor(t / 8) + phraseStyleOffset;
+          const sectionMode = sectionIdx % 4; // 0: kick-led, 1: snare-led, 2: alternating groove, 3: heavy drop
+
+          // Heavy beat drop cue (drum + sub-bass surge)
+          if (f.kick > 0.84 && f.snare > 0.62 && t - lastCueSec >= 7.5) {
+            cues.push({ timeMs: Math.round(t * 1000), durationMs: 1200, text: "DROP" });
             lastCueSec = t;
           }
 
-          // BOTH (L+R) tap-tap on heavy dual drum hits (kick + snare together)
+          // BOTH (L+R) tap on true simultaneous heavy kick + snare impact
           const isDualDrum =
-            kickHit &&
-            snareHit &&
-            f.kick > 0.62 &&
-            f.snare > 0.52 &&
-            Math.abs(f.kickFlux - f.snareFlux) < 0.24;
+            kickPeak &&
+            snarePeak &&
+            f.kick > 0.64 &&
+            f.snare > 0.56 &&
+            Math.abs(f.kickFlux - f.snareFlux) < 0.22;
 
           if (
             isDualDrum &&
             bothCount < maxBothAllowed &&
-            t - lastAnyTime >= Math.max(0.56, minGapSec * 2.2) &&
+            t - lastAnyTime >= Math.max(0.68, minGapSec * 2.5) &&
             t >= holdBusyUntil[0] &&
             t >= holdBusyUntil[1]
           ) {
@@ -1972,41 +1988,38 @@
             continue;
           }
 
-          // Lane mapping: Kick/Sub-Bass -> LEFT (0), Snare/Hat/Perc -> RIGHT (1)
-          const lane = f.kickFlux * 1.05 >= f.snareFlux ? 0 : 1;
+          // Lane choice from beat + section variation
+          let lane = f.kickFlux * 1.06 >= f.snareFlux ? 0 : 1;
+          if (sectionMode === 0 && kickPeak && rng() < 0.65) lane = 0;
+          else if (sectionMode === 1 && snarePeak && rng() < 0.65) lane = 1;
+          else if (sectionMode === 2) lane = (out.length + sectionIdx) % 2;
 
           if (t - lastLaneTime[lane] < minGapSec || t < holdBusyUntil[lane]) {
-            const other = lane === 0 ? 1 : 0;
-            if (t - lastLaneTime[other] >= minGapSec && t >= holdBusyUntil[other]) {
-              // Allow alternate lane if on a beat
-            } else {
-              continue;
-            }
+            const other = 1 - lane;
+            if (t - lastLaneTime[other] >= minGapSec && t >= holdBusyUntil[other]) lane = other;
+            else continue;
           }
 
-          const finalLane = (t - lastLaneTime[lane] < minGapSec || t < holdBusyUntil[lane]) ? (1 - lane) : lane;
-          if (t - lastLaneTime[finalLane] < minGapSec || t < holdBusyUntil[finalLane]) continue;
-
-          // Sustained 808/sub-bass or sustained beat roll -> HOLD note
+          // Sustained sub-bass / synth tail check for HOLD at LEFT or HOLD at RIGHT
           let sustainFrames = 0;
-          const bandKey = finalLane === 0 ? "kick" : "snare";
-          for (let k = i + 1; k < Math.min(frames.length, i + 26); k++) {
-            if (frames[k][bandKey] >= 0.58) sustainFrames++;
+          const bandKey = lane === 0 ? "kick" : "snare";
+          for (let k = i + 1; k < Math.min(frames.length, i + 28); k++) {
+            if (frames[k][bandKey] >= 0.62) sustainFrames++;
             else break;
           }
           const sustainSec = sustainFrames * hopSec;
 
           const canHold =
-            sustainSec >= 0.45 &&
-            t > holdBusyUntil[finalLane] + 0.52 &&
-            rng() < (diffKey === "easy" ? 0.34 : diffKey === "hard" ? 0.24 : 0.30);
+            sustainSec >= 0.52 &&
+            t > holdBusyUntil[lane] + 0.65 &&
+            rng() < (diffKey === "easy" ? 0.36 : diffKey === "hard" ? 0.26 : 0.32);
 
-          const holdMs = canHold ? Math.min(980, Math.max(480, Math.round(sustainSec * 720))) : 0;
+          const holdMs = canHold ? Math.min(1050, Math.max(540, Math.round(sustainSec * 760))) : 0;
 
           out.push({
             id: id++,
             type: holdMs > 0 ? "hold" : "tap",
-            lane: finalLane,
+            lane,
             timeMs: Math.round(t * 1000),
             holdMs,
             hit: false,
@@ -2015,19 +2028,45 @@
             holdCompleted: false
           });
 
-          lastLaneTime[finalLane] = t;
+          lastLaneTime[lane] = t;
           lastAnyTime = t;
-          if (holdMs > 0) holdBusyUntil[finalLane] = t + holdMs / 1000 + cfg.holdTailBufferMs / 1000;
+          if (holdMs > 0) {
+            if (lane === 0) holdLeftCount++; else holdRightCount++;
+            holdBusyUntil[lane] = t + holdMs / 1000 + cfg.holdTailBufferMs / 1000;
+          }
         }
 
-        // Steady 4/4 beat fallback if audio decoding fails or is too quiet
-        if (out.length < 16) {
+        // Guarantee both LEFT HOLD and RIGHT HOLD appear in longer songs if audio had few sustains
+        if (totalSec >= 18 && (holdLeftCount === 0 || holdRightCount === 0)) {
+          for (const targetLane of [0, 1]) {
+            if ((targetLane === 0 && holdLeftCount > 0) || (targetLane === 1 && holdRightCount > 0)) continue;
+            const candidate = out.find((n) => n.type === "tap" && n.lane === targetLane && n.timeMs > 4000 && n.timeMs < totalSec * 1000 - 3000);
+            if (candidate) {
+              candidate.type = "hold";
+              candidate.holdMs = 620;
+            }
+          }
+        }
+
+        // Steady 4/4 instrumental fallback if audio decoding fails
+        if (out.length < 14) {
           const stepSec = cfg.stepMs / 1000;
           let barStep = 0;
-          for (let t = 1.0; t < totalSec - 0.8; t += stepSec) {
+          for (let t = 1.2; t < totalSec - 0.9; t += stepSec) {
             const isBoth = barStep % 8 === 0 && bothCount < maxBothAllowed;
-            const lane = barStep % 2 === 0 ? 0 : 1;
-            out.push({ id: id++, type: isBoth ? "both" : "tap", lane: isBoth ? 2 : lane, timeMs: Math.round(t * 1000), holdMs: 0, hit: false, missed: false, holding: false, holdCompleted: false });
+            const isHold = !isBoth && barStep % 6 === 3;
+            const lane = isHold ? (barStep % 12 === 3 ? 0 : 1) : (barStep % 2 === 0 ? 0 : 1);
+            out.push({
+              id: id++,
+              type: isBoth ? "both" : (isHold ? "hold" : "tap"),
+              lane: isBoth ? 2 : lane,
+              timeMs: Math.round(t * 1000),
+              holdMs: isHold ? 620 : 0,
+              hit: false,
+              missed: false,
+              holding: false,
+              holdCompleted: false
+            });
             if (isBoth) bothCount++;
             barStep++;
           }
@@ -2054,11 +2093,11 @@
           const totalSec = decoded.duration || fallbackSec;
 
           const frameSize = Math.max(512, Math.floor(sr * 0.032));
-          const hop = Math.max(256, Math.floor(sr * 0.036));
+          const hop = Math.max(256, Math.floor(sr * 0.04));
 
-          // Low-pass for kick/808 (<= 175 Hz) and high-pass for snare/hat (>= 4200 Hz)
-          const alphaKick = Math.min(0.92, (2 * Math.PI * 175) / sr);
-          const alphaSnareLP = Math.min(0.96, (2 * Math.PI * 4200) / sr);
+          // Low-pass for kick/808 (<= 165 Hz) and high-pass for snare/hat (>= 4600 Hz)
+          const alphaKick = Math.min(0.92, (2 * Math.PI * 165) / sr);
+          const alphaSnareLP = Math.min(0.96, (2 * Math.PI * 4600) / sr);
 
           let lpKick = 0, lpSnare = 0;
           const rawFrames = [];
@@ -2070,7 +2109,7 @@
               const s = ((ch0[pos + k] || 0) + (ch1[pos + k] || 0)) * 0.5;
               lpKick += alphaKick * (s - lpKick);
               lpSnare += alphaSnareLP * (s - lpSnare);
-              const snare = s - lpSnare; // crisp transient / snare / hi-hat (skips singing mids)
+              const snare = s - lpSnare;
               sKick += lpKick * lpKick;
               sSnare += snare * snare;
               count++;
@@ -2095,26 +2134,25 @@
             };
           });
 
-          const built = buildBeatOnlyPattern(frames, totalSec, diffKey, seedKey);
+          const built = buildInstrumentalBeatPattern(frames, totalSec, diffKey, seedKey);
           return { duration: totalSec, notes: built.notes, cues: built.cues };
         } catch {
-          const rng = mulberry32(hashSeed(`${seedKey}:${diffKey}:fallback`));
           const stepSec = cfg.stepMs / 1000;
           const fallbackFrames = [];
           let step = 0;
-          for (let t = 1.0; t < fallbackSec - 0.8; t += stepSec) {
+          for (let t = 1.2; t < fallbackSec - 0.9; t += stepSec) {
             const isKick = step % 2 === 0;
             const isBoth = step % 8 === 0;
             fallbackFrames.push({
               timeSec: t,
-              kick: isKick || isBoth ? 0.85 : 0.25,
-              snare: !isKick || isBoth ? 0.82 : 0.2,
-              kickFlux: isKick || isBoth ? 0.65 : 0.05,
-              snareFlux: !isKick || isBoth ? 0.62 : 0.05
+              kick: isKick || isBoth ? 0.88 : 0.25,
+              snare: !isKick || isBoth ? 0.84 : 0.2,
+              kickFlux: isKick || isBoth ? 0.68 : 0.05,
+              snareFlux: !isKick || isBoth ? 0.64 : 0.05
             });
             step++;
           }
-          const built = buildBeatOnlyPattern(fallbackFrames, fallbackSec, diffKey, seedKey);
+          const built = buildInstrumentalBeatPattern(fallbackFrames, fallbackSec, diffKey, seedKey);
           return { duration: fallbackSec, notes: built.notes, cues: built.cues };
         } finally { if (tempCtx && tempCtx.close) tempCtx.close().catch(() => {}); }
       }
@@ -2550,7 +2588,7 @@
         pickThemeForSong(track.id || track.title); syncDiffBadge();
         const token = ++countdownToken; state = "loading"; startBtn.disabled = true; resultSummary.style.display = "none";
         loadBar.style.width = "35%"; showTopLoader(`Reading beats: ${track.title}`, "loading", 0, 0.88);
-        statusLine.textContent = `Reading beat pattern: ${track.title}...`;
+        statusLine.textContent = `Reading instrumental beat pattern: ${track.title}...`;
         score = 0; combo = 0; maxCombo = 0; comboPop = 0; hits = 0; misses = 0; shakeMs = 0; popups = []; particles = [];
         activeHoldNote = [null, null]; holdScoreAccumMs = [0, 0]; clearPendingPressTimers();
         if (!bgm.paused) bgm.pause(); bgm.muted = true; inGameSession = false;
