@@ -1481,7 +1481,7 @@
       tick();
     })();
 
-    // BEAT SLICES Engine (Holdables, Trails, Saber Animations, Face Expressions, Song Sync)
+    // BEAT SLICES Engine (Fixed smaller hit zones, bigger road for runner, matched note size)
     (() => {
       const STORAGE_NAME_KEY = "reachdawg_rhythm_player_name";
       const ZOOM_LEVELS = [1, 1.12, 1.24];
@@ -1669,7 +1669,7 @@
       let leftHolding = false, rightHolding = false;
       let activePadPointer = [null, null];
       let activeHoldNote = [null, null];
-      let faceMood = "idle"; // idle | hype | hold | miss
+      let faceMood = "idle";
       let faceMoodMs = 0;
       let holdScoreAccumMs = [0, 0];
 
@@ -1767,8 +1767,8 @@
           const ang = -Math.PI * Math.random() * 1.15 - 0.1;
           const spd = 2.2 + Math.random() * 4.8;
           particles.push({
-            x: x + (Math.random() - 0.5) * 38,
-            y: y + (Math.random() - 0.5) * 16,
+            x: x + (Math.random() - 0.5) * 34,
+            y: y + (Math.random() - 0.5) * 14,
             vx: Math.cos(ang) * spd + (Math.random() - 0.5) * 2.4,
             vy: Math.sin(ang) * spd - 1.2,
             size: 5 + Math.floor(Math.random() * 5),
@@ -1781,32 +1781,39 @@
       function getRoadMetrics() {
         const w = canvas.width;
         const h = canvas.height;
-        const horizonY = 122;
-        const targetY = h - 158;
-        const roadTopHalf = w * 0.095;
-        const roadBotHalf = w * 0.48;
+        const horizonY = 118;
+        const targetY = h - 152;
+        const roadTopHalf = w * 0.08;
+        const roadBotHalf = w * 0.56;
         return { w, h, horizonY, targetY, roadTopHalf, roadBotHalf };
       }
 
+      // Fixed, smaller hit-zone trapezoids so hit counting stays exact in place
       function getLaneBoxGeometry(lane) {
         const { horizonY, targetY, roadTopHalf, roadBotHalf, w } = getRoadMetrics();
         const isLeft = lane === 0;
-        const pTop = 0.64;
-        const pBot = 0.90;
+        const pTop = 0.70;
+        const pBot = 0.87;
         const yTop = horizonY + (targetY - horizonY) * (pTop * pTop);
         const yBot = horizonY + (targetY - horizonY) * (pBot * pBot);
         const halfTop = roadTopHalf + (roadBotHalf - roadTopHalf) * pTop;
         const halfBot = roadTopHalf + (roadBotHalf - roadTopHalf) * pBot;
-        const centerGapTop = 8;
-        const centerGapBot = 24;
+        const centerGapTop = 7;
+        const centerGapBot = 20;
 
         const topLeft = isLeft ? (w * 0.5 - halfTop) : (w * 0.5 + centerGapTop);
         const topRight = isLeft ? (w * 0.5 - centerGapTop) : (w * 0.5 + halfTop);
         const botLeft = isLeft ? (w * 0.5 - halfBot) : (w * 0.5 + centerGapBot);
         const botRight = isLeft ? (w * 0.5 - centerGapBot) : (w * 0.5 + halfBot);
-        const centerX = ((topLeft + topRight + botLeft + botRight) * 0.25);
+        const widthTop = Math.max(12, topRight - topLeft);
+        const widthBot = Math.max(18, botRight - botLeft);
+        const centerX = (topLeft + topRight + botLeft + botRight) * 0.25;
         const centerY = (yTop + yBot) * 0.5;
-        return { topLeft, topRight, botLeft, botRight, yTop, yBot, centerX, centerY };
+        return {
+          topLeft, topRight, botLeft, botRight,
+          widthTop, widthBot, height: Math.max(10, yBot - yTop),
+          yTop, yBot, centerX, centerY
+        };
       }
 
       function setLaneHoldState(lane, isDown) {
@@ -1863,7 +1870,7 @@
           hits++;
           score += Math.round((isPerfect ? 120 : 80) * (1 + Math.min(3, Math.floor(combo / 10) * 0.25)) * cfg.mult);
           spawnParticles(hitX, hitY, lane === 0 ? "#f472b6" : "#38bdf8", isPerfect ? 20 : 14);
-          popups.push({ x: hitX, y: hitY - 26, text: isPerfect ? "PERFECT!" : "GOOD!", color: isPerfect ? "#fde047" : "#f8fafc", life: 1 });
+          popups.push({ x: hitX, y: hitY - 24, text: isPerfect ? "PERFECT!" : "GOOD!", color: isPerfect ? "#fde047" : "#f8fafc", life: 1 });
           faceMood = "hype";
           faceMoodMs = 340;
           playPopSound(isPerfect ? 840 : 660);
@@ -1880,12 +1887,11 @@
           shakeMs = 90;
           faceMood = "miss";
           faceMoodMs = 320;
-          popups.push({ x: hitX, y: hitY - 26, text: "MISS", color: "#fb7185", life: 0.8 });
+          popups.push({ x: hitX, y: hitY - 24, text: "MISS", color: "#fb7185", life: 0.8 });
         }
         updateHud(nowSongMs / 1000);
       }
 
-      // Character with middle-part hair, blue shirt, dark pants, face expressions & saber trails
       function drawCharacterWithLightsabers(cx, cy, targetY, nowMs) {
         const leftGeo = getLaneBoxGeometry(0);
         const rightGeo = getLaneBoxGeometry(1);
@@ -1894,24 +1900,20 @@
         const isHoldingAny = leftHolding || rightHolding;
         const bob = Math.sin(nowMs * 0.012) * (isHoldingAny ? 3.2 : 1.6);
 
-        // Dark pants / legs
         ctx.fillStyle = "#0f172a";
         ctx.fillRect(cx - 16, cy + 12 + bob, 13, 24);
         ctx.fillRect(cx + 3, cy + 12 + bob, 13, 24);
 
-        // Blue shirt torso
         ctx.fillStyle = "#2563eb";
         ctx.strokeStyle = "#0f172a";
         ctx.lineWidth = 2;
         ctx.fillRect(cx - 21, cy - 14 + bob, 42, 28);
         ctx.strokeRect(cx - 21, cy - 14 + bob, 42, 28);
 
-        // Head
         ctx.fillStyle = "#f8d5bd";
         ctx.fillRect(cx - 17, cy - 44 + bob, 34, 30);
         ctx.strokeRect(cx - 17, cy - 44 + bob, 34, 30);
 
-        // Middle-part hair
         ctx.fillStyle = "#1e293b";
         ctx.beginPath();
         ctx.moveTo(cx - 19, cy - 30 + bob);
@@ -1923,7 +1925,6 @@
         ctx.closePath();
         ctx.fill();
 
-        // Animated Face Expressions
         const hy = cy - 27 + bob;
         ctx.fillStyle = "#0f172a";
         if (faceMood === "miss") {
@@ -1960,7 +1961,6 @@
           ctx.fillRect(cx - 4, hy + 7, 8, 2.5);
         }
 
-        // Draw ribbon trails behind sabers
         for (let lane = 0; lane < 2; lane++) {
           const pts = saberTrails[lane];
           if (pts.length > 1) {
@@ -1978,7 +1978,6 @@
           }
         }
 
-        // Left saber
         const lHoldBoost = leftHolding ? 0.35 : 0;
         const lSlide = Math.min(1.25, leftSwing * leftSwing + lHoldBoost);
         const lOriginX = cx - 21 + (leftBoxX - (cx - 21)) * (lSlide * 0.32);
@@ -2001,7 +2000,6 @@
         ctx.fillRect(-lLen, -5, lLen - 12, 10);
         ctx.restore();
 
-        // Right saber
         const rHoldBoost = rightHolding ? 0.35 : 0;
         const rSlide = Math.min(1.25, rightSwing * rightSwing + rHoldBoost);
         const rOriginX = cx + 21 + (rightBoxX - (cx + 21)) * (rSlide * 0.32);
@@ -2025,16 +2023,15 @@
         ctx.restore();
       }
 
-      // Compact 3D half-block note that stays inside the lane width
       function drawHalfBlockNote(cx, cy, bw, bh, lane, isHold = false) {
-        const depth = Math.max(3, Math.round(bh * 0.36));
+        const depth = Math.max(4, Math.round(bh * 0.38));
         const topColor = lane === 0 ? "#ec4899" : "#38bdf8";
         const sideColor = lane === 0 ? "#9d174d" : "#1d4ed8";
         const borderColor = "#0f172a";
 
         ctx.fillStyle = topColor;
         ctx.strokeStyle = borderColor;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.2;
         ctx.fillRect(cx - bw / 2, cy - bh / 2 - depth, bw, bh);
         ctx.strokeRect(cx - bw / 2, cy - bh / 2 - depth, bw, bh);
 
@@ -2061,7 +2058,6 @@
         ctx.fill();
       }
 
-      // Trapezoid hit zones fitted strictly inside the perspective road
       function drawTrapezoidZone(lane, flash, holding) {
         const isLeft = lane === 0;
         const { topLeft, topRight, botLeft, botRight, yTop, yBot } = getLaneBoxGeometry(lane);
@@ -2080,7 +2076,7 @@
             ? `rgba(255, 228, 240, ${0.26 + strength})`
             : `rgba(224, 242, 254, ${0.26 + strength})`;
         } else {
-          ctx.fillStyle = "rgba(15, 23, 42, 0.34)";
+          ctx.fillStyle = "rgba(15, 23, 42, 0.36)";
         }
         ctx.fill();
 
@@ -2100,7 +2096,6 @@
         ctx.save();
         if (shakeMs > 0) ctx.translate((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6);
 
-        // 1. Sunset rooftop sky
         const sky = ctx.createLinearGradient(0, 0, 0, horizonY + 40);
         sky.addColorStop(0, "#4c3568");
         sky.addColorStop(0.35, "#c08489");
@@ -2137,7 +2132,6 @@
         ctx.fillStyle = "#6e5c62";
         ctx.fillRect(0, horizonY, w, h - horizonY);
 
-        // 2. Perspective concrete slab road matching hit zones
         ctx.fillStyle = "#9ea3ab";
         ctx.beginPath();
         ctx.moveTo(w * 0.5 - roadTopHalf, horizonY);
@@ -2176,11 +2170,9 @@
         ctx.lineTo(w * 0.5, h);
         ctx.stroke();
 
-        // 3. Trapezoid hit zones fitted strictly inside the road
         drawTrapezoidZone(0, leftFlash, leftHolding);
         drawTrapezoidZone(1, rightFlash, rightHolding);
 
-        // Top-center combo badge (never hidden by character)
         ctx.save();
         ctx.fillStyle = "rgba(10, 13, 22, 0.88)";
         ctx.strokeStyle = "#fde68a";
@@ -2196,7 +2188,6 @@
         ctx.fillText("COMBO", w * 0.5, horizonY + 43);
         ctx.restore();
 
-        // 4. Holdable trails + approaching 3D half-block notes
         const cfg = DIFF_CFG[selectedDiff] || DIFF_CFG.normal;
         const lookaheadMs = 1750 / cfg.speed;
         const visible = [];
@@ -2205,12 +2196,12 @@
           const clampedP = Math.max(0, Math.min(1.08, p));
           const y = horizonY + (targetY - horizonY) * (clampedP * clampedP);
           const halfW = roadTopHalf + (roadBotHalf - roadTopHalf) * clampedP;
-          const gap = 6 + clampedP * 14;
+          const gap = 7 + clampedP * 13;
           const x = lane === 0
-            ? (w * 0.5 - gap - halfW * 0.46)
-            : (w * 0.5 + gap + halfW * 0.46);
-          const laneSpan = Math.max(20, halfW * 0.82);
-          return { x, y, scale: 0.25 + clampedP * 0.68, laneSpan };
+            ? (w * 0.5 - gap - halfW * 0.48)
+            : (w * 0.5 + gap + halfW * 0.48);
+          const laneSpan = Math.max(20, halfW * 0.88);
+          return { x, y, scale: 0.28 + clampedP * 0.72, laneSpan };
         };
 
         for (const n of notes) {
@@ -2218,23 +2209,21 @@
           const dt = n.timeMs - nowSongMs;
           const endDt = (n.timeMs + n.holdMs) - nowSongMs;
 
-          // Draw holdable ribbon trail + stop-check marker
           if (n.holdMs > 0 && (!n.hit || n.holding)) {
             const pHead = Math.max(0, Math.min(1.08, 1 - dt / lookaheadMs));
             const pTail = Math.max(0, Math.min(1.08, 1 - endDt / lookaheadMs));
             if (pHead > 0.02 && endDt > -80) {
-              const headPos = lanePosAt(n.lane, n.holding ? 0.78 : pHead);
+              const headPos = lanePosAt(n.lane, n.holding ? 0.785 : pHead);
               const tailPos = lanePosAt(n.lane, pTail);
               ctx.save();
               ctx.strokeStyle = n.lane === 0 ? "rgba(244, 114, 182, 0.82)" : "rgba(56, 189, 248, 0.82)";
-              ctx.lineWidth = Math.max(6, 15 * headPos.scale);
+              ctx.lineWidth = Math.max(6, 16 * headPos.scale);
               ctx.lineCap = "round";
               ctx.beginPath();
               ctx.moveTo(headPos.x, headPos.y - 5 * headPos.scale);
               ctx.lineTo(tailPos.x, tailPos.y - 5 * tailPos.scale);
               ctx.stroke();
 
-              // Clear stop-release cap at the tail of every hold note
               ctx.fillStyle = "#fef08a";
               ctx.strokeStyle = "#0f172a";
               ctx.lineWidth = 2;
@@ -2263,13 +2252,12 @@
         visible
           .sort((a, b) => a.y - b.y)
           .forEach(({ n, x, y, scale, laneSpan }) => {
-            const bw = Math.min(68 * scale, laneSpan * 0.78);
-            drawHalfBlockNote(x, y, bw, 16 * scale, n.lane, n.holdMs > 0);
+            const bw = Math.min(82 * scale, laneSpan * 0.92);
+            drawHalfBlockNote(x, y, bw, 20 * scale, n.lane, n.holdMs > 0);
           });
 
-        drawCharacterWithLightsabers(w * 0.5, h - 102, targetY, nowMs);
+        drawCharacterWithLightsabers(w * 0.5, h - 98, targetY, nowMs);
 
-        // 5. Square pixel sprinkle particles
         for (let i = particles.length - 1; i >= 0; i--) {
           const pt = particles[i];
           pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.14; pt.life -= 0.04;
@@ -2283,7 +2271,6 @@
         }
         ctx.globalAlpha = 1;
 
-        // 6. Hit popups
         for (let i = popups.length - 1; i >= 0; i--) {
           const pop = popups[i];
           pop.y -= 1.3; pop.life -= 0.035;
@@ -2372,7 +2359,6 @@
           const elapsedSec = nowSongMs / 1000;
           const cfg = DIFF_CFG[selectedDiff] || DIFF_CFG.normal;
 
-          // Holdable scoring & completion
           for (let lane = 0; lane < 2; lane++) {
             const hn = activeHoldNote[lane];
             const isDown = lane === 0 ? leftHolding : rightHolding;
@@ -2946,4 +2932,3 @@
   </script>
 </body>
 </html>
-
