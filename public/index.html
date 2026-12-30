@@ -102,7 +102,7 @@
       flex: 1;
       width: 100%;
       height: 100%;
-      min-height: 260px;
+      min-height: 280px;
     }
 
     .top-loader {
@@ -396,7 +396,7 @@
       transition: transform 150ms ease-out;
       will-change: transform;
     }
-    .game-canvas { display: block; width: 100%; height: 380px; touch-action: none; user-select: none; }
+    .game-canvas { display: block; width: 100%; height: 420px; touch-action: none; user-select: none; }
 
     .game-waveform-bar {
       position: absolute; top: 8px; left: 8px; right: 8px; z-index: 4;
@@ -421,7 +421,7 @@
       pointer-events: auto;
     }
     .pad-btn {
-      min-height: 62px; border-radius: 6px; border: 2px solid #f8fafc; cursor: pointer;
+      min-height: 58px; border-radius: 6px; border: 2px solid #f8fafc; cursor: pointer;
       display: flex; align-items: center; justify-content: center; gap: 8px;
       font-weight: 900; letter-spacing: 0.08em; touch-action: none; user-select: none;
       transition: transform 0.06s ease, filter 0.08s ease;
@@ -437,7 +437,7 @@
       color: #f0f9ff;
       border-color: #f0f9ff;
     }
-    .pad-btn.is-down { transform: translateY(3px); filter: brightness(1.35); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.65); }
+    .pad-btn.is-down { transform: translateY(3px); filter: brightness(1.38); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.65); }
     .pad-glyph { font-size: 1.15rem; line-height: 1; }
     .pad-label { font-size: 0.76rem; }
 
@@ -569,6 +569,19 @@
     .donor-check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 0.83rem; color: var(--muted); cursor: pointer; user-select: none; }
     .donor-check input { width: 16px; height: 16px; accent-color: var(--light-blue); cursor: pointer; }
     .donor-warn { display: none; margin-top: 8px; padding: 8px 10px; border-radius: 10px; font-size: 0.78rem; color: #fecaca; background: rgba(239, 68, 68, 0.16); border: 1px solid rgba(248, 113, 113, 0.65); }
+    .khqr-notice {
+      display: none;
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 0.79rem;
+      line-height: 1.4;
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(251, 191, 36, 0.55);
+      text-align: left;
+    }
+    .khqr-notice.show { display: block; }
     .note-box { margin-top: 10px; padding: 12px; border-radius: 14px; background: rgba(8, 12, 20, 0.36); border: 1px solid rgba(56, 189, 248, 0.22); text-align: left; }
     .note-input { width: 100%; border: 1px solid var(--border); border-radius: 10px; background: rgba(0, 0, 0, 0.24); color: var(--text); padding: 9px 11px; font-size: 0.88rem; outline: none; }
     .note-input:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -763,15 +776,15 @@
               <div class="game-track-tag" id="gTrackTag">NO SONG</div>
             </div>
 
-            <canvas id="gameCanvas" class="game-canvas" width="560" height="440"></canvas>
+            <canvas id="gameCanvas" class="game-canvas" width="560" height="460"></canvas>
 
             <div class="game-inside-pads" id="gameInsidePads">
-              <button class="pad-btn pad-left" id="padLeft" type="button" aria-label="Left Pink Saber">
+              <button class="pad-btn pad-left" id="padLeft" type="button" aria-label="Left Pink Saber (Tap or Hold)">
                 <span class="pad-glyph">◄</span>
-                <span class="pad-label">PINK · A</span>
+                <span class="pad-label">PINK · A (HOLD)</span>
               </button>
-              <button class="pad-btn pad-right" id="padRight" type="button" aria-label="Right Blue Saber">
-                <span class="pad-label">BLUE · D</span>
+              <button class="pad-btn pad-right" id="padRight" type="button" aria-label="Right Blue Saber (Tap or Hold)">
+                <span class="pad-label">BLUE · D (HOLD)</span>
                 <span class="pad-glyph">►</span>
               </button>
             </div>
@@ -845,6 +858,7 @@
         <div class="note-status" id="preNoteStatus"></div>
       </div>
       <button class="btn gen intro-item" data-from="up" style="--i:2" id="genBtn" type="button">Generate KHQR</button>
+      <div class="khqr-notice" id="khqrStatusNotice" role="status" aria-live="polite"></div>
       <div class="qr-box tab-box" id="qrBox">
         <div class="qr-topbar"><div class="link-sub" id="qrMeta">Auto-checking Bakong...</div><span class="timer-pill" id="qrTimer">15:00 left</span></div>
         <div class="khqr-slip">
@@ -983,22 +997,6 @@
         url,
         kind: "audio"
       };
-    }
-
-    function drawRoundRect(ctx, x, y, w, h, r) {
-      if (typeof ctx.roundRect === "function") {
-        ctx.beginPath();
-        ctx.roundRect(x, y, w, h, r);
-        return;
-      }
-      const radius = Math.min(Number(r) || 0, w / 2, h / 2);
-      ctx.beginPath();
-      ctx.moveTo(x + radius, y);
-      ctx.arcTo(x + w, y, x + w, y + h, radius);
-      ctx.arcTo(x + w, y + h, x, y + h, radius);
-      ctx.arcTo(x, y + h, x, y, radius);
-      ctx.arcTo(x, y, x + w, y, radius);
-      ctx.closePath();
     }
 
     function toUsdAndKhr(amount, currency = "USD") {
@@ -1194,16 +1192,9 @@
     }
 
     function tryAutoplayBgm() {
-      if (!normalMusicEnabled || activeTabName === "music" || activeTabName === "game" || document.hidden) {
-        return;
-      }
+      if (!normalMusicEnabled || activeTabName === "music" || activeTabName === "game" || document.hidden) return;
       bgm.muted = false;
-      bgm.play().then(() => {
-        autoplayUnlocked = true;
-        syncAudioUi();
-      }).catch(() => {
-        syncAudioUi();
-      });
+      bgm.play().then(() => { autoplayUnlocked = true; syncAudioUi(); }).catch(() => syncAudioUi());
     }
 
     function unlockBgmOnce() {
@@ -1237,10 +1228,7 @@
 
       if (normalMusicEnabled && !onMusicOrGame && !hidden) {
         bgm.muted = false;
-        bgm.play().then(() => {
-          autoplayUnlocked = true;
-          syncAudioUi();
-        }).catch(() => syncAudioUi());
+        bgm.play().then(() => { autoplayUnlocked = true; syncAudioUi(); }).catch(() => syncAudioUi());
         if (reason) showTopLoader(reason, "loaded", 1200);
       } else {
         if (!bgm.paused) bgm.pause();
@@ -1348,17 +1336,11 @@
     }
 
     document.querySelectorAll(".board-subtab").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        playPopSound(560);
-        await loadLeaderboard(currentLbRange, btn.dataset.board);
-      });
+      btn.addEventListener("click", async () => { playPopSound(560); await loadLeaderboard(currentLbRange, btn.dataset.board); });
     });
 
     document.querySelectorAll(".lb-range-btn").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        playPopSound(560);
-        await loadLeaderboard(btn.dataset.range, currentBoardType);
-      });
+      btn.addEventListener("click", async () => { playPopSound(560); await loadLeaderboard(btn.dataset.range, currentBoardType); });
     });
 
     document.getElementById("refreshLbBtn").addEventListener("click", async () => {
@@ -1450,18 +1432,12 @@
         if (moved) return;
         unlockPopCtx();
         if (activeTabName === "game") {
-          if (!inGameSession) {
-            syncAudioRouting("Paused in Game tab");
-            return;
-          }
+          if (!inGameSession) { syncAudioRouting("Paused in Game tab"); return; }
           gameMusicPreference = !gameMusicPreference;
           syncAudioRouting(gameMusicPreference ? "Game music on" : "Game music off");
           return;
         }
-        if (activeTabName === "music") {
-          syncAudioRouting("Paused for Spotify");
-          return;
-        }
+        if (activeTabName === "music") { syncAudioRouting("Paused for Spotify"); return; }
         normalMusicEnabled = !normalMusicEnabled;
         syncAudioRouting(normalMusicEnabled ? "Background music playing" : "Background music paused");
       };
@@ -1503,16 +1479,16 @@
       tick();
     })();
 
-    // BEAT SLICES Engine
+    // BEAT SLICES Engine (Holdables, Trails, Saber Animations, Face Expressions, Song Sync)
     (() => {
       const STORAGE_NAME_KEY = "reachdawg_rhythm_player_name";
       const ZOOM_LEVELS = [1, 1.12, 1.24];
       const ACTION_COOLDOWN_MS = 280;
 
       const DIFF_CFG = {
-        easy:   { speed: 0.62, stepMs: 680, windowMs: 240, mult: 1.0 },
-        normal: { speed: 0.86, stepMs: 460, windowMs: 185, mult: 1.35 },
-        hard:   { speed: 1.12, stepMs: 310, windowMs: 140, mult: 1.8 }
+        easy:   { speed: 0.62, stepMs: 740, windowMs: 250, mult: 1.0, holdChance: 0.24 },
+        normal: { speed: 0.86, stepMs: 500, windowMs: 195, mult: 1.35, holdChance: 0.30 },
+        hard:   { speed: 1.12, stepMs: 350, windowMs: 150, mult: 1.8, holdChance: 0.36 }
       };
 
       const gameStage = document.getElementById("gameStage");
@@ -1675,20 +1651,42 @@
 
       let state = "menu";
       let rafId = null;
-      let songStartMs = 0;
-      let pausedAtMs = 0;
+      let songClockBaseMs = 0;
+      let audioAnchorSec = 0;
+      let audioAnchorPerfMs = 0;
+      let pausedAudioSec = 0;
       let lastFrameMs = 0;
       let durationSec = 60;
       let notes = [];
       let popups = [];
       let particles = [];
+      let saberTrails = [[], []];
       let score = 0, combo = 0, maxCombo = 0, hits = 0, misses = 0, shakeMs = 0;
       let leftFlash = 0, rightFlash = 0;
       let leftSwing = 0, rightSwing = 0;
+      let leftHolding = false, rightHolding = false;
+      let activeHoldNote = [null, null];
+      let faceMood = "idle"; // idle | hype | hold | miss
+      let faceMoodMs = 0;
+      let holdScoreAccumMs = [0, 0];
 
       function formatClock(sec) {
         const s = Math.max(0, Math.floor(sec));
         return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+      }
+
+      function getCurrentSongMs(nowMs) {
+        if (state === "paused") return pausedAudioSec * 1000;
+        if (state !== "playing") return 0;
+        if (gameAudio.src && !gameAudio.paused && Number.isFinite(gameAudio.currentTime)) {
+          const mediaSec = gameAudio.currentTime;
+          if (Math.abs(mediaSec - audioAnchorSec) > 0.015 || audioAnchorPerfMs === 0) {
+            audioAnchorSec = mediaSec;
+            audioAnchorPerfMs = nowMs;
+          }
+          return (audioAnchorSec + (nowMs - audioAnchorPerfMs) / 1000) * 1000;
+        }
+        return nowMs - songClockBaseMs;
       }
 
       function buildAutoBeatsFromPeaks(peaks, totalSec, diffKey) {
@@ -1697,14 +1695,25 @@
         const bucketCount = peaks.length;
         const stepSec = cfg.stepMs / 1000;
         let id = 1;
-        for (let t = 1.4; t < totalSec - 0.8; t += stepSec) {
+        for (let t = 1.4; t < totalSec - 1.1; t += stepSec) {
           const idx = Math.min(bucketCount - 1, Math.floor((t / totalSec) * bucketCount));
           const energy = peaks[idx] || 0.4;
-          const isStrong = energy > 0.62;
+          const isStrong = energy > 0.6;
           const lane = (id % 3 === 0) ? (energy > 0.5 ? 1 : 0) : (Math.random() < 0.5 ? 0 : 1);
-          out.push({ id: id++, lane, timeMs: t * 1000, hit: false, missed: false });
-          if (diffKey === "hard" && isStrong && t + 0.14 < totalSec - 0.8) {
-            out.push({ id: id++, lane: lane === 0 ? 1 : 0, timeMs: (t + 0.14) * 1000, hit: false, missed: false });
+          const isHold = isStrong && (id % 4 === 0) && (t + 1.8 < totalSec - 0.8);
+          const holdMs = isHold ? Math.min(1450, Math.max(650, Math.round(energy * 1300))) : 0;
+          out.push({
+            id: id++,
+            lane,
+            timeMs: t * 1000,
+            holdMs,
+            hit: false,
+            missed: false,
+            holding: false,
+            holdCompleted: false
+          });
+          if (diffKey === "hard" && !isHold && isStrong && t + 0.16 < totalSec - 0.8) {
+            out.push({ id: id++, lane: lane === 0 ? 1 : 0, timeMs: (t + 0.16) * 1000, holdMs: 0, hit: false, missed: false, holding: false, holdCompleted: false });
           }
         }
         return out;
@@ -1720,7 +1729,7 @@
           const tempCtx = new AudioCtx();
           const decoded = await tempCtx.decodeAudioData(buf);
           const ch = decoded.getChannelData(0);
-          const buckets = 240;
+          const buckets = 260;
           const block = Math.max(1, Math.floor(ch.length / buckets));
           const peaks = [];
           let maxP = 0.001;
@@ -1736,7 +1745,7 @@
           if (tempCtx.close) tempCtx.close().catch(() => {});
           return { duration: decoded.duration || fallbackSec, notes: buildAutoBeatsFromPeaks(normPeaks, decoded.duration || fallbackSec, diffKey) };
         } catch {
-          const fallbackPeaks = Array.from({ length: 240 }, (_, i) => 0.35 + 0.55 * Math.abs(Math.sin(i * 0.45)));
+          const fallbackPeaks = Array.from({ length: 260 }, (_, i) => 0.35 + 0.55 * Math.abs(Math.sin(i * 0.45)));
           return { duration: fallbackSec, notes: buildAutoBeatsFromPeaks(fallbackPeaks, fallbackSec, diffKey) };
         }
       }
@@ -1750,35 +1759,54 @@
         document.getElementById("gAcc").textContent = `${acc}%`;
       }
 
-      function spawnParticles(x, y, color) {
-        for (let i = 0; i < 16; i++) {
+      function spawnParticles(x, y, color, count = 16) {
+        for (let i = 0; i < count; i++) {
           const ang = -Math.PI * Math.random() * 1.15 - 0.1;
           const spd = 2.2 + Math.random() * 4.8;
           particles.push({
-            x: x + (Math.random() - 0.5) * 34,
-            y: y + (Math.random() - 0.5) * 14,
-            vx: Math.cos(ang) * spd + (Math.random() - 0.5) * 2.2,
+            x: x + (Math.random() - 0.5) * 38,
+            y: y + (Math.random() - 0.5) * 16,
+            vx: Math.cos(ang) * spd + (Math.random() - 0.5) * 2.4,
             vy: Math.sin(ang) * spd - 1.2,
-            size: 6 + Math.floor(Math.random() * 5),
+            size: 5 + Math.floor(Math.random() * 5),
             life: 1,
             color: i % 3 === 0 ? "#ffffff" : color
           });
         }
       }
 
-      function triggerLaneHit(lane) {
+      function setLaneHoldState(lane, isDown) {
+        if (lane === 0) {
+          leftHolding = isDown;
+          padLeft.classList.toggle("is-down", isDown);
+        } else {
+          rightHolding = isDown;
+          padRight.classList.toggle("is-down", isDown);
+        }
+        if (!isDown && activeHoldNote[lane]) {
+          const hn = activeHoldNote[lane];
+          const nowSongMs = getCurrentSongMs(performance.now());
+          const endMs = hn.timeMs + hn.holdMs;
+          if (!hn.holdCompleted && nowSongMs < endMs - 180) {
+            hn.holding = false;
+            combo = 0;
+            misses++;
+            faceMood = "miss";
+            faceMoodMs = 360;
+            popups.push({ x: lane === 0 ? canvas.width * 0.24 : canvas.width * 0.76, y: canvas.height - 170, text: "HOLD DROP", color: "#fb7185", life: 0.9 });
+            updateHud(nowSongMs / 1000);
+          }
+          activeHoldNote[lane] = null;
+        }
+      }
+
+      function triggerLanePress(lane) {
+        setLaneHoldState(lane, true);
         if (state !== "playing") return;
         const cfg = DIFF_CFG[selectedDiff] || DIFF_CFG.normal;
-        const nowSongMs = performance.now() - songStartMs;
-        if (lane === 0) {
-          leftFlash = 1; leftSwing = 1;
-          padLeft.classList.add("is-down");
-          setTimeout(() => padLeft.classList.remove("is-down"), 90);
-        } else {
-          rightFlash = 1; rightSwing = 1;
-          padRight.classList.add("is-down");
-          setTimeout(() => padRight.classList.remove("is-down"), 90);
-        }
+        const nowSongMs = getCurrentSongMs(performance.now());
+        if (lane === 0) { leftFlash = 1; leftSwing = 1; }
+        else { rightFlash = 1; rightSwing = 1; }
 
         let bestNote = null, bestDiff = Infinity;
         for (const n of notes) {
@@ -1787,8 +1815,8 @@
           if (diff <= cfg.windowMs && diff < bestDiff) { bestDiff = diff; bestNote = n; }
         }
 
-        const hitX = lane === 0 ? canvas.width * 0.25 : canvas.width * 0.75;
-        const hitY = canvas.height - 148;
+        const hitX = lane === 0 ? canvas.width * 0.24 : canvas.width * 0.76;
+        const hitY = canvas.height - 150;
 
         if (bestNote) {
           bestNote.hit = true;
@@ -1797,38 +1825,113 @@
           maxCombo = Math.max(maxCombo, combo);
           hits++;
           score += Math.round((isPerfect ? 120 : 80) * (1 + Math.min(3, Math.floor(combo / 10) * 0.25)) * cfg.mult);
-          spawnParticles(hitX, hitY, lane === 0 ? "#f472b6" : "#38bdf8");
-          popups.push({ x: hitX, y: hitY - 26, text: isPerfect ? "PERFECT!" : "GOOD!", color: isPerfect ? "#fde047" : "#f8fafc", life: 1 });
+          spawnParticles(hitX, hitY, lane === 0 ? "#f472b6" : "#38bdf8", isPerfect ? 20 : 14);
+          popups.push({ x: hitX, y: hitY - 28, text: isPerfect ? "PERFECT!" : "GOOD!", color: isPerfect ? "#fde047" : "#f8fafc", life: 1 });
+          faceMood = "hype";
+          faceMoodMs = 340;
           playPopSound(isPerfect ? 840 : 660);
+
+          if (bestNote.holdMs > 0) {
+            bestNote.holding = true;
+            activeHoldNote[lane] = bestNote;
+            holdScoreAccumMs[lane] = 0;
+            faceMood = "hold";
+            faceMoodMs = 450;
+          }
         } else {
           combo = 0;
           shakeMs = 90;
-          popups.push({ x: hitX, y: hitY - 26, text: "MISS", color: "#fb7185", life: 0.8 });
+          faceMood = "miss";
+          faceMoodMs = 320;
+          popups.push({ x: hitX, y: hitY - 28, text: "MISS", color: "#fb7185", life: 0.8 });
         }
         updateHud(nowSongMs / 1000);
       }
 
-      // Larger slide-to-box lightsabers reaching right into the trapezoid hit zones
-      function drawCharacterWithLightsabers(cx, cy, targetY) {
+      // Character with animated face expressions + smooth saber trails
+      function drawCharacterWithLightsabers(cx, cy, targetY, nowMs) {
         const w = canvas.width;
         const leftBoxX = w * 0.24;
         const rightBoxX = w * 0.76;
+        const isHoldingAny = leftHolding || rightHolding;
+        const bob = Math.sin(nowMs * 0.012) * (isHoldingAny ? 3.5 : 1.8);
 
         // Character torso + head
         ctx.fillStyle = "#1e293b";
-        ctx.fillRect(cx - 20, cy - 12, 40, 34);
+        ctx.fillRect(cx - 22, cy - 12 + bob, 44, 36);
         ctx.fillStyle = "#f8fafc";
-        ctx.fillRect(cx - 15, cy - 38, 30, 26);
-        ctx.fillStyle = "#0f172a";
-        ctx.fillRect(cx - 9, cy - 29, 5, 5);
-        ctx.fillRect(cx + 4, cy - 29, 5, 5);
+        ctx.fillRect(cx - 17, cy - 42 + bob, 34, 30);
 
-        // Left saber: slides from resting angle into the left hit box
-        const lSlide = leftSwing * leftSwing;
-        const lOriginX = cx - 22 + (leftBoxX - (cx - 22)) * (lSlide * 0.28);
-        const lOriginY = cy - 4 + (targetY - (cy - 4)) * (lSlide * 0.42);
-        const lAngle = -0.35 - lSlide * 1.18;
-        const lLen = 112 + lSlide * 36;
+        // Animated Face Expressions
+        const hy = cy - 27 + bob;
+        ctx.fillStyle = "#0f172a";
+        if (faceMood === "miss") {
+          // X / stunned eyes + wavy mouth
+          ctx.strokeStyle = "#ef4444";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(cx - 12, hy - 5); ctx.lineTo(cx - 5, hy + 2);
+          ctx.moveTo(cx - 5, hy - 5); ctx.lineTo(cx - 12, hy + 2);
+          ctx.moveTo(cx + 5, hy - 5); ctx.lineTo(cx + 12, hy + 2);
+          ctx.moveTo(cx + 12, hy - 5); ctx.lineTo(cx + 5, hy + 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(cx, hy + 10, 4.5, Math.PI, 0);
+          ctx.stroke();
+        } else if (isHoldingAny || faceMood === "hold") {
+          // Focused locked-in eyes + glowing mouth
+          ctx.fillStyle = "#ec4899";
+          ctx.fillRect(cx - 12, hy - 4, 7, 4);
+          ctx.fillStyle = "#38bdf8";
+          ctx.fillRect(cx + 5, hy - 4, 7, 4);
+          ctx.fillStyle = "#fde047";
+          ctx.fillRect(cx - 5, hy + 5, 10, 5);
+        } else if (faceMood === "hype") {
+          // Happy ^ ^ eyes + open cheer mouth
+          ctx.strokeStyle = "#0f172a";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(cx - 8, hy - 1, 3.5, Math.PI, 0);
+          ctx.arc(cx + 8, hy - 1, 3.5, Math.PI, 0);
+          ctx.stroke();
+          ctx.fillStyle = "#f472b6";
+          ctx.fillRect(cx - 4, hy + 5, 8, 6);
+        } else {
+          // Idle eyes
+          ctx.fillRect(cx - 10, hy - 3, 5, 6);
+          ctx.fillRect(cx + 5, hy - 3, 5, 6);
+          ctx.fillRect(cx - 4, hy + 7, 8, 3);
+        }
+
+        // Draw ribbon trails behind sabers
+        for (let lane = 0; lane < 2; lane++) {
+          const pts = saberTrails[lane];
+          if (pts.length > 1) {
+            for (let i = 1; i < pts.length; i++) {
+              const p0 = pts[i - 1], p1 = pts[i];
+              const alpha = (i / pts.length) * 0.55;
+              ctx.strokeStyle = lane === 0 ? `rgba(236, 72, 153, ${alpha})` : `rgba(56, 189, 248, ${alpha})`;
+              ctx.lineWidth = 4 + (i / pts.length) * 10;
+              ctx.lineCap = "round";
+              ctx.beginPath();
+              ctx.moveTo(p0.x, p0.y);
+              ctx.lineTo(p1.x, p1.y);
+              ctx.stroke();
+            }
+          }
+        }
+
+        // Left saber
+        const lHoldBoost = leftHolding ? 0.35 : 0;
+        const lSlide = Math.min(1.25, leftSwing * leftSwing + lHoldBoost);
+        const lOriginX = cx - 22 + (leftBoxX - (cx - 22)) * (lSlide * 0.32);
+        const lOriginY = cy - 4 + bob + (targetY - (cy - 4)) * (lSlide * 0.45);
+        const lAngle = -0.35 - lSlide * 1.15;
+        const lLen = 118 + lSlide * 42;
+        const lTipX = lOriginX + Math.cos(lAngle) * -lLen;
+        const lTipY = lOriginY + Math.sin(lAngle) * -lLen;
+        saberTrails[0].push({ x: lTipX, y: lTipY });
+        if (saberTrails[0].length > 9) saberTrails[0].shift();
 
         ctx.save();
         ctx.translate(lOriginX, lOriginY);
@@ -1836,17 +1939,22 @@
         ctx.fillStyle = "#475569";
         ctx.fillRect(-14, -5, 18, 10);
         ctx.shadowColor = "#ec4899";
-        ctx.shadowBlur = 22 + lSlide * 14;
+        ctx.shadowBlur = 24 + lSlide * 16;
         ctx.fillStyle = "#fbcfe8";
-        ctx.fillRect(-lLen, -4.5, lLen - 12, 9);
+        ctx.fillRect(-lLen, -5, lLen - 12, 10);
         ctx.restore();
 
-        // Right saber: slides from resting angle into the right hit box
-        const rSlide = rightSwing * rightSwing;
-        const rOriginX = cx + 22 + (rightBoxX - (cx + 22)) * (rSlide * 0.28);
-        const rOriginY = cy - 4 + (targetY - (cy - 4)) * (rSlide * 0.42);
-        const rAngle = 0.35 + rSlide * 1.18;
-        const rLen = 112 + rSlide * 36;
+        // Right saber
+        const rHoldBoost = rightHolding ? 0.35 : 0;
+        const rSlide = Math.min(1.25, rightSwing * rightSwing + rHoldBoost);
+        const rOriginX = cx + 22 + (rightBoxX - (cx + 22)) * (rSlide * 0.32);
+        const rOriginY = cy - 4 + bob + (targetY - (cy - 4)) * (rSlide * 0.45);
+        const rAngle = 0.35 + rSlide * 1.15;
+        const rLen = 118 + rSlide * 42;
+        const rTipX = rOriginX + Math.cos(rAngle) * rLen;
+        const rTipY = rOriginY + Math.sin(rAngle) * rLen;
+        saberTrails[1].push({ x: rTipX, y: rTipY });
+        if (saberTrails[1].length > 9) saberTrails[1].shift();
 
         ctx.save();
         ctx.translate(rOriginX, rOriginY);
@@ -1854,14 +1962,15 @@
         ctx.fillStyle = "#475569";
         ctx.fillRect(-4, -5, 18, 10);
         ctx.shadowColor = "#38bdf8";
-        ctx.shadowBlur = 22 + rSlide * 14;
+        ctx.shadowBlur = 24 + rSlide * 16;
         ctx.fillStyle = "#bae6fd";
-        ctx.fillRect(12, -4.5, rLen - 12, 9);
+        ctx.fillRect(12, -5, rLen - 12, 10);
         ctx.restore();
       }
 
-      function drawHalfBlockNote(cx, cy, bw, bh, lane) {
-        const depth = Math.max(4, Math.round(bh * 0.55));
+      // Smaller half-block front so the full 3D block fits cleanly
+      function drawHalfBlockNote(cx, cy, bw, bh, lane, isHold = false) {
+        const depth = Math.max(3, Math.round(bh * 0.38));
         const topColor = lane === 0 ? "#ec4899" : "#38bdf8";
         const sideColor = lane === 0 ? "#9d174d" : "#1d4ed8";
         const borderColor = "#0f172a";
@@ -1876,12 +1985,12 @@
         ctx.fillRect(cx - bw / 2, cy + bh / 2 - depth, bw, depth);
         ctx.strokeRect(cx - bw / 2, cy + bh / 2 - depth, bw, depth);
 
-        ctx.fillStyle = "rgba(255,255,255,0.45)";
-        ctx.fillRect(cx - bw / 2 + 2, cy - bh / 2 - depth + 2, bw - 4, Math.max(2, bh * 0.22));
+        ctx.fillStyle = isHold ? "#fef08a" : "rgba(255,255,255,0.45)";
+        ctx.fillRect(cx - bw / 2 + 2, cy - bh / 2 - depth + 2, bw - 4, Math.max(2, bh * 0.2));
 
         const ay = cy - depth;
-        const aw = bw * 0.26;
-        const ah = bh * 0.32;
+        const aw = bw * 0.24;
+        const ah = bh * 0.3;
         ctx.fillStyle = "#ffffff";
         ctx.beginPath();
         ctx.moveTo(cx, ay - ah);
@@ -1895,15 +2004,16 @@
         ctx.fill();
       }
 
-      function drawTrapezoidZone(lane, targetY, flash) {
+      // Bigger trapezoid hit zones for clear visibility on phone & PC
+      function drawTrapezoidZone(lane, targetY, flash, holding) {
         const w = canvas.width;
         const isLeft = lane === 0;
-        const topLeft = isLeft ? w * 0.14 : w * 0.56;
-        const topRight = isLeft ? w * 0.44 : w * 0.86;
-        const botLeft = isLeft ? w * 0.06 : w * 0.58;
-        const botRight = isLeft ? w * 0.42 : w * 0.94;
-        const topY = targetY - 22;
-        const botY = targetY + 26;
+        const topLeft = isLeft ? w * 0.10 : w * 0.56;
+        const topRight = isLeft ? w * 0.44 : w * 0.90;
+        const botLeft = isLeft ? w * 0.03 : w * 0.57;
+        const botRight = isLeft ? w * 0.43 : w * 0.97;
+        const topY = targetY - 28;
+        const botY = targetY + 34;
 
         ctx.save();
         ctx.beginPath();
@@ -1913,29 +2023,30 @@
         ctx.lineTo(botLeft, botY);
         ctx.closePath();
 
-        if (flash > 0) {
+        if (holding || flash > 0) {
+          const strength = holding ? 0.55 : flash * 0.65;
           ctx.fillStyle = isLeft
-            ? `rgba(255, 228, 240, ${0.25 + flash * 0.6})`
-            : `rgba(224, 242, 254, ${0.25 + flash * 0.6})`;
+            ? `rgba(255, 228, 240, ${0.28 + strength})`
+            : `rgba(224, 242, 254, ${0.28 + strength})`;
         } else {
-          ctx.fillStyle = "rgba(15, 23, 42, 0.28)";
+          ctx.fillStyle = "rgba(15, 23, 42, 0.36)";
         }
         ctx.fill();
 
-        ctx.lineWidth = 7;
+        ctx.lineWidth = 8;
         ctx.strokeStyle = "#0f172a";
         ctx.stroke();
-        ctx.lineWidth = 4;
-        ctx.strokeStyle = isLeft ? (flash > 0.2 ? "#fce7f3" : "#ec4899") : (flash > 0.2 ? "#e0f2fe" : "#38bdf8");
+        ctx.lineWidth = 4.5;
+        ctx.strokeStyle = isLeft ? (holding || flash > 0.2 ? "#fce7f3" : "#ec4899") : (holding || flash > 0.2 ? "#e0f2fe" : "#38bdf8");
         ctx.stroke();
         ctx.restore();
       }
 
       function drawGame(nowMs) {
         const w = canvas.width, h = canvas.height;
-        const nowSongMs = state === "playing" ? (nowMs - songStartMs) : 0;
-        const horizonY = 128;
-        const targetY = h - 148;
+        const nowSongMs = getCurrentSongMs(nowMs);
+        const horizonY = 122;
+        const targetY = h - 150;
 
         ctx.save();
         if (shakeMs > 0) ctx.translate((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6);
@@ -1949,13 +2060,11 @@
         ctx.fillStyle = sky;
         ctx.fillRect(0, 0, w, h);
 
-        // Sun glow
         ctx.fillStyle = "rgba(255, 250, 214, 0.85)";
         ctx.beginPath();
         ctx.arc(w * 0.28, horizonY - 22, 34, 0, Math.PI * 2);
         ctx.fill();
 
-        // Skyline silhouettes
         ctx.fillStyle = "rgba(150, 102, 86, 0.65)";
         const bgBuildings = [
           [0, 52, 48], [44, 68, 42], [96, 44, 58], [150, 62, 54],
@@ -1963,7 +2072,6 @@
         ];
         bgBuildings.forEach(([bx, by, bw]) => ctx.fillRect(bx, by, bw, horizonY - by + 20));
 
-        // Side apartment buildings with lit yellow windows
         const drawSideTower = (tx, ty, tw, th, seed) => {
           ctx.fillStyle = "#5c4a55";
           ctx.fillRect(tx, ty, tw, th);
@@ -1977,13 +2085,12 @@
         drawSideTower(0, 26, 78, 120, 1);
         drawSideTower(w - 86, 20, 86, 126, 5);
 
-        // Rooftop ground flanking the road
         ctx.fillStyle = "#6e5c62";
         ctx.fillRect(0, horizonY, w, h - horizonY);
 
-        // 2. Perspective concrete slab road
-        const roadTopHalf = w * 0.065;
-        const roadBotHalf = w * 0.44;
+        // 2. Wider perspective concrete slab road matching hit zones
+        const roadTopHalf = w * 0.085;
+        const roadBotHalf = w * 0.50;
         ctx.fillStyle = "#9ea3ab";
         ctx.beginPath();
         ctx.moveTo(w * 0.5 - roadTopHalf, horizonY);
@@ -2022,86 +2129,85 @@
         ctx.lineTo(w * 0.5, h);
         ctx.stroke();
 
-        // Rooftop props
-        ctx.fillStyle = "#5b3f35";
-        ctx.fillRect(102, horizonY - 26, 26, 28);
-        ctx.fillRect(w - 132, horizonY - 28, 28, 30);
-        ctx.fillStyle = "#d4d4d8";
-        ctx.fillRect(w - 92, horizonY + 34, 48, 32);
-        ctx.fillStyle = "#3f3f46";
-        ctx.beginPath();
-        ctx.arc(w - 68, horizonY + 50, 11, 0, Math.PI * 2);
-        ctx.fill();
+        // 3. Trapezoid hit zones + fitted center counter
+        drawTrapezoidZone(0, targetY, leftFlash, leftHolding);
+        drawTrapezoidZone(1, targetY, rightFlash, rightHolding);
 
-        // 3. Trapezoid hit zones + center counter
-        drawTrapezoidZone(0, targetY, leftFlash);
-        drawTrapezoidZone(1, targetY, rightFlash);
-
+        ctx.save();
+        ctx.fillStyle = "rgba(10, 13, 22, 0.85)";
+        ctx.strokeStyle = "#fde68a";
+        ctx.lineWidth = 2.5;
+        ctx.fillRect(w * 0.5 - 36, targetY - 26, 72, 54);
+        ctx.strokeRect(w * 0.5 - 36, targetY - 26, 72, 54);
         ctx.textAlign = "center";
-        ctx.lineWidth = 4;
-        ctx.strokeStyle = "#0f172a";
-        ctx.font = "900 30px monospace, system-ui";
-        ctx.strokeText(String(combo), w * 0.5, targetY + 2);
+        ctx.font = "900 22px monospace, system-ui";
         ctx.fillStyle = "#fde68a";
-        ctx.fillText(String(combo), w * 0.5, targetY + 2);
-        ctx.font = "900 11px monospace, system-ui";
-        ctx.strokeText("SLICES", w * 0.5, targetY + 20);
+        ctx.fillText(String(combo), w * 0.5, targetY - 1);
+        ctx.font = "900 9px monospace, system-ui";
         ctx.fillStyle = "#f8fafc";
-        ctx.fillText("SLICES", w * 0.5, targetY + 20);
+        ctx.fillText("COMBO", w * 0.5, targetY + 17);
+        ctx.restore();
 
-        // 4. Approaching 3D half-block notes
+        // 4. Holdable trails + approaching 3D half-block notes
         const cfg = DIFF_CFG[selectedDiff] || DIFF_CFG.normal;
         const lookaheadMs = 1750 / cfg.speed;
         const visible = [];
 
+        const lanePosAt = (lane, p) => ({
+          x: w * 0.5 + (lane === 0 ? -1 : 1) * (20 + p * 136),
+          y: horizonY + (targetY - horizonY) * (p * p),
+          scale: 0.24 + p * 0.72
+        });
+
         for (const n of notes) {
-          if (n.hit || n.missed) continue;
+          if (n.missed) continue;
           const dt = n.timeMs - nowSongMs;
+          const endDt = (n.timeMs + n.holdMs) - nowSongMs;
+
+          // Draw holdable ribbon trail
+          if (n.holdMs > 0 && (!n.hit || n.holding)) {
+            const pHead = Math.max(0, Math.min(1.12, 1 - dt / lookaheadMs));
+            const pTail = Math.max(0, Math.min(1.12, 1 - endDt / lookaheadMs));
+            if (pHead > 0.02 && endDt > -80) {
+              const headPos = lanePosAt(n.lane, n.holding ? 1 : pHead);
+              const tailPos = lanePosAt(n.lane, pTail);
+              ctx.save();
+              ctx.strokeStyle = n.lane === 0 ? "rgba(244, 114, 182, 0.78)" : "rgba(56, 189, 248, 0.78)";
+              ctx.lineWidth = Math.max(6, 18 * headPos.scale);
+              ctx.lineCap = "round";
+              ctx.beginPath();
+              ctx.moveTo(headPos.x, headPos.y - 6 * headPos.scale);
+              ctx.lineTo(tailPos.x, tailPos.y - 6 * tailPos.scale);
+              ctx.stroke();
+              ctx.restore();
+            }
+          }
+
+          if (n.hit) continue;
           if (dt < -cfg.windowMs) {
             n.missed = true; combo = 0; misses++;
-            popups.push({ x: n.lane === 0 ? w * 0.25 : w * 0.75, y: targetY - 12, text: "MISS", color: "#fb7185", life: 0.9 });
+            faceMood = "miss"; faceMoodMs = 320;
+            popups.push({ x: n.lane === 0 ? w * 0.24 : w * 0.76, y: targetY - 12, text: "MISS", color: "#fb7185", life: 0.9 });
             updateHud(nowSongMs / 1000); continue;
           }
           if (dt > lookaheadMs) continue;
           const p = Math.max(0, Math.min(1.12, 1 - dt / lookaheadMs));
-          const y = horizonY + (targetY - horizonY) * (p * p);
-          const scale = 0.26 + p * 0.78;
-          const x = w * 0.5 + (n.lane === 0 ? -1 : 1) * (18 + p * 124);
-          visible.push({ n, x, y, scale });
-        }
-
-        for (let i = 0; i < visible.length; i++) {
-          for (let j = i + 1; j < visible.length; j++) {
-            if (visible[i].n.lane !== visible[j].n.lane && Math.abs(visible[i].n.timeMs - visible[j].n.timeMs) < 35) {
-              ctx.fillStyle = "#ffffff";
-              ctx.strokeStyle = "#0f172a";
-              ctx.lineWidth = 2;
-              const barH = Math.max(3, 7 * visible[i].scale);
-              ctx.fillRect(
-                Math.min(visible[i].x, visible[j].x),
-                visible[i].y - barH / 2 - 4 * visible[i].scale,
-                Math.abs(visible[j].x - visible[i].x),
-                barH
-              );
-            }
-          }
+          const pos = lanePosAt(n.lane, p);
+          visible.push({ n, x: pos.x, y: pos.y, scale: pos.scale });
         }
 
         visible
           .sort((a, b) => a.y - b.y)
           .forEach(({ n, x, y, scale }) => {
-            drawHalfBlockNote(x, y, 78 * scale, 22 * scale, n.lane);
+            drawHalfBlockNote(x, y, 68 * scale, 18 * scale, n.lane, n.holdMs > 0);
           });
 
-        drawCharacterWithLightsabers(w * 0.5, h - 118, targetY);
+        drawCharacterWithLightsabers(w * 0.5, h - 116, targetY, nowMs);
 
         // 5. Square pixel sprinkle particles
         for (let i = particles.length - 1; i >= 0; i--) {
           const pt = particles[i];
-          pt.x += pt.vx;
-          pt.y += pt.vy;
-          pt.vy += 0.14;
-          pt.life -= 0.04;
+          pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.14; pt.life -= 0.04;
           if (pt.life <= 0) { particles.splice(i, 1); continue; }
           ctx.globalAlpha = Math.max(0, pt.life);
           ctx.fillStyle = pt.color;
@@ -2115,8 +2221,7 @@
         // 6. Hit popups
         for (let i = popups.length - 1; i >= 0; i--) {
           const pop = popups[i];
-          pop.y -= 1.3;
-          pop.life -= 0.035;
+          pop.y -= 1.3; pop.life -= 0.035;
           if (pop.life <= 0) { popups.splice(i, 1); continue; }
           ctx.globalAlpha = Math.max(0, pop.life);
           ctx.font = "900 16px monospace, system-ui";
@@ -2147,6 +2252,8 @@
       function exitToMenu() {
         state = "menu";
         inGameSession = false;
+        leftHolding = false; rightHolding = false;
+        activeHoldNote = [null, null];
         cancelAnimationFrame(rafId);
         syncAudioRouting();
         vinyl.classList.remove("spin");
@@ -2160,6 +2267,8 @@
       function finishGame() {
         state = "gameover";
         inGameSession = false;
+        leftHolding = false; rightHolding = false;
+        activeHoldNote = [null, null];
         cancelAnimationFrame(rafId);
         syncAudioRouting();
         vinyl.classList.remove("spin");
@@ -2186,14 +2295,50 @@
           leftSwing = Math.max(0, leftSwing - dtMs / 210);
           rightSwing = Math.max(0, rightSwing - dtMs / 210);
           shakeMs = Math.max(0, shakeMs - dtMs);
+          if (faceMoodMs > 0) { faceMoodMs -= dtMs; if (faceMoodMs <= 0) faceMood = "idle"; }
 
-          const elapsedSec = (nowMs - songStartMs) / 1000;
+          const nowSongMs = getCurrentSongMs(nowMs);
+          const elapsedSec = nowSongMs / 1000;
+          const cfg = DIFF_CFG[selectedDiff] || DIFF_CFG.normal;
+
+          // Holdable scoring & completion
+          for (let lane = 0; lane < 2; lane++) {
+            const hn = activeHoldNote[lane];
+            const isDown = lane === 0 ? leftHolding : rightHolding;
+            if (hn && hn.holding) {
+              const endMs = hn.timeMs + hn.holdMs;
+              if (isDown) {
+                holdScoreAccumMs[lane] += dtMs;
+                if (holdScoreAccumMs[lane] >= 120) {
+                  holdScoreAccumMs[lane] -= 120;
+                  score += Math.round(25 * cfg.mult);
+                  spawnParticles(lane === 0 ? canvas.width * 0.24 : canvas.width * 0.76, canvas.height - 150, lane === 0 ? "#f472b6" : "#38bdf8", 3);
+                }
+                if (nowSongMs >= endMs) {
+                  hn.holding = false;
+                  hn.holdCompleted = true;
+                  activeHoldNote[lane] = null;
+                  combo++;
+                  maxCombo = Math.max(maxCombo, combo);
+                  score += Math.round(180 * cfg.mult);
+                  popups.push({ x: lane === 0 ? canvas.width * 0.24 : canvas.width * 0.76, y: canvas.height - 185, text: "HOLD CLEAR!", color: "#4ade80", life: 1 });
+                }
+              } else {
+                hn.holding = false;
+                activeHoldNote[lane] = null;
+                combo = 0;
+                misses++;
+                faceMood = "miss"; faceMoodMs = 340;
+              }
+            }
+          }
+
           waveSpans.forEach((sp, i) => {
             const amp = 22 + Math.abs(Math.sin(elapsedSec * 7.5 + i * 0.52)) * 74;
             sp.style.height = `${Math.round(amp)}%`;
           });
           updateHud(elapsedSec);
-          if (elapsedSec >= durationSec) { finishGame(); return; }
+          if (elapsedSec >= durationSec || (gameAudio.ended && gameAudio.src)) { finishGame(); return; }
         }
 
         drawGame(nowMs);
@@ -2215,7 +2360,9 @@
         trackTag.textContent = track.title.toUpperCase().slice(0, 20);
 
         score = 0; combo = 0; maxCombo = 0; hits = 0; misses = 0; shakeMs = 0;
-        popups = []; particles = [];
+        popups = []; particles = []; saberTrails = [[], []];
+        activeHoldNote = [null, null]; holdScoreAccumMs = [0, 0];
+        faceMood = "idle"; faceMoodMs = 0;
 
         if (!bgm.paused) bgm.pause();
         bgm.muted = true;
@@ -2237,8 +2384,11 @@
         pauseBtn.textContent = "Pause";
         startBtn.disabled = false;
         state = "playing";
-        songStartMs = performance.now();
-        lastFrameMs = songStartMs;
+        const nowPerf = performance.now();
+        songClockBaseMs = nowPerf;
+        audioAnchorSec = 0;
+        audioAnchorPerfMs = nowPerf;
+        lastFrameMs = nowPerf;
         statusLine.textContent = `${track.title} · ${selectedDiff.toUpperCase()} (${formatClock(durationSec)})`;
         cancelAnimationFrame(rafId);
         rafId = requestAnimationFrame(gameLoop);
@@ -2249,9 +2399,9 @@
       pauseBtn.addEventListener("click", () => {
         if (!canRunAction()) return;
         if (state === "playing") {
+          pausedAudioSec = getCurrentSongMs(performance.now()) / 1000;
           state = "paused";
           inGameSession = false;
-          pausedAtMs = performance.now();
           syncAudioRouting();
           vinyl.classList.remove("spin");
           pauseBtn.textContent = "Resume";
@@ -2259,28 +2409,41 @@
         } else if (state === "paused") {
           state = "playing";
           inGameSession = true;
-          songStartMs += performance.now() - pausedAtMs;
+          if (gameAudio.src && Number.isFinite(pausedAudioSec)) gameAudio.currentTime = pausedAudioSec;
+          const nowPerf = performance.now();
+          songClockBaseMs = nowPerf - pausedAudioSec * 1000;
+          audioAnchorSec = pausedAudioSec;
+          audioAnchorPerfMs = nowPerf;
           syncAudioRouting();
           vinyl.classList.add("spin");
           pauseBtn.textContent = "Pause";
-          lastFrameMs = performance.now();
+          lastFrameMs = nowPerf;
           rafId = requestAnimationFrame(gameLoop);
         }
       });
 
-      padLeft.addEventListener("pointerdown", (e) => { e.preventDefault(); triggerLaneHit(0); });
-      padRight.addEventListener("pointerdown", (e) => { e.preventDefault(); triggerLaneHit(1); });
+      padLeft.addEventListener("pointerdown", (e) => { e.preventDefault(); triggerLanePress(0); });
+      padRight.addEventListener("pointerdown", (e) => { e.preventDefault(); triggerLanePress(1); });
+      window.addEventListener("pointerup", () => { setLaneHoldState(0, false); setLaneHoldState(1, false); });
+      window.addEventListener("pointercancel", () => { setLaneHoldState(0, false); setLaneHoldState(1, false); });
+
       canvas.addEventListener("pointerdown", (e) => {
         const rect = canvas.getBoundingClientRect();
-        triggerLaneHit((e.clientX - rect.left) / rect.width < 0.5 ? 0 : 1);
+        triggerLanePress((e.clientX - rect.left) / rect.width < 0.5 ? 0 : 1);
       });
 
       window.addEventListener("keydown", (e) => {
         if (activeTabName !== "game") return;
         if (e.key === "Escape") { setDotsOpen(false); if (state === "playing" || state === "paused") exitToMenu(); return; }
+        if (e.repeat) return;
         if (state !== "playing") return;
-        if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a") triggerLaneHit(0);
-        if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") triggerLaneHit(1);
+        if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a") triggerLanePress(0);
+        if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") triggerLanePress(1);
+      });
+
+      window.addEventListener("keyup", (e) => {
+        if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a") setLaneHoldState(0, false);
+        if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") setLaneHoldState(1, false);
       });
 
       window.addEventListener("reachdawg:gamepause", () => { if (state === "playing" || state === "paused") exitToMenu(); });
@@ -2408,7 +2571,7 @@
     pollBotStatus();
     setInterval(pollBotStatus, 10000);
 
-    // Som Luy KHQR
+    // Som Luy KHQR + non-OK Bakong check notification
     const thanksAudio = new Audio("/thanks.mp3");
     thanksAudio.preload = "auto";
     function playThanksSound() { unlockPopCtx(); thanksAudio.currentTime = 0; thanksAudio.play().catch(() => {}); }
@@ -2423,6 +2586,30 @@
     const donorNameWarning = document.getElementById("donorNameWarning");
     const noteInput = document.getElementById("noteInput");
     const preNoteStatus = document.getElementById("preNoteStatus");
+    const khqrStatusNotice = document.getElementById("khqrStatusNotice");
+
+    function updateKhqrNotice(isNonOk = false) {
+      if (!isNonOk) {
+        khqrStatusNotice.classList.remove("show");
+        khqrStatusNotice.textContent = "";
+        return;
+      }
+      const isAnon = Boolean(anonToggle.checked) || cleanDonorInput() === "anonymous";
+      const hasNote = Boolean(noteInput.value.replace(/\s+/g, " ").trim());
+      const parts = [
+        "Bakong auto-check is currently unavailable (non-OK). You can still pay through KHQR, but your name won't be added to the leaderboard."
+      ];
+      if (!isAnon && hasNote) {
+        parts.push("Your note will also not be sent automatically.");
+      } else if (!isAnon) {
+        parts.push("Skipped anonymous notice since you're already anonymous.");
+      }
+      if (isAnon && hasNote) {
+        parts.push("Note notice: your note will not be sent automatically.");
+      }
+      khqrStatusNotice.textContent = parts.join(" ");
+      khqrStatusNotice.classList.add("show");
+    }
 
     let selectedCurrency = "USD";
     const CURRENCY_CONFIG = {
@@ -2519,7 +2706,7 @@
       return ["========================================", "          LUY — RECEIPT               ", "========================================", `Recipient : ${d.merchantName || "ReachDawg"}`, `From      : ${d.anonymous ? "Anonymous" : (d.donorName || "supporter")}`, `Amount    : ${formatPairFromAmount(d.amount, d.currency || "USD")}`, "Status    : PAID", `Reference : ${d.md5 || "-"}`, `Paid At   : ${new Date(d.paidAt || Date.now()).toLocaleString()}`, "========================================"].join("\n");
     }
     function showThanks(amount, info = {}) {
-      if (thanked) return; thanked = true; stopPolling(); clearInterval(countdownTimer);
+      if (thanked) return; thanked = true; stopPolling(); clearInterval(countdownTimer); updateKhqrNotice(false);
       try { sessionStorage.removeItem(LAST_QR_STORAGE_KEY); } catch {}
       const qrBox = document.getElementById("qrBox"); qrBox.style.display = "none"; qrBox.classList.remove("is-expired", "is-popping"); document.getElementById("qrImg").removeAttribute("src");
       const merged = { ...(currentDonation || {}), ...info, amount: amount ?? info.amount ?? currentDonation?.amount ?? amountInput.value, currency: info.currency ?? currentDonation?.currency ?? "USD", merchantName: info.merchantName ?? currentDonation?.merchantName ?? "ReachDawg", md5: info.md5 ?? currentDonation?.md5 ?? currentMd5 ?? "-", paidAt: info.paidAt || Date.now() };
@@ -2543,12 +2730,20 @@
       try {
         const st = await fetch(`/api/donate/status/${encodeURIComponent(cleanMd5)}`, { cache: "no-store" });
         const info = await st.json().catch(() => ({}));
-        if (!st.ok) { if (metaEl) metaEl.textContent = `Check failed (${st.status}) · ref ${cleanMd5.slice(0, 8)}`; return; }
+        if (!st.ok) {
+          updateKhqrNotice(true);
+          if (metaEl) metaEl.textContent = `Check failed (${st.status}) · ref ${cleanMd5.slice(0, 8)}`;
+          return;
+        }
+        updateKhqrNotice(false);
         if (info.status === "paid" || info.paid === true) { stopPolling(); showThanks(info.amount ?? currentDonation?.amount, { ...info, md5: cleanMd5 }); return; }
-        if (info.quotaExceeded) { stopPolling(); if (metaEl) metaEl.textContent = "Daily Bakong limit hit · resets at 00:00 UTC"; showTopLoader("Bakong quota hit", "error", 2400); return; }
-        if (info.debug === "missing_token") { if (metaEl) metaEl.textContent = "Bakong token missing on server"; return; }
+        if (info.quotaExceeded) { stopPolling(); updateKhqrNotice(true); if (metaEl) metaEl.textContent = "Daily Bakong limit hit · resets at 00:00 UTC"; showTopLoader("Bakong quota hit", "error", 2400); return; }
+        if (info.debug === "missing_token") { updateKhqrNotice(true); if (metaEl) metaEl.textContent = "Bakong token missing on server"; return; }
         if (metaEl) { const t = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }); metaEl.textContent = `Auto-checking Bakong · ${t} · ref ${cleanMd5.slice(0, 8)}`; }
-      } catch { if (metaEl) metaEl.textContent = `Auto-check network error · ref ${cleanMd5.slice(0, 8)}`; }
+      } catch {
+        updateKhqrNotice(true);
+        if (metaEl) metaEl.textContent = `Auto-check network error · ref ${cleanMd5.slice(0, 8)}`;
+      }
     }
     function startAutoPolling(md5, expiresAt) {
       stopPolling(); pollStartedAt = Date.now();
@@ -2631,18 +2826,19 @@
         if (matchedExistingName) { const ok = confirm(`"${matchedExistingName}" is already on the leaderboard. Click OK to add to their total, or Cancel to change your name.`); if (!ok) { showTopLoader("Cancelled", "error", 1500); return; } }
       }
       const btn = document.getElementById("genBtn"); btn.textContent = "Generating..."; btn.disabled = true; showTopLoader("Generating KHQR...", "loading", 0);
-      thanked = false; noteAutoSent = false; noteInput.disabled = false; stopPolling(); clearInterval(countdownTimer); document.getElementById("thanksBox").classList.remove("active");
+      thanked = false; noteAutoSent = false; noteInput.disabled = false; updateKhqrNotice(false); stopPolling(); clearInterval(countdownTimer); document.getElementById("thanksBox").classList.remove("active");
       try {
         const res = await fetch("/api/donate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ amount, currency: selectedCurrency, donorName, anonymous }) });
         const data = await res.json();
         if (res.status === 429) { startGenCooldown((data.retryAfterSec || 30) * 1000); showTopLoader("Reusing active KHQR", "loaded", 1500); if (data.reused && data.md5) { const payload = { ...data, expiresAt: data.expiresAt || (Date.now() + 15 * 60 * 1000) }; try { sessionStorage.setItem(LAST_QR_STORAGE_KEY, JSON.stringify(payload)); } catch {} renderActiveQr(payload); } else alert(data.error || "Please wait before generating another KHQR."); return; }
-        if (!res.ok) { showTopLoader("KHQR failed", "error", 1800); return alert(data.error || "Error generating KHQR"); }
+        if (!res.ok) { updateKhqrNotice(true); showTopLoader("KHQR failed", "error", 1800); return alert(data.error || "Error generating KHQR"); }
         const payload = { ...data, expiresAt: data.expiresAt || (Date.now() + 15 * 60 * 1000) };
         try { sessionStorage.setItem(LAST_QR_STORAGE_KEY, JSON.stringify(payload)); } catch {}
         renderActiveQr(payload); startGenCooldown(KHQR_COOLDOWN_MS); showTopLoader("KHQR Ready", "loaded", 1600);
-      } catch { showTopLoader("Network error", "error", 2000); alert("Network error. Check if Railway is running."); }
+      } catch { updateKhqrNotice(true); showTopLoader("Network error", "error", 2000); alert("Network error. Check if Railway is running."); }
       finally { if (!updateGenCooldownUi()) { btn.textContent = "Generate KHQR"; btn.disabled = false; } }
     });
   </script>
 </body>
 </html>
+
