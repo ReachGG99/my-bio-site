@@ -1877,6 +1877,16 @@
         }
       }
 
+      function clearHoldNoteState(lane) {
+        const hn = activeHoldNote[lane];
+        if (hn) {
+          hn.holding = false;
+          if (!hn.holdCompleted) hn.holdCompleted = true;
+        }
+        activeHoldNote[lane] = null;
+        holdScoreAccumMs[lane] = 0;
+      }
+
       function formatClock(sec) {
         const s = Math.max(0, Math.floor(sec));
         return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -1906,11 +1916,6 @@
         };
       }
 
-      // Clean instrumental beat-only chart generator:
-      // - Suppresses vocal mid-range (~220Hz–3.2kHz) during analysis
-      // - Reads sub-bass/kick (LEFT tap + LEFT hold) and crisp snare/hat transients (RIGHT tap + RIGHT hold)
-      // - Uses song-specific phrase/section variation (kick-roll, snare-sync, alternating, hold-left, hold-right, BOTH drop)
-      // - Enforces clean spacing so upcoming notes never look messy during singing sections
       function buildInstrumentalBeatPattern(frames, totalSec, diffKey, seedKey) {
         const cfg = DIFF_CFG[diffKey] || DIFF_CFG.normal;
         const seed = hashSeed(`${seedKey}:${diffKey}:inst`);
@@ -1934,7 +1939,6 @@
         const p78Kick = kickVals[Math.floor(kickVals.length * 0.78)] || 0.16;
         const p78Snare = snareVals[Math.floor(snareVals.length * 0.78)] || 0.16;
 
-        // Higher, cleaner thresholds so vocals/ad-libs never create spam notes
         const kickThresh = Math.max(0.12, Math.min(0.36, p78Kick * 1.05));
         const snareThresh = Math.max(0.12, Math.min(0.36, p78Snare * 1.05));
 
@@ -1946,7 +1950,6 @@
           const t = f.timeSec;
           if (t < 1.1 || t > totalSec - 0.9) continue;
 
-          // Local peak check so nearby frames of the same drum hit don't duplicate
           const prev = frames[i - 1];
           const next = frames[i + 1];
           const kickPeak = f.kickFlux >= kickThresh && f.kickFlux >= prev.kickFlux * 0.98 && f.kickFlux >= next.kickFlux * 0.95;
@@ -1955,17 +1958,14 @@
           if (!kickPeak && !snarePeak) continue;
           if (t - lastAnyTime < minGapSec * 0.85) continue;
 
-          // Section phrase varies every ~8 seconds for distinct patterns
           const sectionIdx = Math.floor(t / 8) + phraseStyleOffset;
-          const sectionMode = sectionIdx % 4; // 0: kick-led, 1: snare-led, 2: alternating groove, 3: heavy drop
+          const sectionMode = sectionIdx % 4;
 
-          // Heavy beat drop cue (drum + sub-bass surge)
           if (f.kick > 0.84 && f.snare > 0.62 && t - lastCueSec >= 7.5) {
             cues.push({ timeMs: Math.round(t * 1000), durationMs: 1200, text: "DROP" });
             lastCueSec = t;
           }
 
-          // BOTH (L+R) tap on true simultaneous heavy kick + snare impact
           const isDualDrum =
             kickPeak &&
             snarePeak &&
@@ -1988,7 +1988,6 @@
             continue;
           }
 
-          // Lane choice from beat + section variation
           let lane = f.kickFlux * 1.06 >= f.snareFlux ? 0 : 1;
           if (sectionMode === 0 && kickPeak && rng() < 0.65) lane = 0;
           else if (sectionMode === 1 && snarePeak && rng() < 0.65) lane = 1;
@@ -2000,7 +1999,6 @@
             else continue;
           }
 
-          // Sustained sub-bass / synth tail check for HOLD at LEFT or HOLD at RIGHT
           let sustainFrames = 0;
           const bandKey = lane === 0 ? "kick" : "snare";
           for (let k = i + 1; k < Math.min(frames.length, i + 28); k++) {
@@ -2036,7 +2034,6 @@
           }
         }
 
-        // Guarantee both LEFT HOLD and RIGHT HOLD appear in longer songs if audio had few sustains
         if (totalSec >= 18 && (holdLeftCount === 0 || holdRightCount === 0)) {
           for (const targetLane of [0, 1]) {
             if ((targetLane === 0 && holdLeftCount > 0) || (targetLane === 1 && holdRightCount > 0)) continue;
@@ -2048,7 +2045,6 @@
           }
         }
 
-        // Steady 4/4 instrumental fallback if audio decoding fails
         if (out.length < 14) {
           const stepSec = cfg.stepMs / 1000;
           let barStep = 0;
@@ -2095,7 +2091,6 @@
           const frameSize = Math.max(512, Math.floor(sr * 0.032));
           const hop = Math.max(256, Math.floor(sr * 0.04));
 
-          // Low-pass for kick/808 (<= 165 Hz) and high-pass for snare/hat (>= 4600 Hz)
           const alphaKick = Math.min(0.92, (2 * Math.PI * 165) / sr);
           const alphaSnareLP = Math.min(0.96, (2 * Math.PI * 4600) / sr);
 
@@ -2195,12 +2190,12 @@
         if (!isDown && activeHoldNote[lane]) {
           const hn = activeHoldNote[lane], nowSongMs = getCurrentSongMs(performance.now());
           if (!hn.holdCompleted && nowSongMs < hn.timeMs + hn.holdMs - 180) {
-            hn.holding = false; combo = 0; misses++; faceMood = "miss"; faceMoodMs = 360;
+            hn.holding = false; hn.holdCompleted = true; combo = 0; misses++; faceMood = "miss"; faceMoodMs = 360;
             const geo = getLaneBoxGeometry(lane);
             popups.push({ x: geo.centerX, y: geo.top - 14, text: "HOLD DROP", color: "#fb7185", life: 0.9 });
             updateHud(nowSongMs / 1000);
           }
-          activeHoldNote[lane] = null;
+          clearHoldNoteState(lane);
         }
       }
 
@@ -2220,7 +2215,14 @@
         spawnParticles(geo.centerX, geo.centerY, lane === 0 ? "#f472b6" : "#38bdf8", isPerfect ? 16 : 10);
         popups.push({ x: geo.centerX, y: geo.centerY - 36, text: isPerfect ? "PERFECT!" : "GOOD!", color: isPerfect ? "#fde047" : "#f8fafc", life: 1 });
         faceMood = "hype"; faceMoodMs = 360; playPopSound(isPerfect ? 840 : 660);
-        if (bestNote.holdMs > 0) { bestNote.holding = true; activeHoldNote[lane] = bestNote; holdScoreAccumMs[lane] = 0; faceMood = "hold"; faceMoodMs = 460; }
+        if (bestNote.holdMs > 0 && nowSongMs < bestNote.timeMs + bestNote.holdMs - 80) {
+          clearHoldNoteState(lane);
+          bestNote.holding = true; bestNote.holdCompleted = false;
+          activeHoldNote[lane] = bestNote; holdScoreAccumMs[lane] = 0;
+          faceMood = "hold"; faceMoodMs = 460;
+        } else {
+          bestNote.holding = false; bestNote.holdCompleted = true;
+        }
         return true;
       }
 
@@ -2408,7 +2410,7 @@
         ctx.strokeStyle = isHolding ? "#ffffff" : "#fef08a";
         ctx.lineWidth = innerW;
         ctx.setLineDash([14, 10]); ctx.lineDashOffset = -(nowMs * 0.085);
-        ctx.beginPath(); ctx.moveTo(headPos.centerX, headPos.y); ctx.lineTo(tailPos.centerX, tailPos.y); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(headPos.centerX, headPos.y); ctx.lineTo(tailPos.centerX, tailPos.centerY); ctx.stroke();
         ctx.setLineDash([]); ctx.restore();
       }
 
@@ -2458,7 +2460,7 @@
         const cfg = DIFF_CFG[selectedDiff] || DIFF_CFG.normal, lookaheadMs = 1750 / cfg.speed;
         const upcomingHoldLane = [false, false];
         for (const n of notes) {
-          if (n.missed || n.holdMs <= 0) continue;
+          if (n.missed || n.holdMs <= 0 || n.holdCompleted) continue;
           const dt = n.timeMs - nowSongMs;
           if (n.holding || (dt > -80 && dt < 760)) upcomingHoldLane[n.lane] = true;
         }
@@ -2471,7 +2473,7 @@
         for (const n of notes) {
           if (n.missed) continue;
           const dt = n.timeMs - nowSongMs, endDt = (n.timeMs + n.holdMs) - nowSongMs;
-          if (n.holdMs > 0 && (!n.hit || n.holding)) {
+          if (n.holdMs > 0 && !n.holdCompleted && (!n.hit || n.holding)) {
             const pHead = Math.max(0, Math.min(HIT_P, HIT_P * (1 - dt / lookaheadMs))), pTail = Math.max(0, Math.min(HIT_P, HIT_P * (1 - endDt / lookaheadMs)));
             if (pHead > 0.02 && endDt > -60) {
               drawHighlightedHoldTrail(n.lane, getLaneAtP(n.lane, n.holding ? HIT_P : pHead), getLaneAtP(n.lane, pTail), n.holding, nowMs);
@@ -2520,7 +2522,8 @@
 
       function exitToMenu() {
         hideCountdown(); clearPendingPressTimers(); document.body.classList.remove("game-playing");
-        state = "menu"; inGameSession = false; leftHolding = false; rightHolding = false; activePadPointer = [null, null]; activeHoldNote = [null, null];
+        state = "menu"; inGameSession = false; leftHolding = false; rightHolding = false; activePadPointer = [null, null];
+        clearHoldNoteState(0); clearHoldNoteState(1);
         padLeft.classList.remove("is-down"); padRight.classList.remove("is-down");
         cancelAnimationFrame(rafId); rafId = null; syncAudioRouting(); vinyl.classList.remove("spin");
         pauseBtn.disabled = true; pauseBtn.textContent = "Pause"; overlay.classList.remove("hidden"); drawGame(performance.now());
@@ -2528,7 +2531,8 @@
 
       function finishGame() {
         hideCountdown(); clearPendingPressTimers(); document.body.classList.remove("game-playing");
-        state = "gameover"; inGameSession = false; leftHolding = false; rightHolding = false; activePadPointer = [null, null]; activeHoldNote = [null, null];
+        state = "gameover"; inGameSession = false; leftHolding = false; rightHolding = false; activePadPointer = [null, null];
+        clearHoldNoteState(0); clearHoldNoteState(1);
         padLeft.classList.remove("is-down"); padRight.classList.remove("is-down");
         cancelAnimationFrame(rafId); rafId = null; syncAudioRouting(); vinyl.classList.remove("spin"); pauseBtn.disabled = true;
         const total = hits + misses, acc = total > 0 ? Math.round((hits / total) * 100) : 100;
@@ -2555,8 +2559,16 @@
               if (isDown) {
                 holdScoreAccumMs[lane] += dtMs;
                 if (holdScoreAccumMs[lane] >= 120) { holdScoreAccumMs[lane] -= 120; score += Math.round(25 * cfg.mult); }
-                if (nowSongMs >= hn.timeMs + hn.holdMs) { hn.holding = false; hn.holdCompleted = true; activeHoldNote[lane] = null; combo++; maxCombo = Math.max(maxCombo, combo); comboPop = 1; score += Math.round(180 * cfg.mult); }
-              } else { hn.holding = false; activeHoldNote[lane] = null; combo = 0; misses++; }
+                if (nowSongMs >= hn.timeMs + hn.holdMs) {
+                  hn.holding = false; hn.holdCompleted = true; activeHoldNote[lane] = null; holdScoreAccumMs[lane] = 0;
+                  combo++; maxCombo = Math.max(maxCombo, combo); comboPop = 1; score += Math.round(180 * cfg.mult);
+                }
+              } else {
+                hn.holding = false; hn.holdCompleted = true; activeHoldNote[lane] = null; holdScoreAccumMs[lane] = 0;
+                combo = 0; misses++;
+              }
+            } else if (hn && nowSongMs >= hn.timeMs + hn.holdMs) {
+              clearHoldNoteState(lane);
             }
           }
           waveSpans.forEach((sp, i) => { sp.style.height = `${Math.round(22 + Math.abs(Math.sin(nowSongMs * 0.0075 + i * 0.52)) * 74)}%`; });
@@ -2590,7 +2602,7 @@
         loadBar.style.width = "35%"; showTopLoader(`Reading beats: ${track.title}`, "loading", 0, 0.88);
         statusLine.textContent = `Reading instrumental beat pattern: ${track.title}...`;
         score = 0; combo = 0; maxCombo = 0; comboPop = 0; hits = 0; misses = 0; shakeMs = 0; popups = []; particles = [];
-        activeHoldNote = [null, null]; holdScoreAccumMs = [0, 0]; clearPendingPressTimers();
+        clearHoldNoteState(0); clearHoldNoteState(1); clearPendingPressTimers();
         if (!bgm.paused) bgm.pause(); bgm.muted = true; inGameSession = false;
         gameAudio.pause(); gameAudio.src = track.url; gameAudio.currentTime = 0;
         const analyzed = await analyzeAudioFile(track.url, selectedDiff, track.url || track.title);
@@ -2949,12 +2961,10 @@
         if (!res.ok) { updateKhqrNotice(true); showTopLoader("KHQR failed", "error", 1800, 1); return alert(data.error || "Error generating KHQR"); }
         const payload = { ...data, expiresAt: data.expiresAt || (Date.now() + 15 * 60 * 1000) };
         try { sessionStorage.setItem(LAST_QR_STORAGE_KEY, JSON.stringify(payload)); } catch {}
-        renderActiveQr(payload); startGenCooldown(KHQR_COOLDOWN_MS); showTopLoader("KHQR Ready", "loaded", 1600, 1);
-        if (data.bakongOk === false || data.serviceUnavailable) updateKhqrNotice(true);
-      } catch { updateKhqrNotice(true); showTopLoader("Network error", "error", 2000, 1); alert("Network error. Check if Railway is running."); }
-      finally { if (!updateGenCooldownUi()) { btn.textContent = "Generate KHQR"; btn.disabled = false; } }
+        renderActiveQr(payload); startGenCooldown(KHQR_COOLDOWN_MS); showTopLoader("KHQR ready", "loaded", 1700, 1);
+      } catch (err) { updateKhqrNotice(true); showTopLoader("Network error", "error", 1800, 1); alert("Network error: " + err.message); }
+      finally { updateGenCooldownUi(); }
     });
   </script>
 </body>
 </html>
-
