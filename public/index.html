@@ -1593,7 +1593,7 @@
       ensureSnowLoop();
     })();
 
-    // BEAT SLICES Engine — Instrumental Beat / Drum / Bass Pattern Reader (Vocal/singing mids suppressed)
+    // BEAT SLICES Engine — Instrumental Beat / Drum / Bass Pattern Reader (No taps inside/adjacent to holds)
     (() => {
       const STORAGE_NAME_KEY = "reachdawg_rhythm_player_name";
       const STORAGE_OFFSET_KEY = "reachdawg_rhythm_offset_ms";
@@ -1608,9 +1608,9 @@
       const GAME_BG_THEMES = ["sakura", "candy", "voxel", "sunset"];
 
       const DIFF_CFG = {
-        easy:   { speed: 0.82, stepMs: 520, minGapMs: 340, holdTailBufferMs: 480, windowMs: 300, mult: 1.0, blocks: 1, color: "#4ade80", maxBothRatio: 0.14 },
-        normal: { speed: 1.04, stepMs: 370, minGapMs: 250, holdTailBufferMs: 420, windowMs: 255, mult: 1.35, blocks: 2, color: "#38bdf8", maxBothRatio: 0.20 },
-        hard:   { speed: 1.30, stepMs: 270, minGapMs: 185, holdTailBufferMs: 350, windowMs: 215, mult: 1.8, blocks: 4, color: "#f472b6", maxBothRatio: 0.26 }
+        easy:   { speed: 0.82, stepMs: 520, minGapMs: 360, holdPreBufferMs: 420, holdTailBufferMs: 620, windowMs: 300, mult: 1.0, blocks: 1, color: "#4ade80", maxBothRatio: 0.12 },
+        normal: { speed: 1.04, stepMs: 370, minGapMs: 265, holdPreBufferMs: 340, holdTailBufferMs: 540, windowMs: 255, mult: 1.35, blocks: 2, color: "#38bdf8", maxBothRatio: 0.18 },
+        hard:   { speed: 1.30, stepMs: 270, minGapMs: 200, holdPreBufferMs: 280, holdTailBufferMs: 450, windowMs: 215, mult: 1.8, blocks: 4, color: "#f472b6", maxBothRatio: 0.24 }
       };
 
       const gameStage = document.getElementById("gameStage");
@@ -1916,6 +1916,49 @@
         };
       }
 
+      function isInsideHoldZone(lane, timeMs, holdZones, preBufferMs, tailBufferMs) {
+        const zones = holdZones[lane] || [];
+        for (const z of zones) {
+          if (timeMs >= z.startMs - preBufferMs && timeMs <= z.endMs + tailBufferMs) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      function sanitizeNotesAgainstHolds(rawNotes, cfg) {
+        const holdZones = [[], []];
+        const holds = rawNotes.filter((n) => n.holdMs > 0);
+        for (const h of holds) {
+          holdZones[h.lane].push({
+            startMs: h.timeMs,
+            endMs: h.timeMs + h.holdMs
+          });
+        }
+
+        const cleaned = [];
+        for (const n of rawNotes) {
+          if (n.holdMs > 0) {
+            cleaned.push(n);
+            continue;
+          }
+          if (n.type === "both") {
+            const clashL = isInsideHoldZone(0, n.timeMs, holdZones, cfg.holdPreBufferMs, cfg.holdTailBufferMs);
+            const clashR = isInsideHoldZone(1, n.timeMs, holdZones, cfg.holdPreBufferMs, cfg.holdTailBufferMs);
+            if (clashL || clashR) continue;
+            cleaned.push(n);
+            continue;
+          }
+          if (isInsideHoldZone(n.lane, n.timeMs, holdZones, cfg.holdPreBufferMs, cfg.holdTailBufferMs)) {
+            continue;
+          }
+          cleaned.push(n);
+        }
+
+        cleaned.sort((a, b) => a.timeMs - b.timeMs);
+        return cleaned;
+      }
+
       function buildInstrumentalBeatPattern(frames, totalSec, diffKey, seedKey) {
         const cfg = DIFF_CFG[diffKey] || DIFF_CFG.normal;
         const seed = hashSeed(`${seedKey}:${diffKey}:inst`);
@@ -1928,7 +1971,7 @@
         let id = 1;
         let lastLaneTime = [-99, -99];
         let lastAnyTime = -99;
-        let holdBusyUntil = [-99, -99];
+        let holdIntervals = [[], []];
         let bothCount = 0;
         let holdLeftCount = 0;
         let holdRightCount = 0;
@@ -1944,6 +1987,11 @@
 
         const maxBothAllowed = Math.max(3, Math.floor((totalSec / 10) * (cfg.maxBothRatio / 0.20)));
         const phraseStyleOffset = seed % 4;
+
+        const isBlockedByHold = (lane, tSec) => {
+          const tMs = tSec * 1000;
+          return isInsideHoldZone(lane, tMs, holdIntervals, cfg.holdPreBufferMs, cfg.holdTailBufferMs);
+        };
 
         for (let i = 1; i < frames.length - 1; i++) {
           const f = frames[i];
@@ -1976,9 +2024,9 @@
           if (
             isDualDrum &&
             bothCount < maxBothAllowed &&
-            t - lastAnyTime >= Math.max(0.68, minGapSec * 2.5) &&
-            t >= holdBusyUntil[0] &&
-            t >= holdBusyUntil[1]
+            t - lastAnyTime >= Math.max(0.72, minGapSec * 2.6) &&
+            !isBlockedByHold(0, t) &&
+            !isBlockedByHold(1, t)
           ) {
             out.push({ id: id++, type: "both", lane: 2, timeMs: Math.round(t * 1000), holdMs: 0, hit: false, missed: false, holding: false, holdCompleted: false });
             bothCount++;
@@ -1993,9 +2041,9 @@
           else if (sectionMode === 1 && snarePeak && rng() < 0.65) lane = 1;
           else if (sectionMode === 2) lane = (out.length + sectionIdx) % 2;
 
-          if (t - lastLaneTime[lane] < minGapSec || t < holdBusyUntil[lane]) {
+          if (t - lastLaneTime[lane] < minGapSec || isBlockedByHold(lane, t)) {
             const other = 1 - lane;
-            if (t - lastLaneTime[other] >= minGapSec && t >= holdBusyUntil[other]) lane = other;
+            if (t - lastLaneTime[other] >= minGapSec && !isBlockedByHold(other, t)) lane = other;
             else continue;
           }
 
@@ -2009,16 +2057,17 @@
 
           const canHold =
             sustainSec >= 0.52 &&
-            t > holdBusyUntil[lane] + 0.65 &&
-            rng() < (diffKey === "easy" ? 0.36 : diffKey === "hard" ? 0.26 : 0.32);
+            !isBlockedByHold(lane, t - 0.15) &&
+            rng() < (diffKey === "easy" ? 0.34 : diffKey === "hard" ? 0.24 : 0.30);
 
           const holdMs = canHold ? Math.min(1050, Math.max(540, Math.round(sustainSec * 760))) : 0;
+          const startMs = Math.round(t * 1000);
 
           out.push({
             id: id++,
             type: holdMs > 0 ? "hold" : "tap",
             lane,
-            timeMs: Math.round(t * 1000),
+            timeMs: startMs,
             holdMs,
             hit: false,
             missed: false,
@@ -2030,7 +2079,7 @@
           lastAnyTime = t;
           if (holdMs > 0) {
             if (lane === 0) holdLeftCount++; else holdRightCount++;
-            holdBusyUntil[lane] = t + holdMs / 1000 + cfg.holdTailBufferMs / 1000;
+            holdIntervals[lane].push({ startMs, endMs: startMs + holdMs });
           }
         }
 
@@ -2066,10 +2115,10 @@
             if (isBoth) bothCount++;
             barStep++;
           }
-          out.sort((a, b) => a.timeMs - b.timeMs);
         }
 
-        return { notes: out, cues };
+        const sanitized = sanitizeNotesAgainstHolds(out, cfg);
+        return { notes: sanitized, cues };
       }
 
       async function analyzeAudioFile(url, diffKey, seedKey) {
@@ -2945,26 +2994,21 @@
       if (updateGenCooldownUi()) { try { const cached = JSON.parse(sessionStorage.getItem(LAST_QR_STORAGE_KEY) || "null"); if (cached && cached.expiresAt > Date.now() && !thanked) renderActiveQr(cached); } catch {} return; }
       unlockPopCtx(); thanksAudio.load(); playPopSound(580);
       const rawAmount = Number(amountInput.value), amount = selectedCurrency === "KHR" ? Math.round(rawAmount) : rawAmount;
-      if (selectedCurrency === "KHR") { if (!Number.isFinite(amount) || amount < 100) { showTopLoader("Min 100៛ (cancelled)", "error", 1700, 1); return alert("Minimum amount is 100 ៛"); } }
-      else if (!Number.isFinite(amount) || amount < 0.01) { showTopLoader("Min $0.01 (cancelled)", "error", 1700, 1); return alert("Minimum amount is $0.01"); }
-      const anonymous = Boolean(anonToggle.checked), donorName = cleanDonorInput();
-      if (!anonymous && donorName && donorName !== "anonymous") {
-        await checkExistingDonorName();
-        if (matchedExistingName) { const ok = confirm(`"${matchedExistingName}" is already on the leaderboard. Click OK to add to their total, or Cancel to change your name.`); if (!ok) { showTopLoader("Cancelled", "error", 1500, 1); return; } }
-      }
-      const btn = document.getElementById("genBtn"); btn.textContent = "Generating..."; btn.disabled = true; showTopLoader("Generating KHQR...", "loading", 0, 0.9);
-      thanked = false; noteAutoSent = false; noteInput.disabled = false; updateKhqrNotice(false); stopPolling(); clearInterval(countdownTimer); document.getElementById("thanksBox").classList.remove("active");
+      if (selectedCurrency === "KHR") { if (!Number.isFinite(amount) || amount < 100) { showTopLoader("Min 100៛ (cancelled)", "error", 2000, 1); return; } }
+      else if (!Number.isFinite(amount) || amount < 0.01) { showTopLoader("Min $0.01 (cancelled)", "error", 2000, 1); return; }
+      const isAnon = Boolean(anonToggle.checked), cleanedDonor = cleanDonorInput(), donorName = isAnon ? "Anonymous" : (cleanedDonor || "Anonymous");
+      thanked = false; noteAutoSent = false; document.getElementById("thanksBox").classList.remove("active");
+      const btn = document.getElementById("genBtn"); btn.disabled = true; btn.textContent = "Generating..."; showTopLoader("Generating KHQR...", "loading", 0, 0.9);
       try {
-        const res = await fetch("/api/donate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ amount, currency: selectedCurrency, donorName, anonymous }) });
+        const res = await fetch("/api/donate/khqr", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ amount, currency: selectedCurrency, donorName, anonymous: isAnon, allowMerge: Boolean(matchedExistingName && matchedExistingName === cleanedDonor) }) });
         const data = await res.json();
-        if (res.status === 429) { startGenCooldown((data.retryAfterSec || 30) * 1000); showTopLoader("Reusing active KHQR", "loaded", 1500, 1); if (data.reused && data.md5) { const payload = { ...data, expiresAt: data.expiresAt || (Date.now() + 15 * 60 * 1000) }; try { sessionStorage.setItem(LAST_QR_STORAGE_KEY, JSON.stringify(payload)); } catch {} renderActiveQr(payload); } else alert(data.error || "Please wait before generating another KHQR."); return; }
-        if (!res.ok) { updateKhqrNotice(true); showTopLoader("KHQR failed", "error", 1800, 1); return alert(data.error || "Error generating KHQR"); }
-        const payload = { ...data, expiresAt: data.expiresAt || (Date.now() + 15 * 60 * 1000) };
+        if (!res.ok) { showTopLoader(data.error || "Failed to generate KHQR", "error", 2400, 1); updateGenCooldownUi(); return; }
+        const payload = { ...data, currency: selectedCurrency, donorName, anonymous: isAnon };
         try { sessionStorage.setItem(LAST_QR_STORAGE_KEY, JSON.stringify(payload)); } catch {}
-        renderActiveQr(payload); startGenCooldown(KHQR_COOLDOWN_MS); showTopLoader("KHQR ready", "loaded", 1700, 1);
-      } catch (err) { updateKhqrNotice(true); showTopLoader("Network error", "error", 1800, 1); alert("Network error: " + err.message); }
-      finally { updateGenCooldownUi(); }
+        startGenCooldown(KHQR_COOLDOWN_MS); renderActiveQr(payload); showTopLoader("KHQR ready", "loaded", 1700, 1);
+      } catch { showTopLoader("Network error generating KHQR", "error", 2400, 1); updateGenCooldownUi(); }
     });
+    try { const cached = JSON.parse(sessionStorage.getItem(LAST_QR_STORAGE_KEY) || "null"); if (cached && cached.expiresAt > Date.now() && cached.qrDataUrl && cached.md5) renderActiveQr(cached); } catch {}
   </script>
 </body>
 </html>
