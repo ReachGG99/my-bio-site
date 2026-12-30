@@ -1499,7 +1499,7 @@
       tick();
     })();
 
-    // BEAT SLICES Engine (unified perspective lane geometry, 3-2-1 countdown, compact active screen)
+    // BEAT SLICES Engine (compact 1:1 hit zones, 1:1 slabs, non-blocking hold rails, 3-2-1 countdown)
     (() => {
       const STORAGE_NAME_KEY = "reachdawg_rhythm_player_name";
       const ZOOM_LEVELS = [1, 1.12, 1.24];
@@ -1723,8 +1723,8 @@
           const energy = peaks[idx] || 0.4;
           const isStrong = energy > 0.6;
           const lane = (id % 3 === 0) ? (energy > 0.5 ? 1 : 0) : (Math.random() < 0.5 ? 0 : 1);
-          const isHold = isStrong && (id % 4 === 0) && (t + 1.8 < totalSec - 0.8);
-          const holdMs = isHold ? Math.min(1450, Math.max(650, Math.round(energy * 1300))) : 0;
+          const isHold = isStrong && (id % 5 === 0) && (t + 1.5 < totalSec - 0.8);
+          const holdMs = isHold ? Math.min(1050, Math.max(550, Math.round(energy * 950))) : 0;
           out.push({
             id: id++,
             lane,
@@ -1735,8 +1735,8 @@
             holding: false,
             holdCompleted: false
           });
-          if (diffKey === "hard" && !isHold && isStrong && t + 0.16 < totalSec - 0.8) {
-            out.push({ id: id++, lane: lane === 0 ? 1 : 0, timeMs: (t + 0.16) * 1000, holdMs: 0, hit: false, missed: false, holding: false, holdCompleted: false });
+          if (diffKey === "hard" && !isHold && isStrong && t + 0.18 < totalSec - 0.8) {
+            out.push({ id: id++, lane: lane === 0 ? 1 : 0, timeMs: (t + 0.18) * 1000, holdMs: 0, hit: false, missed: false, holding: false, holdCompleted: false });
           }
         }
         return out;
@@ -1782,23 +1782,22 @@
         document.getElementById("gAcc").textContent = `${acc}%`;
       }
 
-      function spawnParticles(x, y, color, count = 16) {
+      function spawnParticles(x, y, color, count = 12) {
         for (let i = 0; i < count; i++) {
           const ang = -Math.PI * Math.random() * 1.15 - 0.1;
-          const spd = 2.4 + Math.random() * 5.2;
+          const spd = 2.0 + Math.random() * 4.0;
           particles.push({
-            x: x + (Math.random() - 0.5) * 44,
-            y: y + (Math.random() - 0.5) * 18,
-            vx: Math.cos(ang) * spd + (Math.random() - 0.5) * 2.6,
-            vy: Math.sin(ang) * spd - 1.5,
-            size: 6 + Math.floor(Math.random() * 6) * 2,
+            x: x + (Math.random() - 0.5) * 20,
+            y: y + (Math.random() - 0.5) * 14,
+            vx: Math.cos(ang) * spd + (Math.random() - 0.5) * 2.0,
+            vy: Math.sin(ang) * spd - 1.2,
+            size: 5 + Math.floor(Math.random() * 4) * 2,
             life: 1,
             color: i % 3 === 0 ? "#ffffff" : color
           });
         }
       }
 
-      // Single source of truth for road & lane perspective
       function getRoadMetrics() {
         const w = canvas.width;
         const h = canvas.height;
@@ -1814,31 +1813,34 @@
         const clampedP = Math.max(0, Math.min(1.12, p));
         const y = horizonY + (targetY - horizonY) * (clampedP * clampedP);
         const halfW = roadTopHalf + (roadBotHalf - roadTopHalf) * clampedP;
-        const centerGap = 6 + clampedP * 14;
+        const centerGap = 10 + clampedP * 28;
         const isLeft = lane === 0;
         const innerX = isLeft ? (w * 0.5 - centerGap) : (w * 0.5 + centerGap);
         const outerX = isLeft ? (w * 0.5 - halfW) : (w * 0.5 + halfW);
-        const leftX = Math.min(innerX, outerX);
-        const rightX = Math.max(innerX, outerX);
-        const width = Math.max(10, rightX - leftX);
-        const centerX = (leftX + rightX) * 0.5;
-        return { leftX, rightX, width, centerX, y, scale: 0.28 + clampedP * 0.88 };
+        const centerX = (innerX + outerX) * 0.5;
+        // Compact 1:1 box size scaled with perspective
+        const boxSize = Math.max(14, Math.round((16 + clampedP * 56)));
+        return {
+          centerX,
+          y,
+          boxSize,
+          leftX: centerX - boxSize * 0.5,
+          rightX: centerX + boxSize * 0.5,
+          scale: 0.28 + clampedP * 0.88
+        };
       }
 
       function getLaneBoxGeometry(lane) {
-        const pTop = 0.72;
-        const pBot = 0.96;
-        const top = getLaneAtP(lane, pTop);
-        const bot = getLaneAtP(lane, pBot);
+        const center = getLaneAtP(lane, 0.86);
+        const half = center.boxSize * 0.5;
         return {
-          topLeft: top.leftX,
-          topRight: top.rightX,
-          botLeft: bot.leftX,
-          botRight: bot.rightX,
-          yTop: top.y,
-          yBot: bot.y,
-          centerX: (top.centerX + bot.centerX) * 0.5,
-          centerY: (top.y + bot.y) * 0.5
+          left: center.centerX - half,
+          right: center.centerX + half,
+          top: center.y - half,
+          bottom: center.y + half,
+          size: center.boxSize,
+          centerX: center.centerX,
+          centerY: center.y
         };
       }
 
@@ -1862,7 +1864,7 @@
             faceMood = "miss";
             faceMoodMs = 360;
             const geo = getLaneBoxGeometry(lane);
-            popups.push({ x: geo.centerX, y: geo.yTop - 16, text: "HOLD DROP", color: "#fb7185", life: 0.9 });
+            popups.push({ x: geo.centerX, y: geo.top - 14, text: "HOLD DROP", color: "#fb7185", life: 0.9 });
             updateHud(nowSongMs / 1000);
           }
           activeHoldNote[lane] = null;
@@ -1895,8 +1897,8 @@
           maxCombo = Math.max(maxCombo, combo);
           hits++;
           score += Math.round((isPerfect ? 120 : 80) * (1 + Math.min(3, Math.floor(combo / 10) * 0.25)) * cfg.mult);
-          spawnParticles(hitX, hitY, lane === 0 ? "#f472b6" : "#38bdf8", isPerfect ? 22 : 14);
-          popups.push({ x: hitX, y: hitY - 28, text: isPerfect ? "PERFECT!" : "GOOD!", color: isPerfect ? "#fde047" : "#f8fafc", life: 1 });
+          spawnParticles(hitX, hitY, lane === 0 ? "#f472b6" : "#38bdf8", isPerfect ? 16 : 10);
+          popups.push({ x: hitX, y: hitY - 34, text: isPerfect ? "PERFECT!" : "GOOD!", color: isPerfect ? "#fde047" : "#f8fafc", life: 1 });
           faceMood = "hype";
           faceMoodMs = 360;
           playPopSound(isPerfect ? 840 : 660);
@@ -1913,7 +1915,7 @@
           shakeMs = 90;
           faceMood = "miss";
           faceMoodMs = 340;
-          popups.push({ x: hitX, y: hitY - 28, text: "MISS", color: "#fb7185", life: 0.8 });
+          popups.push({ x: hitX, y: hitY - 34, text: "MISS", color: "#fb7185", life: 0.8 });
         }
         updateHud(nowSongMs / 1000);
       }
@@ -1935,8 +1937,8 @@
         const bob = Math.sin(nowMs * 0.011) * (isHoldingAny ? 4 : 2);
         const baseY = h - 76 + bob;
 
-        const lLift = leftSwing * 26 + (leftHolding ? 18 : 0);
-        const rLift = rightSwing * 26 + (rightHolding ? 18 : 0);
+        const lLift = leftSwing * 24 + (leftHolding ? 16 : 0);
+        const rLift = rightSwing * 24 + (rightHolding ? 16 : 0);
 
         const drawGlove = (gx, gy, mainColor, darkColor) => {
           ctx.save();
@@ -1994,73 +1996,74 @@
         }
       }
 
-      // Perspective-fitted 2D-with-3D-depth block aligned strictly to the lane trapezoid
+      // 1:1 compact slab matching the hit zone box
       function drawLaneBlockNote(lane, p, isHold = false) {
         const pos = getLaneAtP(lane, p);
-        const bw = Math.max(14, pos.width * 0.92);
-        const bh = Math.max(10, 26 * pos.scale);
-        const depth = Math.max(5, Math.round(bh * 0.45));
+        const s = pos.boxSize;
+        const x = pos.leftX;
+        const y = pos.y - s * 0.5;
+        const depth = Math.max(4, Math.round(s * 0.16));
         const topColor = lane === 0 ? "#f472b6" : "#38bdf8";
         const faceColor = lane === 0 ? "#be185d" : "#0369a1";
-        const rimColor = lane === 0 ? "#fbcfe8" : "#bae6fd";
+        const rimColor = isHold ? "#fef08a" : (lane === 0 ? "#fbcfe8" : "#bae6fd");
 
         ctx.save();
         ctx.fillStyle = faceColor;
         ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = Math.max(2, 3 * pos.scale);
-        ctx.fillRect(pos.leftX + (pos.width - bw) * 0.5, pos.y - bh * 0.4, bw, bh * 0.4 + depth);
-        ctx.strokeRect(pos.leftX + (pos.width - bw) * 0.5, pos.y - bh * 0.4, bw, bh * 0.4 + depth);
+        ctx.lineWidth = Math.max(2, s * 0.055);
+        ctx.beginPath();
+        ctx.roundRect(x, y + depth, s, s, 6);
+        ctx.fill();
+        ctx.stroke();
 
         ctx.fillStyle = topColor;
-        ctx.fillRect(pos.leftX + (pos.width - bw) * 0.5, pos.y - bh * 0.85, bw, bh * 0.72);
-        ctx.strokeRect(pos.leftX + (pos.width - bw) * 0.5, pos.y - bh * 0.85, bw, bh * 0.72);
+        ctx.beginPath();
+        ctx.roundRect(x, y, s, s, 6);
+        ctx.fill();
+        ctx.stroke();
 
-        ctx.fillStyle = isHold ? "#fef08a" : rimColor;
-        ctx.fillRect(pos.leftX + (pos.width - bw) * 0.5 + 2, pos.y - bh * 0.85 + 2, Math.max(4, bw - 4), Math.max(2, bh * 0.16));
+        ctx.fillStyle = rimColor;
+        ctx.fillRect(x + 4, y + 4, Math.max(4, s - 8), Math.max(2, s * 0.12));
 
-        const ay = pos.y - bh * 0.49;
-        const aw = Math.min(24, bw * 0.22);
-        const ah = Math.max(5, bh * 0.26);
+        const aw = s * 0.28;
+        const ah = s * 0.26;
         ctx.fillStyle = "#ffffff";
         ctx.beginPath();
-        ctx.moveTo(pos.centerX, ay - ah);
-        ctx.lineTo(pos.centerX + aw, ay + ah * 0.15);
-        ctx.lineTo(pos.centerX + aw * 0.44, ay + ah * 0.15);
-        ctx.lineTo(pos.centerX + aw * 0.44, ay + ah);
-        ctx.lineTo(pos.centerX - aw * 0.44, ay + ah);
-        ctx.lineTo(pos.centerX - aw * 0.44, ay + ah * 0.15);
-        ctx.lineTo(pos.centerX - aw, ay + ah * 0.15);
+        ctx.moveTo(pos.centerX, pos.y - ah);
+        ctx.lineTo(pos.centerX + aw, pos.y + ah * 0.15);
+        ctx.lineTo(pos.centerX + aw * 0.44, pos.y + ah * 0.15);
+        ctx.lineTo(pos.centerX + aw * 0.44, pos.y + ah);
+        ctx.lineTo(pos.centerX - aw * 0.44, pos.y + ah);
+        ctx.lineTo(pos.centerX - aw * 0.44, pos.y + ah * 0.15);
+        ctx.lineTo(pos.centerX - aw, pos.y + ah * 0.15);
         ctx.closePath();
         ctx.fill();
         ctx.restore();
       }
 
-      function drawTrapezoidZone(lane, flash, holding) {
+      // 1:1 compact hit zone box
+      function drawHitZoneBox(lane, flash, holding) {
         const isLeft = lane === 0;
-        const { topLeft, topRight, botLeft, botRight, yTop, yBot } = getLaneBoxGeometry(lane);
+        const geo = getLaneBoxGeometry(lane);
 
         ctx.save();
         ctx.beginPath();
-        ctx.moveTo(topLeft, yTop);
-        ctx.lineTo(topRight, yTop);
-        ctx.lineTo(botRight, yBot);
-        ctx.lineTo(botLeft, yBot);
-        ctx.closePath();
+        ctx.roundRect(geo.left, geo.top, geo.size, geo.size, 8);
 
         if (holding || flash > 0) {
-          const strength = holding ? 0.5 : flash * 0.62;
+          const strength = holding ? 0.45 : flash * 0.55;
           ctx.fillStyle = isLeft
-            ? `rgba(251, 207, 232, ${0.28 + strength})`
-            : `rgba(186, 230, 253, ${0.28 + strength})`;
+            ? `rgba(251, 207, 232, ${0.22 + strength})`
+            : `rgba(186, 230, 253, ${0.22 + strength})`;
         } else {
-          ctx.fillStyle = "rgba(15, 23, 42, 0.24)";
+          ctx.fillStyle = "rgba(15, 23, 42, 0.35)";
         }
         ctx.fill();
 
-        ctx.lineWidth = 7;
+        ctx.lineWidth = 6;
         ctx.strokeStyle = "#0f172a";
         ctx.stroke();
-        ctx.lineWidth = 4;
+        ctx.lineWidth = 3.5;
         ctx.strokeStyle = isLeft ? (holding || flash > 0.2 ? "#fdf2f8" : "#ec4899") : (holding || flash > 0.2 ? "#f0f9ff" : "#38bdf8");
         ctx.stroke();
         ctx.restore();
@@ -2148,8 +2151,8 @@
         ctx.lineTo(w * 0.5, h);
         ctx.stroke();
 
-        drawTrapezoidZone(0, leftFlash, leftHolding);
-        drawTrapezoidZone(1, rightFlash, rightHolding);
+        drawHitZoneBox(0, leftFlash, leftHolding);
+        drawHitZoneBox(1, rightFlash, rightHolding);
 
         ctx.save();
         ctx.fillStyle = "rgba(18, 14, 28, 0.92)";
@@ -2175,28 +2178,22 @@
           const dt = n.timeMs - nowSongMs;
           const endDt = (n.timeMs + n.holdMs) - nowSongMs;
 
+          // Thin non-blocking hold rail so nearby notes stay clear
           if (n.holdMs > 0 && (!n.hit || n.holding)) {
             const pHead = Math.max(0, Math.min(1.06, 1 - dt / lookaheadMs));
             const pTail = Math.max(0, Math.min(1.06, 1 - endDt / lookaheadMs));
-            if (pHead > 0.02 && endDt > -80) {
-              const headPos = getLaneAtP(n.lane, n.holding ? 0.84 : pHead);
+            if (pHead > 0.02 && endDt > -60) {
+              const headPos = getLaneAtP(n.lane, n.holding ? 0.86 : pHead);
               const tailPos = getLaneAtP(n.lane, pTail);
               ctx.save();
-              ctx.strokeStyle = n.lane === 0 ? "rgba(244, 114, 182, 0.88)" : "rgba(56, 189, 248, 0.88)";
-              ctx.lineWidth = Math.max(8, headPos.width * 0.36);
-              ctx.lineCap = "round";
+              ctx.strokeStyle = n.lane === 0 ? "rgba(244, 114, 182, 0.55)" : "rgba(56, 189, 248, 0.55)";
+              ctx.lineWidth = Math.max(4, headPos.boxSize * 0.14);
+              ctx.setLineDash([8, 6]);
               ctx.beginPath();
-              ctx.moveTo(headPos.centerX, headPos.y - 6 * headPos.scale);
-              ctx.lineTo(tailPos.centerX, tailPos.y - 6 * tailPos.scale);
+              ctx.moveTo(headPos.centerX, headPos.y);
+              ctx.lineTo(tailPos.centerX, tailPos.y);
               ctx.stroke();
-
-              ctx.fillStyle = "#fef08a";
-              ctx.strokeStyle = "#0f172a";
-              ctx.lineWidth = 3;
-              ctx.beginPath();
-              ctx.arc(tailPos.centerX, tailPos.y - 6 * tailPos.scale, Math.max(7, 10 * tailPos.scale), 0, Math.PI * 2);
-              ctx.fill();
-              ctx.stroke();
+              ctx.setLineDash([]);
               ctx.restore();
             }
           }
@@ -2206,7 +2203,7 @@
             n.missed = true; combo = 0; misses++;
             faceMood = "miss"; faceMoodMs = 340;
             const geo = getLaneBoxGeometry(n.lane);
-            popups.push({ x: geo.centerX, y: geo.yTop - 18, text: "MISS", color: "#fb7185", life: 0.9 });
+            popups.push({ x: geo.centerX, y: geo.top - 14, text: "MISS", color: "#fb7185", life: 0.9 });
             updateHud(nowSongMs / 1000); continue;
           }
           if (dt > lookaheadMs) continue;
@@ -2238,7 +2235,7 @@
           pop.y -= 1.6; pop.life -= 0.035;
           if (pop.life <= 0) { popups.splice(i, 1); continue; }
           ctx.globalAlpha = Math.max(0, pop.life);
-          ctx.font = "900 22px monospace, system-ui";
+          ctx.font = "900 20px monospace, system-ui";
           ctx.textAlign = "center";
           ctx.strokeStyle = "#0f172a";
           ctx.lineWidth = 5;
@@ -2341,7 +2338,7 @@
                 if (holdScoreAccumMs[lane] >= 120) {
                   holdScoreAccumMs[lane] -= 120;
                   score += Math.round(25 * cfg.mult);
-                  spawnParticles(geo.centerX, geo.centerY, lane === 0 ? "#f472b6" : "#38bdf8", 3);
+                  spawnParticles(geo.centerX, geo.centerY, lane === 0 ? "#f472b6" : "#38bdf8", 2);
                 }
                 if (nowSongMs >= endMs) {
                   hn.holding = false;
@@ -2350,7 +2347,7 @@
                   combo++;
                   maxCombo = Math.max(maxCombo, combo);
                   score += Math.round(180 * cfg.mult);
-                  popups.push({ x: geo.centerX, y: geo.yTop - 22, text: "HOLD CLEAR!", color: "#4ade80", life: 1 });
+                  popups.push({ x: geo.centerX, y: geo.top - 18, text: "HOLD CLEAR!", color: "#4ade80", life: 1 });
                 }
               } else {
                 hn.holding = false;
