@@ -50,13 +50,21 @@ const BOT_STATUS_URL = (
 ).trim();
 const BOT_STATUS_SECRET = (process.env.BOT_STATUS_SECRET || "").trim();
 
-const DISCORD_PAID_WEBHOOK_URL = (process.env.DISCORD_PAID_WEBHOOK_URL || "").trim();
-const DISCORD_LOG_WEBHOOK_URL = (process.env.DISCORD_LOG_WEBHOOK_URL || "").trim();
-const DISCORD_VISIT_WEBHOOK_URL = (
+function isValidDiscordWebhook(url) {
+  return /^https:\/\/(discord\.com|discordapp\.com)\/api\/webhooks\/\d+\/[\w-]+$/i.test(String(url || "").trim());
+}
+
+const rawPaidWebhook = (process.env.DISCORD_PAID_WEBHOOK_URL || "").trim();
+const rawLogWebhook = (process.env.DISCORD_LOG_WEBHOOK_URL || "").trim();
+const rawVisitWebhook = (
   process.env.DISCORD_VISIT_WEBHOOK_URL ||
-  DISCORD_LOG_WEBHOOK_URL ||
-  DISCORD_PAID_WEBHOOK_URL
+  rawLogWebhook ||
+  rawPaidWebhook
 ).trim();
+
+const DISCORD_PAID_WEBHOOK_URL = isValidDiscordWebhook(rawPaidWebhook) ? rawPaidWebhook : "";
+const DISCORD_LOG_WEBHOOK_URL = isValidDiscordWebhook(rawLogWebhook) ? rawLogWebhook : "";
+const DISCORD_VISIT_WEBHOOK_URL = isValidDiscordWebhook(rawVisitWebhook) ? rawVisitWebhook : "";
 
 // Persistent Railway Volume storage (/data)
 const DATA_DIR = (process.env.RAILWAY_VOLUME_MOUNT_PATH || "/data").trim() || "/data";
@@ -67,10 +75,15 @@ const DAILY_VIEWS_FILE = path.join(DATA_DIR, "daily_views.json");
 const GEO_CACHE_FILE = path.join(DATA_DIR, "geo_cache.json");
 const DONATIONS_FILE = path.join(DATA_DIR, "donations.json");
 
+const INDEX_HTML_PATH = path.join(process.cwd(), "public", "index.html");
+// "/" stays as the default `links` tab; do NOT include "links" here.
+const TAB_ROUTES = new Set(["game", "donate", "leaderboard", "status"]);
+
 const FX_RATE = 4000;
 const MAX_DONATIONS = 2000;
 const MAX_LEADERBOARD_ENTRIES = 5000;
 const MAX_TX_HISTORY = 25000;
+const MD5_RE = /^[a-f0-9]{32}$/;
 
 function readJsonSafe(filePath, fallback) {
   try {
@@ -210,7 +223,10 @@ const donations = (() => {
   for (const rec of items) {
     if (!rec?.md5) continue;
     if (now > (rec.expiresAt || 0) + 24 * 60 * 60 * 1000) continue;
-    map.set(String(rec.md5).toLowerCase(), rec);
+    map.set(String(rec.md5).toLowerCase(), {
+      ...rec,
+      recorded: Boolean(rec.recorded || rec.status === "paid")
+    });
   }
   return map;
 })();
@@ -218,6 +234,25 @@ const donations = (() => {
 function persistDonations() {
   const items = Array.from(donations.values()).slice(-MAX_DONATIONS);
   writeJsonSafe(DONATIONS_FILE, { items });
+}
+
+function toPublicDonation(donation, extra = {}) {
+  return {
+    md5: donation.md5,
+    status: donation.status,
+    amount: donation.amount,
+    currency: donation.currency,
+    merchantName: donation.merchantName,
+    donorName: donation.anonymous ? "Anonymous" : donation.donorName,
+    anonymous: Boolean(donation.anonymous),
+    country: donation.country || "Unknown",
+    countryFlag: donation.countryFlag || "🌐",
+    createdAt: donation.createdAt,
+    expiresAt: donation.expiresAt,
+    paidAt: donation.paidAt || null,
+    noteSent: Boolean(donation.noteSent),
+    ...extra
+  };
 }
 
 let logQueue = Promise.resolve();
@@ -453,7 +488,7 @@ function cleanupDonations() {
 setInterval(cleanupDonations, 5 * 60 * 1000).unref();
 
 function enqueueWebhook(url, payload) {
-  if (!url) return;
+  if (!url || !isValidDiscordWebhook(url)) return;
   logQueue = logQueue
     .then(() =>
       fetch(url, {
@@ -600,7 +635,7 @@ function ensureLeaderboardEntry(key, name, anonymous = false, meta = {}) {
 }
 
 function recordPaidLeaderboard(donation, txData) {
-  if (!donation || leaderboardState.recordedMd5.has(donation.md5)) return;
+  if (!donation || donation.recorded || leaderboardState.recordedMd5.has(donation.md5)) return;
   const meta = extractPaymentMeta(txData, donation);
   const amountNum = Number(meta.amountVal ?? donation.amount) || 0;
   const currency = meta.currencyVal === "KHR" ? "KHR" : "USD";
@@ -609,6 +644,7 @@ function recordPaidLeaderboard(donation, txData) {
   const country = donation.country || "Unknown";
   const countryFlag = donation.countryFlag || countryFlagEmoji(country);
 
+  donation.recorded = true;
   addBoundedToSet(leaderboardState.recordedMd5, donation.md5, 5000);
   leaderboardState.paidCount += 1;
   if (currency === "KHR") leaderboardState.totalReceivedKhr += amountNum;
@@ -1056,6 +1092,14 @@ app.get("/api/playlist", (_req, res) => {
   }
 });
 
+app.get("/api/tab-config", (_req, res) => {
+  res.json({
+    defaultTab: "links",
+    defaultPath: "/",
+    tabs: Array.from(TAB_ROUTES)
+  });
+});
+
 app.get("/api/health", (_req, res) => {
   syncQuotaDay();
   res.json({
@@ -1159,7 +1203,6 @@ function handleScoreSave(req, res, isFinalOverride = false) {
 
   const score = Math.min(Math.floor(rawScore), 1_000_000_000);
   const isFinal = Boolean(isFinalOverride || req.body?.isFinal);
-  const confirmOverwrite = Boolean(req.body?.confirmOverwrite);
   const sessionId = String(req.body?.sessionId || "").slice(0, 64);
   const now = Date.now();
 
@@ -1167,7 +1210,7 @@ function handleScoreSave(req, res, isFinalOverride = false) {
   const callerTokenHash = hashPlayerToken(callerToken);
 
   const existing = leaderboardState.entries.find((e) => e.key === player.key && !e.anonymous);
-  if (existing?.ownerTokenHash && callerTokenHash !== existing.ownerTokenHash && !confirmOverwrite) {
+  if (existing?.ownerTokenHash && callerTokenHash !== existing.ownerTokenHash) {
     return res.status(409).json({
       conflict: true,
       name: existing.name,
@@ -1175,11 +1218,10 @@ function handleScoreSave(req, res, isFinalOverride = false) {
       maxCombo: Number(existing.maxCombo) || 0,
       country: existing.country || "Unknown",
       countryFlag: existing.countryFlag || "🌐",
-      warning: `Name "${existing.name}" already exists on the leaderboard. Confirm it's you to save under this name.`
+      warning: `Name "${existing.name}" is already claimed on the leaderboard. Pick another name to save.`
     });
   }
 
-  const ip = getClientIp(req);
   const headerCountry = getHeaderCountry(req);
   const country = headerCountry || existing?.country || "Unknown";
   const countryFlag = headerCountry ? countryFlagEmoji(headerCountry) : (existing?.countryFlag || "🌐");
@@ -1190,7 +1232,7 @@ function handleScoreSave(req, res, isFinalOverride = false) {
   const entry = ensureLeaderboardEntry(player.key, player.name, false, {
     country,
     countryFlag,
-    ownerTokenHash: confirmOverwrite ? issuedHash : (existing?.ownerTokenHash || issuedHash)
+    ownerTokenHash: existing?.ownerTokenHash || issuedHash
   });
 
   const prevBest = Number(entry.bestScore) || 0;
@@ -1236,7 +1278,6 @@ function handleScoreSave(req, res, isFinalOverride = false) {
     savedHigher,
     savedMidGame: !isFinal,
     playerToken: issuedToken,
-    ipHash: hashIp(ip),
     entry: {
       key: entry.key,
       name: entry.name,
@@ -1254,13 +1295,9 @@ function handleScoreSave(req, res, isFinalOverride = false) {
   });
 }
 
-// Save current / live score (and exit-to-menu saves) — keeps highest score by name
 app.post("/api/score/save", (req, res) => handleScoreSave(req, res, false));
-
-// Explicit game-end endpoint
 app.post("/api/score/end", (req, res) => handleScoreSave(req, res, true));
 
-// Check if a normalized username is already on the leaderboard + whether caller owns it
 app.get("/api/leaderboard/check", (req, res) => {
   const donor = normalizeDonorName(req.query?.name, false);
   if (donor.anonymous || !donor.key) {
@@ -1289,7 +1326,6 @@ app.get("/api/leaderboard/check", (req, res) => {
   });
 });
 
-// Board API: 2 tabs (luy | game) + weekly / monthly / alltime + country breakdown
 app.get("/api/leaderboard", (req, res) => {
   const boardType = String(req.query?.board || "").toLowerCase() === "game" ? "game" : "luy";
   const range = ["weekly", "monthly", "alltime"].includes(String(req.query?.range || ""))
@@ -1334,7 +1370,6 @@ app.get("/api/leaderboard", (req, res) => {
   });
 });
 
-// Personal Discord presence via Lanyard + optional bot VC/uptime telemetry
 app.get("/api/bot-status", async (_req, res) => {
   if (cachedBotStatus && Date.now() - cachedBotStatusAt < 5000) {
     return res.json(cachedBotStatus);
@@ -1479,7 +1514,7 @@ app.post("/api/donate", async (req, res) => {
       donorName: donor.name, donorKey: donor.key, anonymous: donor.anonymous,
       country, countryFlag,
       status: "pending", createdAt: now, expiresAt, paidAt: null,
-      lastCheckedAt: 0, discordSent: false, noteSent: false, entryKey: ""
+      lastCheckedAt: 0, discordSent: false, noteSent: false, recorded: false, entryKey: ""
     };
     donations.set(md5, record);
     persistDonations();
@@ -1495,39 +1530,38 @@ app.post("/api/donate", async (req, res) => {
   }
 });
 
-// Clean JSON response when md5 is omitted (avoids Express "Cannot GET /api/donate/status/")
 app.get("/api/donate/status/", (_req, res) => {
   return res.status(400).json({ error: "Missing md5 parameter." });
 });
 
-// Auto-check Bakong on every poll (no verify=1 / x-verify-paid gate)
 app.get("/api/donate/status/:md5", async (req, res) => {
   const md5 = String(req.params.md5 || "").trim().toLowerCase();
-  if (!md5) return res.status(400).json({ error: "Missing md5 parameter." });
+  if (!MD5_RE.test(md5)) return res.status(400).json({ error: "Invalid md5 parameter." });
 
   const donation = donations.get(md5);
-
   if (!donation) return res.status(404).json({ error: "Donation not found." });
+
+  const checkedAt = Date.now();
   if (donation.status === "paid") {
-    if (!donation.paidAt) donation.paidAt = Date.now();
+    if (!donation.paidAt) donation.paidAt = checkedAt;
     sendPaidAlert(donation, null);
-    return res.json({ ...donation, checkedAt: Date.now() });
+    return res.json(toPublicDonation(donation, { checkedAt }));
   }
-  if (Date.now() >= donation.expiresAt) {
+  if (checkedAt >= donation.expiresAt) {
     donation.status = "expired";
     persistDonations();
-    return res.json({ ...donation, checkedAt: Date.now() });
+    return res.json(toPublicDonation(donation, { checkedAt }));
   }
 
   if (!BAKONG_API_TOKEN) {
-    return res.json({ status: "pending", amount: donation.amount, currency: donation.currency, merchantName: donation.merchantName, debug: "missing_token", checkedAt: Date.now() });
+    return res.json({ status: "pending", amount: donation.amount, currency: donation.currency, merchantName: donation.merchantName, debug: "missing_token", checkedAt });
   }
-  if (donation.lastCheckedAt && Date.now() - donation.lastCheckedAt < CHECK_CACHE_MS) {
-    return res.json({ status: donation.status, amount: donation.amount, currency: donation.currency, merchantName: donation.merchantName, cached: true, checkedAt: Date.now() });
+  if (donation.lastCheckedAt && checkedAt - donation.lastCheckedAt < CHECK_CACHE_MS) {
+    return res.json({ status: donation.status, amount: donation.amount, currency: donation.currency, merchantName: donation.merchantName, cached: true, checkedAt });
   }
   if (!canCallBakong()) {
     sendBakongQuotaReport("quota_guard", { md5 });
-    return res.json({ status: "pending", amount: donation.amount, currency: donation.currency, merchantName: donation.merchantName, quotaExceeded: true, checkedAt: Date.now() });
+    return res.json({ status: "pending", amount: donation.amount, currency: donation.currency, merchantName: donation.merchantName, quotaExceeded: true, checkedAt });
   }
   if (inflightChecks.has(md5)) {
     return res.json(await inflightChecks.get(md5));
@@ -1566,7 +1600,7 @@ app.get("/api/donate/status/:md5", async (req, res) => {
       if (!donation.paidAt) donation.paidAt = Date.now();
       persistDonations();
       sendPaidAlert(donation, data.data);
-      return { ...donation, checkedAt: Date.now() };
+      return toPublicDonation(donation, { checkedAt: Date.now() });
     }
 
     if (!resp.ok) {
@@ -1606,6 +1640,8 @@ app.post("/api/donate/confirm", (req, res) => {
     return res.status(401).json({ error: "Unauthorized." });
   }
   const md5 = String(req.body?.md5 || "").trim().toLowerCase();
+  if (!MD5_RE.test(md5)) return res.status(400).json({ error: "Invalid md5 parameter." });
+
   const donation = donations.get(md5);
   if (!donation) return res.status(404).json({ error: "Donation not found." });
 
@@ -1617,13 +1653,13 @@ app.post("/api/donate/confirm", (req, res) => {
     bankName: req.body?.bankName || "Bakong",
     hash: req.body?.txId || `MANUAL-${md5.slice(0, 8)}`
   });
-  return res.json({ ok: true, donation });
+  return res.json({ ok: true, donation: toPublicDonation(donation) });
 });
 
 app.post("/api/donate/note", (req, res) => {
   const md5 = String(req.body?.md5 || "").trim().toLowerCase();
   const note = String(req.body?.note || "").replace(/\s+/g, " ").trim().slice(0, 140);
-  if (!md5 || !note) return res.status(400).json({ error: "Note is required." });
+  if (!MD5_RE.test(md5) || !note) return res.status(400).json({ error: "Valid md5 and note are required." });
 
   const donation = donations.get(md5);
   if (!donation || donation.status !== "paid") return res.status(403).json({ error: "Payment not confirmed yet." });
@@ -1654,10 +1690,45 @@ app.post("/api/donate/note", (req, res) => {
   return res.json({ ok: true });
 });
 
+// Clean tab routes (no /links route; "/" stays as links tab)
+function serveTabPage(res, tabName) {
+  res.setHeader("X-Initial-Tab", tabName);
+  return res.sendFile(INDEX_HTML_PATH);
+}
+
+for (const tab of TAB_ROUTES) {
+  app.get(`/${tab}`, (_req, res) => serveTabPage(res, tab));
+}
+
+app.get(/^\/([a-z0-9-]+)\/?$/i, (req, res, next) => {
+  const slug = req.params[0].toLowerCase();
+  if (slug === "api" || slug === "gamemusic") return next();
+  if (TAB_ROUTES.has(slug)) return serveTabPage(res, slug);
+  return next();
+});
+
 // Final fallback error handler
 app.use((err, req, res, _next) => {
   sendRailwayLog("error", "Unhandled Route Error", { path: req.originalUrl, error: err?.message || err });
   return res.status(500).json({ error: "Internal server error." });
+});
+
+function flushAllState() {
+  persistStats();
+  persistVisitors();
+  persistLeaderboard();
+  persistDailyViews();
+  persistGeoCache();
+  persistDonations();
+}
+
+process.on("SIGTERM", () => {
+  flushAllState();
+  process.exit(0);
+});
+process.on("SIGINT", () => {
+  flushAllState();
+  process.exit(0);
 });
 
 process.on("uncaughtException", (err) => {
