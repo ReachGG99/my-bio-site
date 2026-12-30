@@ -1329,13 +1329,14 @@
             const flag = escapeHtml(e.countryFlag || latestVisitorFlag);
             if (currentBoardType === "game") {
               const best = Number(e.bestScore || 0).toLocaleString("en-US");
+              const bestCombo = Number(e.maxCombo || 0).toLocaleString("en-US");
               return `
                 <div class="lb-row">
                   <div>
                     <div class="lb-name">#${e.rank || idx + 1} ${flag} ${escapeHtml(displayName)}</div>
                     <div class="lb-sub">${Number(e.gamesPlayed || 0)} games</div>
                   </div>
-                  <div class="lb-amt">${best} pts</div>
+                  <div class="lb-amt">${best} pts · ${bestCombo}x max</div>
                 </div>
               `;
             }
@@ -1499,7 +1500,7 @@
       tick();
     })();
 
-    // BEAT SLICES Engine (closer lanes, strict 1-by-1 notes across Easy/Normal/Hard, hold spacing)
+    // BEAT SLICES Engine
     (() => {
       const STORAGE_NAME_KEY = "reachdawg_rhythm_player_name";
       const ZOOM_LEVELS = [1, 1.12, 1.24];
@@ -1713,7 +1714,6 @@
         return nowMs - songClockBaseMs;
       }
 
-      // Strictly one-by-one notes across Easy, Normal, and Hard with hold-tail clearance
       function buildAutoBeatsFromPeaks(peaks, totalSec, diffKey) {
         const cfg = DIFF_CFG[diffKey] || DIFF_CFG.normal;
         const out = [];
@@ -1731,7 +1731,6 @@
           const energy = peaks[idx] || 0.4;
           const isStrong = energy > 0.62;
 
-          // Alternate lanes more naturally on Hard while staying strictly one-by-one
           let lane;
           if (diffKey === "hard") {
             lane = (id % 4 === 0) ? lastLane : (lastLane === 0 ? 1 : 0);
@@ -1819,7 +1818,6 @@
         }
       }
 
-      // Closer lane geometry so left/right blocks are easy to read at a glance
       function getRoadMetrics() {
         const w = canvas.width;
         const h = canvas.height;
@@ -2293,7 +2291,7 @@
         ctx.restore();
       }
 
-      async function saveGameScore(finalScore) {
+      async function saveGameScore(finalScore, finalMaxCombo = maxCombo) {
         const playerName = (playerInput.value || "").trim().slice(0, 20);
         if (!playerName) return;
         try {
@@ -2301,7 +2299,12 @@
             method: "POST",
             headers: { "Content-Type": "application/json" },
             credentials: "same-origin",
-            body: JSON.stringify({ playerName, score: finalScore, isFinal: true })
+            body: JSON.stringify({
+              playerName,
+              score: finalScore,
+              maxCombo: Math.max(0, Math.floor(Number(finalMaxCombo) || 0)),
+              isFinal: true
+            })
           });
         } catch {}
       }
@@ -2347,7 +2350,7 @@
         pauseBtn.disabled = true;
         const total = hits + misses;
         const acc = total > 0 ? Math.round((hits / total) * 100) : 100;
-        saveGameScore(score);
+        saveGameScore(score, maxCombo);
         resultSummary.style.display = "block";
         resultSummary.textContent = `Finished! Score ${score.toLocaleString("en-US")} · Acc ${acc}% · Max Combo ${maxCombo}x`;
         startBtn.textContent = "Play Again";
