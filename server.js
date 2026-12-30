@@ -32,7 +32,30 @@ app.use((err, req, res, next) => {
   next(err);
 });
 
-app.use(express.static("public"));
+const PUBLIC_DIR = path.join(process.cwd(), "public");
+const INDEX_HTML_PATH = path.join(PUBLIC_DIR, "index.html");
+
+// "/" stays as the default `links` tab; do NOT include "links" here.
+const TAB_ROUTES = new Set(["music", "game", "somluy", "leaderboard", "discord"]);
+
+function serveTabPage(res, tabName) {
+  res.setHeader("X-Initial-Tab", tabName);
+  res.setHeader("Cache-Control", "no-store");
+  return res.sendFile(INDEX_HTML_PATH);
+}
+
+// Serve static assets without letting public/index.html bypass X-Initial-Tab
+app.use(express.static(PUBLIC_DIR, { index: false }));
+
+app.get("/", (_req, res) => serveTabPage(res, "links"));
+
+for (const tab of TAB_ROUTES) {
+  app.get(`/${tab}`, (_req, res) => serveTabPage(res, tab));
+}
+
+// Backward-compatible redirects for older tab slugs
+app.get("/donate", (_req, res) => res.redirect(301, "/somluy"));
+app.get("/status", (_req, res) => res.redirect(301, "/discord"));
 
 const PORT = process.env.PORT || 3000;
 const BAKONG_ACCOUNT_ID = (process.env.BAKONG_ACCOUNT_ID || "").trim();
@@ -74,10 +97,6 @@ const LEADERBOARD_FILE = path.join(DATA_DIR, "leaderboard.json");
 const DAILY_VIEWS_FILE = path.join(DATA_DIR, "daily_views.json");
 const GEO_CACHE_FILE = path.join(DATA_DIR, "geo_cache.json");
 const DONATIONS_FILE = path.join(DATA_DIR, "donations.json");
-
-const INDEX_HTML_PATH = path.join(process.cwd(), "public", "index.html");
-// "/" stays as the default `links` tab; do NOT include "links" here.
-const TAB_ROUTES = new Set(["game", "donate", "leaderboard", "status"]);
 
 const FX_RATE = 4000;
 const MAX_DONATIONS = 2000;
@@ -1042,7 +1061,7 @@ async function fetchOptionalBotTelemetry() {
 }
 
 // Game music playlist (scans public/gamemusic recursively, ignores .gitkeep)
-const GAMEMUSIC_DIR = path.join(process.cwd(), "public", "gamemusic");
+const GAMEMUSIC_DIR = path.join(PUBLIC_DIR, "gamemusic");
 const AUDIO_EXT_RE = /\.(mp3|wav|ogg|m4a|flac|aac|mp4)$/i;
 
 function scanAudioFilesRecursive(dirPath, relPrefix = "") {
@@ -1688,23 +1707,6 @@ app.post("/api/donate/note", (req, res) => {
   });
 
   return res.json({ ok: true });
-});
-
-// Clean tab routes (no /links route; "/" stays as links tab)
-function serveTabPage(res, tabName) {
-  res.setHeader("X-Initial-Tab", tabName);
-  return res.sendFile(INDEX_HTML_PATH);
-}
-
-for (const tab of TAB_ROUTES) {
-  app.get(`/${tab}`, (_req, res) => serveTabPage(res, tab));
-}
-
-app.get(/^\/([a-z0-9-]+)\/?$/i, (req, res, next) => {
-  const slug = req.params[0].toLowerCase();
-  if (slug === "api" || slug === "gamemusic") return next();
-  if (TAB_ROUTES.has(slug)) return serveTabPage(res, slug);
-  return next();
 });
 
 // Final fallback error handler
