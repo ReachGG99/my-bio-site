@@ -102,7 +102,7 @@
       flex: 1;
       width: 100%;
       height: 100%;
-      min-height: 360px;
+      min-height: 290px;
       image-rendering: pixelated;
     }
 
@@ -399,24 +399,24 @@
       transition: transform 150ms ease-out;
       will-change: transform;
     }
-    .game-canvas { display: block; width: 100%; height: 520px; touch-action: none; user-select: none; -webkit-user-select: none; }
+    .game-canvas { display: block; width: 100%; height: 430px; touch-action: none; user-select: none; -webkit-user-select: none; }
 
     .game-waveform-bar {
       position: absolute; top: 8px; left: 8px; right: 8px; z-index: 4;
-      display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 4px;
+      display: flex; align-items: center; gap: 8px; padding: 5px 9px; border-radius: 4px;
       background: rgba(18, 14, 28, 0.94); border: 2px solid #f472b6;
       box-shadow: 0 4px 0 #090c12; pointer-events: none;
     }
     .game-vinyl {
-      width: 24px; height: 24px; border-radius: 999px; flex-shrink: 0;
+      width: 22px; height: 22px; border-radius: 999px; flex-shrink: 0;
       background: radial-gradient(circle, #f472b6 0 26%, #111827 28% 58%, #38bdf8 61%, #111827 65% 100%);
       border: 2px solid #f8fafc;
     }
     .game-vinyl.spin { animation: spinDisc 1.4s linear infinite; }
     @keyframes spinDisc { to { transform: rotate(360deg); } }
-    .game-wave-bars { flex: 1; display: flex; align-items: center; gap: 2px; height: 18px; overflow: hidden; }
+    .game-wave-bars { flex: 1; display: flex; align-items: center; gap: 2px; height: 16px; overflow: hidden; }
     .game-wave-bars span { flex: 1; height: 35%; border-radius: 1px; background: linear-gradient(180deg, #f472b6, #38bdf8); transition: height 0.07s ease; }
-    .game-track-tag { font-size: 0.68rem; font-weight: 900; color: #f8fafc; letter-spacing: 0.06em; white-space: nowrap; }
+    .game-track-tag { font-size: 0.66rem; font-weight: 900; color: #f8fafc; letter-spacing: 0.06em; white-space: nowrap; }
 
     .game-inside-pads {
       position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 5;
@@ -424,24 +424,41 @@
       pointer-events: auto; touch-action: none;
     }
     .pad-btn {
-      min-height: 60px; border-radius: 6px; border: 3px solid #0f172a; cursor: pointer;
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-      font-weight: 900; letter-spacing: 0.08em; touch-action: none; user-select: none;
+      min-height: 46px; border-radius: 6px; border: 3px solid #0f172a; cursor: pointer;
+      display: block; touch-action: none; user-select: none;
       -webkit-user-select: none; -webkit-touch-callout: none;
       transition: transform 0.06s ease, filter 0.08s ease;
       box-shadow: 0 4px 0 #090c12, inset 0 2px 0 rgba(255,255,255,0.45);
     }
     .pad-left {
       background: linear-gradient(180deg, #f472b6, #db2777);
-      color: #fdf2f8;
     }
     .pad-right {
       background: linear-gradient(180deg, #38bdf8, #0284c7);
-      color: #f0f9ff;
     }
     .pad-btn.is-down { transform: translateY(3px); filter: brightness(1.32); box-shadow: 0 1px 0 #090c12; }
-    .pad-title { font-size: 0.88rem; text-shadow: 2px 2px 0 #0f172a; }
-    .pad-sub { font-size: 0.62rem; opacity: 0.92; text-shadow: 1px 1px 0 #0f172a; }
+
+    .game-countdown {
+      position: absolute; inset: 0; z-index: 6;
+      display: none; align-items: center; justify-content: center;
+      pointer-events: none;
+      background: rgba(8, 11, 20, 0.34);
+    }
+    .game-countdown.show { display: flex; }
+    .game-countdown-num {
+      font-family: monospace, system-ui;
+      font-size: clamp(3.6rem, 14vw, 6.2rem);
+      font-weight: 900;
+      line-height: 1;
+      color: #fde047;
+      text-shadow: 0 6px 0 #0f172a, 0 0 28px rgba(244, 114, 182, 0.7);
+      animation: cdPop 0.55s cubic-bezier(0.22, 1.3, 0.36, 1);
+    }
+    @keyframes cdPop {
+      0% { transform: scale(0.55); opacity: 0.2; }
+      65% { transform: scale(1.16); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
 
     .game-menu-wrap { position: relative; }
     .dots-btn {
@@ -658,7 +675,7 @@
       .top-loader, .top-loader::after, .top-loader-dot, .skeleton-line, .touch-pop,
       .tabs::before, .tabs::after, .tab-btn.active, .khqr-slip, button::after, .btn::after, .btn-ok::after, .open-pill::after,
       .card::before, .avatar-btn::before, .panel.active::after, .tab-box::before, .link-card::before,
-      .qr-box::before, .qr-box.is-popping, .audio-fab.muted, .game-vinyl.spin,
+      .qr-box::before, .qr-box.is-popping, .audio-fab.muted, .game-vinyl.spin, .game-countdown-num,
       html.intro-ready .audio-fab, html.intro-ready .fx-controls, html.intro-ready .card, html.intro-ready .intro-item, .panel-pop .intro-item {
         animation: none !important;
       }
@@ -778,17 +795,15 @@
               <div class="game-track-tag" id="gTrackTag">SLOWED MIX</div>
             </div>
 
-            <canvas id="gameCanvas" class="game-canvas" width="540" height="720"></canvas>
+            <canvas id="gameCanvas" class="game-canvas" width="540" height="600"></canvas>
+
+            <div class="game-countdown" id="gameCountdown" aria-hidden="true">
+              <div class="game-countdown-num" id="gameCountdownNum">3</div>
+            </div>
 
             <div class="game-inside-pads" id="gameInsidePads">
-              <button class="pad-btn pad-left" id="padLeft" type="button" aria-label="Left Shoulder (Tap or Hold)">
-                <span class="pad-title">LEFT SHOULDER</span>
-                <span class="pad-sub">PINK · A (HOLD)</span>
-              </button>
-              <button class="pad-btn pad-right" id="padRight" type="button" aria-label="Right Shoulder (Tap or Hold)">
-                <span class="pad-title">RIGHT SHOULDER</span>
-                <span class="pad-sub">BLUE · D (HOLD)</span>
-              </button>
+              <button class="pad-btn pad-left" id="padLeft" type="button" aria-label="Left lane hold"></button>
+              <button class="pad-btn pad-right" id="padRight" type="button" aria-label="Right lane hold"></button>
             </div>
 
             <div class="game-overlay" id="gameOverlay">
@@ -1481,7 +1496,7 @@
       tick();
     })();
 
-    // BEAT SLICES Engine (Pic 2 Pixel Skyline, Road, Shoulder Gloves & Big Hit Zones)
+    // BEAT SLICES Engine (2D-with-3D-depth slabs, 3-2-1 countdown, clean pads)
     (() => {
       const STORAGE_NAME_KEY = "reachdawg_rhythm_player_name";
       const ZOOM_LEVELS = [1, 1.12, 1.24];
@@ -1497,6 +1512,8 @@
       const canvas = document.getElementById("gameCanvas");
       const ctx = canvas.getContext("2d");
       const overlay = document.getElementById("gameOverlay");
+      const countdownEl = document.getElementById("gameCountdown");
+      const countdownNumEl = document.getElementById("gameCountdownNum");
       const trackSelect = document.getElementById("gTrackSelect");
       const diffPills = document.getElementById("gDiffPills");
       const playerInput = document.getElementById("gPlayerName");
@@ -1530,6 +1547,7 @@
       let zoomIndex = 0;
       let zoomRaf = false;
       let actionLockedUntil = 0;
+      let countdownToken = 0;
 
       function canRunAction() {
         const now = performance.now();
@@ -1780,18 +1798,18 @@
       function getRoadMetrics() {
         const w = canvas.width;
         const h = canvas.height;
-        const horizonY = 250;
-        const targetY = h - 245;
-        const roadTopHalf = w * 0.065;
-        const roadBotHalf = w * 0.68;
+        const horizonY = 195;
+        const targetY = h - 135;
+        const roadTopHalf = w * 0.068;
+        const roadBotHalf = w * 0.66;
         return { w, h, horizonY, targetY, roadTopHalf, roadBotHalf };
       }
 
       function getLaneBoxGeometry(lane) {
         const { horizonY, targetY, roadTopHalf, roadBotHalf, w } = getRoadMetrics();
         const isLeft = lane === 0;
-        const pTop = 0.72;
-        const pBot = 0.96;
+        const pTop = 0.66;
+        const pBot = 0.94;
         const yTop = horizonY + (targetY - horizonY) * (pTop * pTop);
         const yBot = horizonY + (targetY - horizonY) * (pBot * pBot);
         const halfTop = roadTopHalf + (roadBotHalf - roadTopHalf) * pTop;
@@ -1901,127 +1919,101 @@
         pts.forEach(([px, py]) => ctx.fillRect(x + (px - 2) * s, y + (py - 2) * s, Math.ceil(s), Math.ceil(s)));
       }
 
-      // Pic 2 inspired pixel character with pink visor shades, coat & big pink/blue shoulder gloves
       function drawPic2Character(w, h, nowMs) {
         const cx = w * 0.5;
         const isHoldingAny = leftHolding || rightHolding;
-        const bob = Math.sin(nowMs * 0.011) * (isHoldingAny ? 5 : 2.5);
-        const baseY = h - 78 + bob;
+        const bob = Math.sin(nowMs * 0.011) * (isHoldingAny ? 4 : 2);
+        const baseY = h - 54 + bob;
 
-        // Big shoulder gloves (left pink, right blue)
-        const lLift = leftSwing * 38 + (leftHolding ? 26 : 0);
-        const rLift = rightSwing * 38 + (rightHolding ? 26 : 0);
+        const lLift = leftSwing * 28 + (leftHolding ? 20 : 0);
+        const rLift = rightSwing * 28 + (rightHolding ? 20 : 0);
 
         const drawGlove = (gx, gy, mainColor, darkColor, isLeft) => {
           ctx.save();
           ctx.fillStyle = darkColor;
           ctx.strokeStyle = "#0f172a";
-          ctx.lineWidth = 4;
+          ctx.lineWidth = 3.5;
           ctx.beginPath();
-          ctx.roundRect(gx - 54, gy - 44, 108, 96, 26);
+          ctx.roundRect(gx - 42, gy - 34, 84, 72, 20);
           ctx.fill();
           ctx.stroke();
 
           ctx.fillStyle = mainColor;
           ctx.beginPath();
-          ctx.roundRect(gx - 50, gy - 48, 100, 84, 24);
+          ctx.roundRect(gx - 39, gy - 37, 78, 62, 18);
           ctx.fill();
           ctx.stroke();
 
-          // Thumb
-          ctx.fillStyle = mainColor;
-          const tx = isLeft ? gx + 26 : gx - 60;
-          ctx.beginPath();
-          ctx.roundRect(tx, gy - 22, 34, 42, 12);
-          ctx.fill();
-          ctx.stroke();
-
-          drawPixelHeart(gx - (isLeft ? 6 : -6), gy - 8, 22, "#fff1f2");
+          drawPixelHeart(gx, gy - 6, 16, "#fff1f2");
           ctx.restore();
         };
 
-        drawGlove(cx - 122, baseY - 24 - lLift, "#f472b6", "#9d174d", true);
-        drawGlove(cx + 122, baseY - 24 - rLift, "#38bdf8", "#0369a1", false);
+        drawGlove(cx - 96, baseY - 12 - lLift, "#f472b6", "#9d174d", true);
+        drawGlove(cx + 96, baseY - 12 - rLift, "#38bdf8", "#0369a1", false);
 
-        // Coat / torso
+        const hy = baseY - 46;
         ctx.fillStyle = "#f8fafc";
         ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 4;
-        ctx.fillRect(cx - 66, baseY - 46, 132, 138);
-        ctx.strokeRect(cx - 66, baseY - 46, 132, 138);
-
-        // Pink coat lapels
-        ctx.fillStyle = "#ec4899";
-        ctx.fillRect(cx - 76, baseY - 48, 26, 140);
-        ctx.strokeRect(cx - 76, baseY - 48, 26, 140);
-        ctx.fillRect(cx + 50, baseY - 48, 26, 140);
-        ctx.strokeRect(cx + 50, baseY - 48, 26, 140);
-
-        // Fluffy head + ears
-        const hy = baseY - 102;
-        ctx.fillStyle = "#f8fafc";
+        ctx.lineWidth = 3.5;
         ctx.beginPath();
-        ctx.roundRect(cx - 68, hy - 58, 136, 112, 22);
+        ctx.roundRect(cx - 48, hy - 38, 96, 72, 16);
         ctx.fill();
         ctx.stroke();
 
-        // Ears
-        ctx.fillStyle = "#f8fafc";
-        ctx.fillRect(cx - 56, hy - 78, 26, 26); ctx.strokeRect(cx - 56, hy - 78, 26, 26);
-        ctx.fillRect(cx + 30, hy - 78, 26, 26); ctx.strokeRect(cx + 30, hy - 78, 26, 26);
         ctx.fillStyle = "#f472b6";
-        ctx.fillRect(cx - 49, hy - 70, 12, 14);
-        ctx.fillRect(cx + 37, hy - 70, 12, 14);
+        ctx.fillRect(cx - 38, hy - 52, 18, 18); ctx.strokeRect(cx - 38, hy - 52, 18, 18);
+        ctx.fillRect(cx + 20, hy - 52, 18, 18); ctx.strokeRect(cx + 20, hy - 52, 18, 18);
 
-        // Pink visor glasses
         ctx.fillStyle = "#ec4899";
-        ctx.fillRect(cx - 56, hy - 22, 50, 32); ctx.strokeRect(cx - 56, hy - 22, 50, 32);
-        ctx.fillRect(cx + 6, hy - 22, 50, 32); ctx.strokeRect(cx + 6, hy - 22, 50, 32);
-        ctx.fillRect(cx - 8, hy - 14, 16, 10);
+        ctx.fillRect(cx - 40, hy - 14, 36, 22); ctx.strokeRect(cx - 40, hy - 14, 36, 22);
+        ctx.fillRect(cx + 4, hy - 14, 36, 22); ctx.strokeRect(cx + 4, hy - 14, 36, 22);
+        ctx.fillRect(cx - 6, hy - 8, 12, 8);
 
-        // Eyes / mood inside shades
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 4;
+        ctx.fillStyle = "#0f172a";
         if (faceMood === "miss") {
+          ctx.lineWidth = 3;
           ctx.beginPath();
-          ctx.moveTo(cx - 42, hy - 14); ctx.lineTo(cx - 20, hy + 2);
-          ctx.moveTo(cx - 20, hy - 14); ctx.lineTo(cx - 42, hy + 2);
-          ctx.moveTo(cx + 20, hy - 14); ctx.lineTo(cx + 42, hy + 2);
-          ctx.moveTo(cx + 42, hy - 14); ctx.lineTo(cx + 20, hy + 2);
+          ctx.moveTo(cx - 28, hy - 9); ctx.lineTo(cx - 14, hy + 3);
+          ctx.moveTo(cx - 14, hy - 9); ctx.lineTo(cx - 28, hy + 3);
+          ctx.moveTo(cx + 14, hy - 9); ctx.lineTo(cx + 28, hy + 3);
+          ctx.moveTo(cx + 28, hy - 9); ctx.lineTo(cx + 14, hy + 3);
           ctx.stroke();
         } else {
-          ctx.fillStyle = "#0f172a";
-          ctx.fillRect(cx - 38, hy - 10, 14, 10);
-          ctx.fillRect(cx + 24, hy - 10, 14, 10);
+          ctx.fillRect(cx - 26, hy - 6, 10, 7);
+          ctx.fillRect(cx + 16, hy - 6, 10, 7);
         }
-
-        // Nose & mouth
-        ctx.fillStyle = "#0f172a";
-        ctx.fillRect(cx - 12, hy + 18, 24, 10);
-        ctx.fillStyle = faceMood === "miss" ? "#e11d48" : "#881337";
-        ctx.fillRect(cx - 16, hy + 30, 32, faceMood === "hype" || isHoldingAny ? 22 : 12);
       }
 
+      // 2D-with-3D-depth slab blocks (crisp top bevel + front lip + bold arrow)
       function drawHalfBlockNote(cx, cy, bw, bh, lane, isHold = false) {
-        const depth = Math.max(8, Math.round(bh * 0.56));
-        const topColor = lane === 0 ? "#ec4899" : "#38bdf8";
-        const sideColor = lane === 0 ? "#9d174d" : "#0369a1";
+        const depth = Math.max(9, Math.round(bh * 0.62));
+        const topColor = lane === 0 ? "#f472b6" : "#38bdf8";
+        const faceColor = lane === 0 ? "#be185d" : "#0369a1";
+        const rimColor = lane === 0 ? "#fbcfe8" : "#bae6fd";
 
-        ctx.fillStyle = sideColor;
+        ctx.save();
+        // Ground shadow
+        ctx.fillStyle = "rgba(15, 23, 42, 0.35)";
+        ctx.fillRect(cx - bw / 2 + 4, cy - bh / 2 + depth * 0.55, bw, bh * 0.72);
+
+        // 3D front face
+        ctx.fillStyle = faceColor;
         ctx.strokeStyle = "#0f172a";
         ctx.lineWidth = 3;
-        ctx.fillRect(cx - bw / 2, cy - bh / 2, bw, bh + depth * 0.45);
-        ctx.strokeRect(cx - bw / 2, cy - bh / 2, bw, bh + depth * 0.45);
+        ctx.fillRect(cx - bw / 2, cy - bh / 2 + 2, bw, bh + depth * 0.42);
+        ctx.strokeRect(cx - bw / 2, cy - bh / 2 + 2, bw, bh + depth * 0.42);
 
+        // 2D-extruded top slab
         ctx.fillStyle = topColor;
-        ctx.fillRect(cx - bw / 2, cy - bh / 2 - depth * 0.55, bw, bh);
-        ctx.strokeRect(cx - bw / 2, cy - bh / 2 - depth * 0.55, bw, bh);
+        ctx.fillRect(cx - bw / 2, cy - bh / 2 - depth * 0.48, bw, bh);
+        ctx.strokeRect(cx - bw / 2, cy - bh / 2 - depth * 0.48, bw, bh);
 
-        ctx.fillStyle = isHold ? "#fef08a" : "rgba(255,255,255,0.42)";
-        ctx.fillRect(cx - bw / 2 + 4, cy - bh / 2 - depth * 0.55 + 3, bw - 8, Math.max(3, bh * 0.2));
+        // Top highlight bevel
+        ctx.fillStyle = isHold ? "#fef08a" : rimColor;
+        ctx.fillRect(cx - bw / 2 + 3, cy - bh / 2 - depth * 0.48 + 3, bw - 6, Math.max(3, bh * 0.22));
 
         // Bold pixel up-arrow
-        const ay = cy - depth * 0.55;
+        const ay = cy - depth * 0.48;
         const aw = bw * 0.22;
         const ah = bh * 0.34;
         ctx.fillStyle = "#ffffff";
@@ -2035,6 +2027,7 @@
         ctx.lineTo(cx - aw, ay + ah * 0.15);
         ctx.closePath();
         ctx.fill();
+        ctx.restore();
       }
 
       function drawTrapezoidZone(lane, flash, holding) {
@@ -2055,14 +2048,14 @@
             ? `rgba(251, 207, 232, ${0.28 + strength})`
             : `rgba(186, 230, 253, ${0.28 + strength})`;
         } else {
-          ctx.fillStyle = "rgba(15, 23, 42, 0.22)";
+          ctx.fillStyle = "rgba(15, 23, 42, 0.24)";
         }
         ctx.fill();
 
-        ctx.lineWidth = 9;
+        ctx.lineWidth = 8;
         ctx.strokeStyle = "#0f172a";
         ctx.stroke();
-        ctx.lineWidth = 5;
+        ctx.lineWidth = 4.5;
         ctx.strokeStyle = isLeft ? (holding || flash > 0.2 ? "#fdf2f8" : "#ec4899") : (holding || flash > 0.2 ? "#f0f9ff" : "#38bdf8");
         ctx.stroke();
         ctx.restore();
@@ -2075,26 +2068,23 @@
         ctx.save();
         if (shakeMs > 0) ctx.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
 
-        // Sunset pixel sky
-        const sky = ctx.createLinearGradient(0, 0, 0, horizonY + 30);
+        const sky = ctx.createLinearGradient(0, 0, 0, horizonY + 26);
         sky.addColorStop(0, "#3b244c");
         sky.addColorStop(0.42, "#a85d79");
         sky.addColorStop(0.78, "#eb9d75");
         sky.addColorStop(1, "#f7d496");
         ctx.fillStyle = sky;
-        ctx.fillRect(0, 0, w, horizonY + 30);
+        ctx.fillRect(0, 0, w, horizonY + 26);
 
-        // Sun
         ctx.fillStyle = "#fff1c1";
         ctx.beginPath();
-        ctx.arc(w * 0.34, horizonY - 72, 42, 0, Math.PI * 2);
+        ctx.arc(w * 0.34, horizonY - 56, 34, 0, Math.PI * 2);
         ctx.fill();
 
-        // City buildings with lit pixel windows
         const towers = [
-          [0, 118, 72, "#7d5466"], [68, 146, 66, "#69485b"], [132, 106, 78, "#885c6b"],
-          [208, 154, 62, "#614458"], [268, 126, 72, "#7a5365"], [338, 162, 64, "#65475a"],
-          [400, 114, 74, "#865b6a"], [472, 134, 68, "#704d60"]
+          [0, 92, 72, "#7d5466"], [68, 118, 66, "#69485b"], [132, 82, 78, "#885c6b"],
+          [208, 124, 62, "#614458"], [268, 98, 72, "#7a5365"], [338, 130, 64, "#65475a"],
+          [400, 88, 74, "#865b6a"], [472, 106, 68, "#704d60"]
         ];
         towers.forEach(([bx, by, bw, col], ti) => {
           ctx.fillStyle = col;
@@ -2102,52 +2092,46 @@
           ctx.strokeStyle = "#1e1628";
           ctx.lineWidth = 3;
           ctx.strokeRect(bx, by, bw, horizonY - by + 6);
-          for (let wy = by + 10; wy < horizonY - 12; wy += 16) {
+          for (let wy = by + 10; wy < horizonY - 12; wy += 15) {
             for (let wx = bx + 10; wx < bx + bw - 12; wx += 14) {
               if (((wx * 3 + wy * 5 + ti * 11) % 7) > 2) {
                 ctx.fillStyle = ((wx + wy) % 3 === 0) ? "#fde68a" : "#fbbf24";
-                ctx.fillRect(wx, wy, 7, 9);
+                ctx.fillRect(wx, wy, 7, 8);
               }
             }
           }
         });
 
-        // Side rooftops & props (AC, water towers, chimneys, pigeon)
         ctx.fillStyle = "#5c4954";
         ctx.fillRect(0, horizonY - 6, w, h - horizonY + 6);
 
-        // Left water tower & AC
         ctx.fillStyle = "#7c584c";
-        ctx.fillRect(46, horizonY - 66, 48, 42);
+        ctx.fillRect(46, horizonY - 52, 46, 36);
         ctx.strokeStyle = "#1e1628"; ctx.lineWidth = 3;
-        ctx.strokeRect(46, horizonY - 66, 48, 42);
+        ctx.strokeRect(46, horizonY - 52, 46, 36);
         ctx.fillStyle = "#b8b2b8";
-        ctx.fillRect(112, horizonY - 24, 56, 36);
-        ctx.strokeRect(112, horizonY - 24, 56, 36);
+        ctx.fillRect(112, horizonY - 20, 52, 30);
+        ctx.strokeRect(112, horizonY - 20, 52, 30);
 
-        // Right chimney with puff smoke
         ctx.fillStyle = "#9c5548";
-        ctx.fillRect(w - 94, horizonY - 52, 42, 60);
-        ctx.strokeRect(w - 94, horizonY - 52, 42, 60);
+        ctx.fillRect(w - 94, horizonY - 42, 40, 48);
+        ctx.strokeRect(w - 94, horizonY - 42, 40, 48);
         ctx.fillStyle = "rgba(248, 250, 252, 0.78)";
-        const smokeShift = (nowSongMs * 0.02) % 24;
+        const smokeShift = (nowSongMs * 0.02) % 20;
         ctx.beginPath();
-        ctx.arc(w - 72, horizonY - 68 - smokeShift * 0.5, 16, 0, Math.PI * 2);
-        ctx.arc(w - 52, horizonY - 82 - smokeShift * 0.7, 20, 0, Math.PI * 2);
+        ctx.arc(w - 72, horizonY - 56 - smokeShift * 0.5, 14, 0, Math.PI * 2);
+        ctx.arc(w - 54, horizonY - 68 - smokeShift * 0.7, 17, 0, Math.PI * 2);
         ctx.fill();
 
-        // Greenery planters
         ctx.fillStyle = "#65a30d";
-        ctx.fillRect(126, horizonY + 26, 54, 24);
-        ctx.fillRect(w - 178, horizonY + 26, 56, 24);
+        ctx.fillRect(126, horizonY + 20, 50, 20);
+        ctx.fillRect(w - 174, horizonY + 20, 52, 20);
 
-        // Pixel pigeon
         ctx.fillStyle = "#64748b";
-        ctx.fillRect(68, horizonY + 68, 26, 16);
+        ctx.fillRect(68, horizonY + 52, 24, 14);
         ctx.fillStyle = "#38bdf8";
-        ctx.fillRect(78, horizonY + 72, 8, 6);
+        ctx.fillRect(78, horizonY + 56, 7, 5);
 
-        // Perspective road
         ctx.fillStyle = "#9ca3af";
         ctx.beginPath();
         ctx.moveTo(w * 0.5 - roadTopHalf, horizonY);
@@ -2166,12 +2150,11 @@
         ctx.lineTo(w * 0.5 + roadBotHalf, h);
         ctx.stroke();
 
-        // Paving tiles
         const scrollOffset = ((nowSongMs * 0.0022) % 1);
-        ctx.strokeStyle = "rgba(31, 41, 55, 0.5)";
+        ctx.strokeStyle = "rgba(31, 41, 55, 0.45)";
         ctx.lineWidth = 3;
-        for (let i = 0; i < 13; i++) {
-          const t = ((i + scrollOffset) / 13);
+        for (let i = 0; i < 12; i++) {
+          const t = ((i + scrollOffset) / 12);
           const p = t * t;
           const sy = horizonY + (h - horizonY) * p;
           const halfW = roadTopHalf + (roadBotHalf - roadTopHalf) * p;
@@ -2181,34 +2164,30 @@
           ctx.stroke();
         }
 
-        // Center divider
-        ctx.strokeStyle = "rgba(31, 41, 55, 0.42)";
+        ctx.strokeStyle = "rgba(31, 41, 55, 0.4)";
         ctx.beginPath();
         ctx.moveTo(w * 0.5, horizonY);
         ctx.lineTo(w * 0.5, h);
         ctx.stroke();
 
-        // Fixed hit zones
         drawTrapezoidZone(0, leftFlash, leftHolding);
         drawTrapezoidZone(1, rightFlash, rightHolding);
 
-        // Combo sign in center
         ctx.save();
         ctx.fillStyle = "rgba(18, 14, 28, 0.92)";
         ctx.strokeStyle = "#fde68a";
         ctx.lineWidth = 3;
-        ctx.fillRect(w * 0.5 - 52, horizonY + 12, 104, 54);
-        ctx.strokeRect(w * 0.5 - 52, horizonY + 12, 104, 54);
+        ctx.fillRect(w * 0.5 - 50, horizonY + 10, 100, 50);
+        ctx.strokeRect(w * 0.5 - 50, horizonY + 10, 100, 50);
         ctx.textAlign = "center";
-        ctx.font = "900 24px monospace, system-ui";
+        ctx.font = "900 22px monospace, system-ui";
         ctx.fillStyle = "#fde68a";
-        ctx.fillText(`${combo}x`, w * 0.5, horizonY + 41);
+        ctx.fillText(`${combo}x`, w * 0.5, horizonY + 37);
         ctx.font = "900 10px monospace, system-ui";
         ctx.fillStyle = "#f8fafc";
-        ctx.fillText("COMBO", w * 0.5, horizonY + 58);
+        ctx.fillText("COMBO", w * 0.5, horizonY + 53);
         ctx.restore();
 
-        // Notes
         const cfg = DIFF_CFG[selectedDiff] || DIFF_CFG.normal;
         const lookaheadMs = 1750 / cfg.speed;
         const visible = [];
@@ -2222,7 +2201,7 @@
             ? (w * 0.5 - gap - halfW * 0.48)
             : (w * 0.5 + gap + halfW * 0.48);
           const laneSpan = Math.max(24, halfW * 0.9);
-          return { x, y, scale: 0.28 + clampedP * 0.86, laneSpan };
+          return { x, y, scale: 0.3 + clampedP * 0.84, laneSpan };
         };
 
         for (const n of notes) {
@@ -2234,7 +2213,7 @@
             const pHead = Math.max(0, Math.min(1.08, 1 - dt / lookaheadMs));
             const pTail = Math.max(0, Math.min(1.08, 1 - endDt / lookaheadMs));
             if (pHead > 0.02 && endDt > -80) {
-              const headPos = lanePosAt(n.lane, n.holding ? 0.84 : pHead);
+              const headPos = lanePosAt(n.lane, n.holding ? 0.82 : pHead);
               const tailPos = lanePosAt(n.lane, pTail);
               ctx.save();
               ctx.strokeStyle = n.lane === 0 ? "rgba(244, 114, 182, 0.88)" : "rgba(56, 189, 248, 0.88)";
@@ -2273,8 +2252,8 @@
         visible
           .sort((a, b) => a.y - b.y)
           .forEach(({ n, x, y, scale, laneSpan }) => {
-            const bw = Math.min(156 * scale, laneSpan * 0.94);
-            drawHalfBlockNote(x, y, bw, 36 * scale, n.lane, n.holdMs > 0);
+            const bw = Math.min(162 * scale, laneSpan * 0.95);
+            drawHalfBlockNote(x, y, bw, 38 * scale, n.lane, n.holdMs > 0);
           });
 
         drawPic2Character(w, h, nowMs);
@@ -2322,7 +2301,13 @@
         } catch {}
       }
 
+      function hideCountdown() {
+        countdownToken++;
+        countdownEl.classList.remove("show");
+      }
+
       function exitToMenu() {
+        hideCountdown();
         state = "menu";
         inGameSession = false;
         leftHolding = false; rightHolding = false;
@@ -2341,6 +2326,7 @@
       }
 
       function finishGame() {
+        hideCountdown();
         state = "gameover";
         inGameSession = false;
         leftHolding = false; rightHolding = false;
@@ -2421,7 +2407,42 @@
         }
 
         drawGame(nowMs);
-        if (state === "playing" || state === "paused") rafId = requestAnimationFrame(gameLoop);
+        if (state === "countdown" || state === "playing" || state === "paused") rafId = requestAnimationFrame(gameLoop);
+      }
+
+      function runCountdown321(token) {
+        return new Promise((resolve) => {
+          const steps = ["3", "2", "1"];
+          let idx = 0;
+          countdownEl.classList.add("show");
+          const showStep = () => {
+            if (token !== countdownToken || state !== "countdown") {
+              countdownEl.classList.remove("show");
+              resolve(false);
+              return;
+            }
+            countdownNumEl.textContent = steps[idx];
+            countdownNumEl.style.animation = "none";
+            void countdownNumEl.offsetWidth;
+            countdownNumEl.style.animation = "";
+            playPopSound(480 + idx * 110);
+            idx++;
+            if (idx < steps.length) {
+              setTimeout(showStep, 680);
+            } else {
+              setTimeout(() => {
+                if (token !== countdownToken || state !== "countdown") {
+                  countdownEl.classList.remove("show");
+                  resolve(false);
+                  return;
+                }
+                countdownEl.classList.remove("show");
+                resolve(true);
+              }, 680);
+            }
+          };
+          showStep();
+        });
       }
 
       async function startGame() {
@@ -2431,6 +2452,7 @@
           showTopLoader("Load a song from gamemusic or local file first", "error", 2000);
           return;
         }
+        const token = ++countdownToken;
         state = "loading";
         startBtn.disabled = true;
         resultSummary.style.display = "none";
@@ -2445,22 +2467,33 @@
 
         if (!bgm.paused) bgm.pause();
         bgm.muted = true;
-        inGameSession = true;
-
+        inGameSession = false;
+        gameAudio.pause();
         gameAudio.src = track.url;
         gameAudio.currentTime = 0;
 
         const analyzed = await analyzeAudioFile(track.url, selectedDiff);
+        if (token !== countdownToken) return;
         durationSec = analyzed.duration;
         notes = analyzed.notes;
         loadBar.style.width = "100%";
 
-        syncAudioRouting();
         updateHud(0);
         overlay.classList.add("hidden");
+        pauseBtn.disabled = true;
+        pauseBtn.textContent = "Pause";
+        state = "countdown";
+        statusLine.textContent = `Get ready · ${track.title}`;
+        cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(gameLoop);
+
+        const ok = await runCountdown321(token);
+        if (!ok || token !== countdownToken) { startBtn.disabled = false; return; }
+
+        inGameSession = true;
+        syncAudioRouting();
         vinyl.classList.add("spin");
         pauseBtn.disabled = false;
-        pauseBtn.textContent = "Pause";
         startBtn.disabled = false;
         state = "playing";
         const nowPerf = performance.now();
@@ -2469,8 +2502,6 @@
         audioAnchorPerfMs = nowPerf;
         lastFrameMs = nowPerf;
         statusLine.textContent = `${track.title} · ${selectedDiff.toUpperCase()} (${formatClock(durationSec)})`;
-        cancelAnimationFrame(rafId);
-        rafId = requestAnimationFrame(gameLoop);
       }
 
       startBtn.addEventListener("click", () => { unlockPopCtx(); startGame(); });
@@ -2538,7 +2569,7 @@
 
       window.addEventListener("keydown", (e) => {
         if (activeTabName !== "game") return;
-        if (e.key === "Escape") { setDotsOpen(false); if (state === "playing" || state === "paused") exitToMenu(); return; }
+        if (e.key === "Escape") { setDotsOpen(false); if (state === "playing" || state === "paused" || state === "countdown") exitToMenu(); return; }
         if (e.repeat) return;
         if (state !== "playing") return;
         if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a") triggerLanePress(0);
@@ -2555,7 +2586,7 @@
         setLaneHoldState(1, false);
       });
 
-      window.addEventListener("reachdawg:gamepause", () => { if (state === "playing" || state === "paused") exitToMenu(); });
+      window.addEventListener("reachdawg:gamepause", () => { if (state === "playing" || state === "paused" || state === "countdown") exitToMenu(); });
       window.addEventListener("reachdawg:gameenter", () => { applyGameZoom(); drawGame(performance.now()); });
 
       applyGameZoom();
