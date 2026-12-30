@@ -43,18 +43,21 @@
       overflow-x: hidden;
     }
 
+    /* Game tab: game stays visible at top, music/playlist scrolls cleanly at bottom */
     body.tab-game {
       display: block;
       padding: 0;
       min-height: 100dvh;
-      overflow: hidden;
+      overflow-y: auto;
+      overflow-x: hidden;
     }
     body.tab-game .card {
       max-width: none;
       width: 100vw;
-      height: 100dvh;
+      min-height: 100dvh;
+      height: auto;
       border-radius: 0;
-      padding: 8px 10px 10px;
+      padding: 8px 10px 24px;
       display: flex;
       flex-direction: column;
       background: rgba(8, 11, 18, 0.96);
@@ -69,32 +72,36 @@
     }
     body.tab-game .header { margin-top: 0; }
     body.tab-game #tab-game {
-      flex: 1;
+      flex: 1 0 auto;
       min-height: 0;
       margin-top: 8px;
       padding-top: 0;
       display: flex;
       flex-direction: column;
+      overflow: visible;
     }
     body.tab-game #tab-game::before,
     body.tab-game #tab-game::after { display: none; }
     body.tab-game .game-shell {
-      flex: 1;
+      flex: 1 0 auto;
       min-height: 0;
       display: flex;
       flex-direction: column;
-      gap: 7px;
+      gap: 10px;
       padding: 8px;
+      overflow: visible;
     }
     body.tab-game .game-stage-wrap {
-      flex: 1;
-      min-height: 0;
+      flex: 0 0 auto;
+      height: clamp(390px, 58dvh, 620px);
+      min-height: 390px;
       display: flex;
       flex-direction: column;
     }
     body.tab-game .game-viewport {
       flex: 1;
       min-height: 0;
+      height: 100%;
       display: flex;
       flex-direction: column;
     }
@@ -102,7 +109,7 @@
       flex: 1;
       width: 100%;
       height: 100%;
-      min-height: 360px;
+      min-height: 340px;
       image-rendering: pixelated;
     }
     body.tab-game.game-playing #gSubPlaylist {
@@ -555,11 +562,36 @@
     .load-progress { height: 6px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; margin-top: 4px; }
     .load-progress > span { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #ec4899, #38bdf8); transition: width 0.2s ease; }
 
-    .playlist-item {
+    /* Bottom playlist & search */
+    .playlist-header {
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      font-size: 0.78rem; font-weight: 800; color: #e0f2fe;
+    }
+    .playlist-search-wrap {
+      position: relative; display: flex; align-items: center;
+    }
+    .playlist-search-input {
+      width: 100%; border-radius: 10px; border: 1px solid rgba(56, 189, 248, 0.38);
+      background: rgba(10, 15, 28, 0.88); color: #eef4ff;
+      padding: 8px 34px 8px 11px; font-size: 0.84rem; font-weight: 600; outline: none;
+    }
+    .playlist-search-input:focus { border-color: #38bdf8; box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.22); }
+    .playlist-search-clear {
+      position: absolute; right: 6px; width: 24px; height: 24px; border-radius: 7px;
+      border: 0; background: rgba(255, 255, 255, 0.1); color: var(--muted);
+      font-size: 0.85rem; font-weight: 800; cursor: pointer; display: none; place-items: center;
+    }
+    .playlist-search-clear.show { display: grid; }
+    .playlist-scroll {
+      display: grid; gap: 6px; max-height: 250px; overflow-y: auto; padding-right: 2px;
+    }
+    .playlist-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
       padding: 8px 10px; border-radius: 11px; background: rgba(255,255,255,0.05); border: 1px solid var(--border);
       font-size: 0.8rem;
     }
+    .playlist-item-title { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+    .playlist-item .btn { flex-shrink: 0; white-space: nowrap; }
 
     .board-subtabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
     .board-subtab {
@@ -908,7 +940,22 @@
         </div>
 
         <div id="gSubPlaylist" class="receipt-card" style="margin-top:0; display:grid; gap:8px;">
-          <div id="gPlaylistList" style="display:grid; gap:6px;"></div>
+          <div class="playlist-header">
+            <span>Music Playlist (Bottom)</span>
+            <span class="link-sub" id="gPlaylistCount">0 songs</span>
+          </div>
+          <div class="playlist-search-wrap">
+            <input
+              id="gPlaylistSearch"
+              class="playlist-search-input"
+              type="search"
+              placeholder="Search song..."
+              autocomplete="off"
+              aria-label="Search song in playlist"
+            />
+            <button id="gPlaylistSearchClear" class="playlist-search-clear" type="button" aria-label="Clear search">×</button>
+          </div>
+          <div id="gPlaylistList" class="playlist-scroll"></div>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
             <label class="btn" style="text-align:center; font-size:0.78rem; padding:9px 10px;">
               Load Local Audio / MP4
@@ -1730,6 +1777,9 @@
       const countdownEl = document.getElementById("gameCountdown");
       const countdownNumEl = document.getElementById("gameCountdownNum");
       const trackSelect = document.getElementById("gTrackSelect");
+      const playlistSearchInput = document.getElementById("gPlaylistSearch");
+      const playlistSearchClear = document.getElementById("gPlaylistSearchClear");
+      const playlistCountEl = document.getElementById("gPlaylistCount");
       const bgSelect = document.getElementById("gBgSelect");
       const bgFileInput = document.getElementById("gBgFileInput");
       const gBgThemeState = document.getElementById("gBgThemeState");
@@ -1775,6 +1825,7 @@
 
       let audioOffsetMs = Number(localStorage.getItem(STORAGE_OFFSET_KEY) || 0) || 0;
       let playlist = [];
+      let playlistQuery = "";
       let localObjectUrls = [];
       let selectedDiff = "normal";
       let selectedTrackId = "";
@@ -1908,10 +1959,12 @@
       });
 
       function renderPlaylistUI() {
+        const listEl = document.getElementById("gPlaylistList");
         if (!playlist.length) {
           trackSelect.innerHTML = `<option value="">No songs in public/gamemusic (use local file)</option>`;
           trackTag.textContent = "SLOWED MIX";
-          document.getElementById("gPlaylistList").innerHTML = `<div class="link-sub">Add MP3s to <code>${GAMEMUSIC_DIR}/</code> (with <code>/api/playlist</code>) or pick a local file below.</div>`;
+          if (playlistCountEl) playlistCountEl.textContent = "0 songs";
+          listEl.innerHTML = `<div class="link-sub">Add MP3s to <code>${GAMEMUSIC_DIR}/</code> (with <code>/api/playlist</code>) or pick a local file below.</div>`;
           return;
         }
         trackSelect.innerHTML = playlist.map((t) => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.title)}</option>`).join("");
@@ -1920,25 +1973,59 @@
         const active = playlist.find((t) => t.id === selectedTrackId) || playlist[0];
         trackTag.textContent = active.title.toUpperCase().slice(0, 20);
 
-        document.getElementById("gPlaylistList").innerHTML = playlist.map((t) => `
-          <div class="playlist-item">
-            <div><strong>${escapeHtml(t.title)}</strong> <span class="link-sub">(${escapeHtml(t.kind)})</span></div>
-            <button class="btn" type="button" data-pick-track="${escapeHtml(t.id)}" style="padding:4px 9px; font-size:0.7rem;">Select</button>
-          </div>
-        `).join("");
+        const q = playlistQuery.trim().toLowerCase();
+        const filtered = q
+          ? playlist.filter((t) => t.title.toLowerCase().includes(q) || String(t.kind || "").toLowerCase().includes(q))
+          : playlist;
 
-        document.querySelectorAll("[data-pick-track]").forEach((btn) => {
+        if (playlistCountEl) {
+          playlistCountEl.textContent = q
+            ? `${filtered.length} / ${playlist.length} songs`
+            : `${playlist.length} songs`;
+        }
+
+        if (!filtered.length) {
+          listEl.innerHTML = `<div class="link-sub" style="text-align:center; padding:8px;">No songs matching "${escapeHtml(playlistQuery.trim())}".</div>`;
+          return;
+        }
+
+        listEl.innerHTML = filtered.map((t) => {
+          const isSelected = t.id === selectedTrackId;
+          return `
+            <div class="playlist-item">
+              <div class="playlist-item-title"><strong>${escapeHtml(t.title)}</strong> <span class="link-sub">(${escapeHtml(t.kind)})</span></div>
+              <button class="btn" type="button" data-pick-track="${escapeHtml(t.id)}" style="padding:5px 10px; font-size:0.72rem;">${isSelected ? "Selected" : "Select"}</button>
+            </div>
+          `;
+        }).join("");
+
+        listEl.querySelectorAll("[data-pick-track]").forEach((btn) => {
           btn.addEventListener("click", () => {
             selectedTrackId = btn.dataset.pickTrack;
             trackSelect.value = selectedTrackId;
             const tr = playlist.find((x) => x.id === selectedTrackId);
             trackTag.textContent = (tr?.title || "TRACK").toUpperCase().slice(0, 20);
             pickThemeForSong(tr?.id || tr?.title || "");
+            renderPlaylistUI();
             drawGame(performance.now());
             showTopLoader(`Picked ${tr?.title || "track"}`, "loaded", 1100, 1);
           });
         });
       }
+
+      playlistSearchInput.addEventListener("input", () => {
+        playlistQuery = playlistSearchInput.value || "";
+        playlistSearchClear.classList.toggle("show", playlistQuery.length > 0);
+        renderPlaylistUI();
+      });
+
+      playlistSearchClear.addEventListener("click", () => {
+        playlistSearchInput.value = "";
+        playlistQuery = "";
+        playlistSearchClear.classList.remove("show");
+        renderPlaylistUI();
+        playlistSearchInput.focus();
+      });
 
       async function loadGameMusicFolder() {
         try {
@@ -1961,6 +2048,7 @@
         const tr = playlist.find((x) => x.id === selectedTrackId);
         trackTag.textContent = (tr?.title || "TRACK").toUpperCase().slice(0, 20);
         pickThemeForSong(tr?.id || tr?.title || "");
+        renderPlaylistUI();
         drawGame(performance.now());
       });
 
