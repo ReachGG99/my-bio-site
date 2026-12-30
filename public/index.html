@@ -1499,11 +1499,12 @@
       tick();
     })();
 
-    // BEAT SLICES Engine (compact 1:1 hit zones, 1:1 slabs, non-blocking hold rails, 3-2-1 countdown)
+    // BEAT SLICES Engine (aligned hit-zone & hit-timing, closer 1:1 boxes, clearer hold blocks)
     (() => {
       const STORAGE_NAME_KEY = "reachdawg_rhythm_player_name";
       const ZOOM_LEVELS = [1, 1.12, 1.24];
       const ACTION_COOLDOWN_MS = 280;
+      const HIT_P = 0.96;
 
       const DIFF_CFG = {
         easy:   { speed: 0.62, stepMs: 740, windowMs: 250, mult: 1.0 },
@@ -1802,36 +1803,35 @@
         const w = canvas.width;
         const h = canvas.height;
         const horizonY = 185;
-        const targetY = h - 180;
+        const targetY = h - 195;
         const roadTopHalf = w * 0.068;
-        const roadBotHalf = w * 0.64;
+        const roadBotHalf = w * 0.62;
         return { w, h, horizonY, targetY, roadTopHalf, roadBotHalf };
       }
 
+      // Unified perspective mapping so hit-zone box, hit timing, and incoming slabs match
       function getLaneAtP(lane, p) {
         const { w, horizonY, targetY, roadTopHalf, roadBotHalf } = getRoadMetrics();
-        const clampedP = Math.max(0, Math.min(1.12, p));
+        const clampedP = Math.max(0, Math.min(1.18, p));
         const y = horizonY + (targetY - horizonY) * (clampedP * clampedP);
         const halfW = roadTopHalf + (roadBotHalf - roadTopHalf) * clampedP;
-        const centerGap = 10 + clampedP * 28;
+        const centerGap = 6 + clampedP * 14;
         const isLeft = lane === 0;
         const innerX = isLeft ? (w * 0.5 - centerGap) : (w * 0.5 + centerGap);
         const outerX = isLeft ? (w * 0.5 - halfW) : (w * 0.5 + halfW);
         const centerX = (innerX + outerX) * 0.5;
-        // Compact 1:1 box size scaled with perspective
-        const boxSize = Math.max(14, Math.round((16 + clampedP * 56)));
+        const boxSize = Math.max(16, Math.round(18 + clampedP * 68));
         return {
           centerX,
           y,
           boxSize,
           leftX: centerX - boxSize * 0.5,
-          rightX: centerX + boxSize * 0.5,
-          scale: 0.28 + clampedP * 0.88
+          rightX: centerX + boxSize * 0.5
         };
       }
 
       function getLaneBoxGeometry(lane) {
-        const center = getLaneAtP(lane, 0.86);
+        const center = getLaneAtP(lane, HIT_P);
         const half = center.boxSize * 0.5;
         return {
           left: center.centerX - half,
@@ -1898,7 +1898,7 @@
           hits++;
           score += Math.round((isPerfect ? 120 : 80) * (1 + Math.min(3, Math.floor(combo / 10) * 0.25)) * cfg.mult);
           spawnParticles(hitX, hitY, lane === 0 ? "#f472b6" : "#38bdf8", isPerfect ? 16 : 10);
-          popups.push({ x: hitX, y: hitY - 34, text: isPerfect ? "PERFECT!" : "GOOD!", color: isPerfect ? "#fde047" : "#f8fafc", life: 1 });
+          popups.push({ x: hitX, y: hitY - 36, text: isPerfect ? "PERFECT!" : "GOOD!", color: isPerfect ? "#fde047" : "#f8fafc", life: 1 });
           faceMood = "hype";
           faceMoodMs = 360;
           playPopSound(isPerfect ? 840 : 660);
@@ -1915,7 +1915,7 @@
           shakeMs = 90;
           faceMood = "miss";
           faceMoodMs = 340;
-          popups.push({ x: hitX, y: hitY - 34, text: "MISS", color: "#fb7185", life: 0.8 });
+          popups.push({ x: hitX, y: hitY - 36, text: "MISS", color: "#fb7185", life: 0.8 });
         }
         updateHud(nowSongMs / 1000);
       }
@@ -1996,15 +1996,15 @@
         }
       }
 
-      // 1:1 compact slab matching the hit zone box
-      function drawLaneBlockNote(lane, p, isHold = false) {
+      // 1:1 slab matching the hit zone box
+      function drawLaneBlockNote(lane, p, isHold = false, isTailCap = false) {
         const pos = getLaneAtP(lane, p);
-        const s = pos.boxSize;
-        const x = pos.leftX;
+        const s = isTailCap ? Math.max(12, Math.round(pos.boxSize * 0.62)) : pos.boxSize;
+        const x = pos.centerX - s * 0.5;
         const y = pos.y - s * 0.5;
         const depth = Math.max(4, Math.round(s * 0.16));
-        const topColor = lane === 0 ? "#f472b6" : "#38bdf8";
-        const faceColor = lane === 0 ? "#be185d" : "#0369a1";
+        const topColor = isTailCap ? "#fde047" : (lane === 0 ? "#f472b6" : "#38bdf8");
+        const faceColor = isTailCap ? "#ca8a04" : (lane === 0 ? "#be185d" : "#0369a1");
         const rimColor = isHold ? "#fef08a" : (lane === 0 ? "#fbcfe8" : "#bae6fd");
 
         ctx.save();
@@ -2012,18 +2012,27 @@
         ctx.strokeStyle = "#0f172a";
         ctx.lineWidth = Math.max(2, s * 0.055);
         ctx.beginPath();
-        ctx.roundRect(x, y + depth, s, s, 6);
+        ctx.roundRect(x, y + depth, s, s, 7);
         ctx.fill();
         ctx.stroke();
 
         ctx.fillStyle = topColor;
         ctx.beginPath();
-        ctx.roundRect(x, y, s, s, 6);
+        ctx.roundRect(x, y, s, s, 7);
         ctx.fill();
         ctx.stroke();
 
         ctx.fillStyle = rimColor;
-        ctx.fillRect(x + 4, y + 4, Math.max(4, s - 8), Math.max(2, s * 0.12));
+        ctx.fillRect(x + 4, y + 4, Math.max(4, s - 8), Math.max(3, s * 0.14));
+
+        if (isTailCap) {
+          ctx.fillStyle = "#0f172a";
+          ctx.beginPath();
+          ctx.arc(pos.centerX, pos.y, Math.max(3, s * 0.2), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+          return;
+        }
 
         const aw = s * 0.28;
         const ah = s * 0.26;
@@ -2038,32 +2047,42 @@
         ctx.lineTo(pos.centerX - aw, pos.y + ah * 0.15);
         ctx.closePath();
         ctx.fill();
+
+        if (isHold && s >= 34) {
+          ctx.fillStyle = "#0f172a";
+          ctx.fillRect(x + 5, y + s - 15, s - 10, 12);
+          ctx.fillStyle = "#fde047";
+          ctx.font = `900 ${Math.max(8, Math.round(s * 0.14))}px monospace, system-ui`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("HOLD", pos.centerX, y + s - 9);
+        }
         ctx.restore();
       }
 
-      // 1:1 compact hit zone box
+      // 1:1 hit zone box at exact HIT_P
       function drawHitZoneBox(lane, flash, holding) {
         const isLeft = lane === 0;
         const geo = getLaneBoxGeometry(lane);
 
         ctx.save();
         ctx.beginPath();
-        ctx.roundRect(geo.left, geo.top, geo.size, geo.size, 8);
+        ctx.roundRect(geo.left, geo.top, geo.size, geo.size, 9);
 
         if (holding || flash > 0) {
           const strength = holding ? 0.45 : flash * 0.55;
           ctx.fillStyle = isLeft
-            ? `rgba(251, 207, 232, ${0.22 + strength})`
-            : `rgba(186, 230, 253, ${0.22 + strength})`;
+            ? `rgba(251, 207, 232, ${0.24 + strength})`
+            : `rgba(186, 230, 253, ${0.24 + strength})`;
         } else {
-          ctx.fillStyle = "rgba(15, 23, 42, 0.35)";
+          ctx.fillStyle = "rgba(15, 23, 42, 0.36)";
         }
         ctx.fill();
 
-        ctx.lineWidth = 6;
+        ctx.lineWidth = 6.5;
         ctx.strokeStyle = "#0f172a";
         ctx.stroke();
-        ctx.lineWidth = 3.5;
+        ctx.lineWidth = 3.8;
         ctx.strokeStyle = isLeft ? (holding || flash > 0.2 ? "#fdf2f8" : "#ec4899") : (holding || flash > 0.2 ? "#f0f9ff" : "#38bdf8");
         ctx.stroke();
         ctx.restore();
@@ -2172,29 +2191,40 @@
         const cfg = DIFF_CFG[selectedDiff] || DIFF_CFG.normal;
         const lookaheadMs = 1750 / cfg.speed;
         const visible = [];
+        const tailCaps = [];
 
         for (const n of notes) {
           if (n.missed) continue;
           const dt = n.timeMs - nowSongMs;
           const endDt = (n.timeMs + n.holdMs) - nowSongMs;
 
-          // Thin non-blocking hold rail so nearby notes stay clear
+          // Clear non-blocking hold rail + tail cap
           if (n.holdMs > 0 && (!n.hit || n.holding)) {
-            const pHead = Math.max(0, Math.min(1.06, 1 - dt / lookaheadMs));
-            const pTail = Math.max(0, Math.min(1.06, 1 - endDt / lookaheadMs));
+            const pHead = Math.max(0, Math.min(HIT_P, HIT_P * (1 - dt / lookaheadMs)));
+            const pTail = Math.max(0, Math.min(HIT_P, HIT_P * (1 - endDt / lookaheadMs)));
             if (pHead > 0.02 && endDt > -60) {
-              const headPos = getLaneAtP(n.lane, n.holding ? 0.86 : pHead);
+              const headPos = getLaneAtP(n.lane, n.holding ? HIT_P : pHead);
               const tailPos = getLaneAtP(n.lane, pTail);
+              const railW = Math.max(8, headPos.boxSize * 0.28);
+
               ctx.save();
-              ctx.strokeStyle = n.lane === 0 ? "rgba(244, 114, 182, 0.55)" : "rgba(56, 189, 248, 0.55)";
-              ctx.lineWidth = Math.max(4, headPos.boxSize * 0.14);
-              ctx.setLineDash([8, 6]);
+              ctx.lineCap = "round";
+              ctx.strokeStyle = "#0f172a";
+              ctx.lineWidth = railW + 5;
               ctx.beginPath();
               ctx.moveTo(headPos.centerX, headPos.y);
               ctx.lineTo(tailPos.centerX, tailPos.y);
               ctx.stroke();
-              ctx.setLineDash([]);
+
+              ctx.strokeStyle = n.holding ? "#fde047" : (n.lane === 0 ? "#f472b6" : "#38bdf8");
+              ctx.lineWidth = railW;
+              ctx.beginPath();
+              ctx.moveTo(headPos.centerX, headPos.y);
+              ctx.lineTo(tailPos.centerX, tailPos.y);
+              ctx.stroke();
               ctx.restore();
+
+              if (pTail > 0.06) tailCaps.push({ lane: n.lane, p: pTail });
             }
           }
 
@@ -2207,13 +2237,12 @@
             updateHud(nowSongMs / 1000); continue;
           }
           if (dt > lookaheadMs) continue;
-          const p = Math.max(0, Math.min(1.06, 1 - dt / lookaheadMs));
+          const p = Math.max(0, Math.min(1.06, HIT_P * (1 - dt / lookaheadMs)));
           visible.push({ n, p });
         }
 
-        visible
-          .sort((a, b) => a.p - b.p)
-          .forEach(({ n, p }) => drawLaneBlockNote(n.lane, p, n.holdMs > 0));
+        tailCaps.sort((a, b) => a.p - b.p).forEach((tc) => drawLaneBlockNote(tc.lane, tc.p, true, true));
+        visible.sort((a, b) => a.p - b.p).forEach(({ n, p }) => drawLaneBlockNote(n.lane, p, n.holdMs > 0, false));
 
         drawPic2Character(w, h, nowMs);
 
