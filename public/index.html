@@ -834,7 +834,7 @@
         <div class="game-top-bar">
           <div class="game-title-wrap">
             <div class="game-title">BEAT SLICES</div>
-            <div class="game-sub" id="gameStatusLine">Tap · Hold vocals · L+R only on heavy drops</div>
+            <div class="game-sub" id="gameStatusLine">Tap beats · Hold vocals · L+R tap-tap on heavy drops</div>
           </div>
           <div style="display:flex; gap:6px; align-items:center;">
             <button class="btn" id="gamePauseBtn" type="button" style="padding:6px 10px; font-size:0.74rem;" disabled>Pause</button>
@@ -1593,7 +1593,7 @@
       ensureSnowLoop();
     })();
 
-    // BEAT SLICES Engine (Vocal-aware beat reader + realistic pattern + middle lyric pulse cue)
+    // BEAT SLICES Engine (Vocal-aware beat reader + clear upcoming holds + tap-tap BOTH + balanced high/low handling)
     (() => {
       const STORAGE_NAME_KEY = "reachdawg_rhythm_player_name";
       const STORAGE_OFFSET_KEY = "reachdawg_rhythm_offset_ms";
@@ -1608,9 +1608,9 @@
       const GAME_BG_THEMES = ["sakura", "candy", "voxel", "sunset"];
 
       const DIFF_CFG = {
-        easy:   { speed: 0.82, stepMs: 490, minGapMs: 240, holdTailBufferMs: 360, windowMs: 295, mult: 1.0, blocks: 1, color: "#4ade80", maxBothRatio: 0.08 },
-        normal: { speed: 1.06, stepMs: 340, minGapMs: 175, holdTailBufferMs: 300, windowMs: 250, mult: 1.35, blocks: 2, color: "#38bdf8", maxBothRatio: 0.13 },
-        hard:   { speed: 1.32, stepMs: 245, minGapMs: 130, holdTailBufferMs: 240, windowMs: 210, mult: 1.8, blocks: 4, color: "#f472b6", maxBothRatio: 0.18 }
+        easy:   { speed: 0.80, stepMs: 500, minGapMs: 255, holdTailBufferMs: 420, windowMs: 300, mult: 1.0, blocks: 1, color: "#4ade80", maxBothRatio: 0.08 },
+        normal: { speed: 1.02, stepMs: 350, minGapMs: 185, holdTailBufferMs: 350, windowMs: 255, mult: 1.35, blocks: 2, color: "#38bdf8", maxBothRatio: 0.13 },
+        hard:   { speed: 1.28, stepMs: 255, minGapMs: 140, holdTailBufferMs: 280, windowMs: 215, mult: 1.8, blocks: 4, color: "#f472b6", maxBothRatio: 0.18 }
       };
 
       const gameStage = document.getElementById("gameStage");
@@ -1913,6 +1913,7 @@
         const out = [];
         const cues = [];
         const minGapSec = cfg.minGapMs / 1000;
+        const hopSec = frames.length > 1 ? (frames[1].timeSec - frames[0].timeSec || 0.04) : 0.04;
         let id = 1;
         let lastLaneTime = [-99, -99];
         let lastAnyTime = -99;
@@ -1927,30 +1928,34 @@
           const f = frames[i];
           const prev = frames[i - 1];
           const t = f.timeSec;
-          if (t < 1.15 || t > totalSec - 0.95) continue;
+          if (t < 1.2 || t > totalSec - 1.0) continue;
 
-          // Vocal / lyrics phrase pop-up cues (middle of screen)
-          if (f.vocalFlux > 0.16 && f.vocal > 0.42 && t - lastCueSec >= 4.2) {
+          // Vocal / lyrics phrase cues in the middle of the screen
+          if (f.vocalFlux > 0.15 && f.vocal > 0.4 && t - lastCueSec >= 4.2) {
             const label = phraseLabels[cues.length % phraseLabels.length];
             cues.push({
               timeMs: Math.round(t * 1000),
-              durationMs: 1450,
+              durationMs: 1500,
               text: f.bass > 0.78 && f.high > 0.65 ? "♪ DROP" : label
             });
             lastCueSec = t;
           }
 
-          // Strict dual-transient check for BOTH (L+R) so singing/vocals NEVER force L+R
+          // Check whether high & low energy are balanced (same-ish level)
+          const hiLoDiff = Math.abs(f.high - f.bass);
+          const isBalancedHighLow = hiLoDiff <= 0.16 && f.energy > 0.44;
+
+          // Strict dual-transient check for BOTH (L+R) — ALWAYS tap-tap (holdMs = 0)
           const isTrueBoth =
-            f.bassFlux > 0.34 &&
-            f.highFlux > 0.28 &&
-            f.bass > 0.68 &&
-            f.high > 0.56 &&
-            Math.abs(f.bassFlux - f.highFlux) < 0.22;
+            f.bassFlux > 0.36 &&
+            f.highFlux > 0.30 &&
+            f.bass > 0.70 &&
+            f.high > 0.58 &&
+            Math.abs(f.bassFlux - f.highFlux) < 0.2;
 
           const maxBothAllowed = Math.max(2, Math.floor((totalSec / 18) * (cfg.maxBothRatio / 0.13)));
 
-          if (isTrueBoth && bothCount < maxBothAllowed && t - lastAnyTime >= Math.max(0.62, minGapSec * 2.5) && t >= holdBusyUntil[0] && t >= holdBusyUntil[1]) {
+          if (isTrueBoth && bothCount < maxBothAllowed && t - lastAnyTime >= Math.max(0.66, minGapSec * 2.6) && t >= holdBusyUntil[0] && t >= holdBusyUntil[1]) {
             out.push({ id: id++, type: "both", lane: 2, timeMs: Math.round(t * 1000), holdMs: 0, hit: false, missed: false, holding: false, holdCompleted: false });
             bothCount++;
             lastAnyTime = t;
@@ -1959,12 +1964,20 @@
             continue;
           }
 
-          // Choose lane based on melodic/vocal pitch vs bass/drum transient
-          const isVocalDriven = f.vocalFlux >= f.bassFlux * 0.92;
+          // Measure sustained vocal/balanced energy ahead for hold notes
+          let sustainFrames = 0;
+          for (let k = i + 1; k < Math.min(frames.length, i + 28); k++) {
+            const fk = frames[k];
+            if (fk.vocal > 0.36 || (Math.abs(fk.high - fk.bass) <= 0.18 && fk.energy > 0.42)) sustainFrames++;
+            else break;
+          }
+          const sustainSec = sustainFrames * hopSec;
+
+          // Lane selection: vocal/balanced -> smooth alternation, drums -> bass/high
+          const isVocalDriven = isBalancedHighLow || f.vocalFlux >= f.bassFlux * 0.92;
           let lane;
           if (isVocalDriven) {
-            // Alternate cleanly for sung syllables, with slight bias by vocal brightness
-            lane = f.vocalFlux > prev.vocalFlux + 0.08 ? altLane : (f.high > f.bass ? 1 : 0);
+            lane = altLane;
             altLane = lane === 0 ? 1 : 0;
           } else {
             lane = f.bassFlux >= f.highFlux ? 0 : 1;
@@ -1976,21 +1989,14 @@
             else continue;
           }
 
-          // Sustain / singing hold notes
-          let sustainFrames = 0;
-          for (let k = i + 1; k < Math.min(frames.length, i + 26); k++) {
-            const fk = frames[k];
-            if (fk.vocal > 0.34 || fk.energy > 0.42) sustainFrames++;
-            else break;
-          }
-          const sustainSec = sustainFrames * (frames[1].timeSec - frames[0].timeSec || 0.04);
+          // Hold notes: used on sustained vocals or balanced high/low energy, never on BOTH
           const canHold =
-            sustainSec >= 0.46 &&
-            t > holdBusyUntil[lane] + 0.45 &&
-            (f.vocal > 0.45 || f.energy > 0.58) &&
-            rng() < (diffKey === "easy" ? 0.36 : diffKey === "hard" ? 0.28 : 0.34);
+            sustainSec >= 0.48 &&
+            t > holdBusyUntil[lane] + 0.55 &&
+            (isBalancedHighLow || f.vocal > 0.46) &&
+            rng() < (isBalancedHighLow ? 0.52 : (diffKey === "easy" ? 0.38 : diffKey === "hard" ? 0.30 : 0.36));
 
-          const holdMs = canHold ? Math.min(980, Math.max(460, Math.round(sustainSec * 720))) : 0;
+          const holdMs = canHold ? Math.min(1040, Math.max(520, Math.round(sustainSec * 760))) : 0;
 
           out.push({
             id: id++,
@@ -2049,7 +2055,6 @@
           }
           const normPeaks = peaks.map((p) => p / maxP);
 
-          // Multi-band envelope: Bass (<190Hz), Vocal/Mid (300Hz-3.4kHz approx), High/Air
           const frameSize = Math.max(512, Math.floor(sr * 0.035));
           const hop = Math.max(256, Math.floor(sr * 0.04));
           const alphaBass = Math.min(0.92, (2 * Math.PI * 190) / sr);
@@ -2360,51 +2365,82 @@
 
       function drawHighlightedHoldTrail(lane, headPos, tailPos, isHolding, nowMs) {
         const baseColor = lane === 0 ? "#f472b6" : "#38bdf8", glowColor = isHolding ? "#fde047" : baseColor;
-        const outerW = Math.max(12, headPos.boxSize * 0.44), innerW = Math.max(5, outerW * 0.44);
+        const outerW = Math.max(18, headPos.boxSize * 0.62), innerW = Math.max(7, outerW * 0.45);
         ctx.save(); ctx.lineCap = "round";
-        ctx.strokeStyle = "#090d16"; ctx.lineWidth = outerW + 6; ctx.beginPath(); ctx.moveTo(headPos.centerX, headPos.y); ctx.lineTo(tailPos.centerX, tailPos.y); ctx.stroke();
-        ctx.strokeStyle = glowColor; ctx.lineWidth = outerW; ctx.beginPath(); ctx.moveTo(headPos.centerX, headPos.y); ctx.lineTo(tailPos.centerX, tailPos.y); ctx.stroke();
-        ctx.strokeStyle = isHolding ? "#ffffff" : "rgba(255, 255, 255, 0.78)"; ctx.lineWidth = innerW;
-        ctx.setLineDash([12, 10]); ctx.lineDashOffset = -(nowMs * 0.06); ctx.beginPath(); ctx.moveTo(headPos.centerX, headPos.y); ctx.lineTo(tailPos.centerX, tailPos.y); ctx.stroke();
+        // Outer glow halo so upcoming holds stand out immediately
+        ctx.strokeStyle = isHolding ? "rgba(253, 224, 71, 0.48)" : "rgba(255, 255, 255, 0.28)";
+        ctx.lineWidth = outerW + 14;
+        ctx.beginPath(); ctx.moveTo(headPos.centerX, headPos.y); ctx.lineTo(tailPos.centerX, tailPos.y); ctx.stroke();
+        // Dark border
+        ctx.strokeStyle = "#090d16"; ctx.lineWidth = outerW + 7;
+        ctx.beginPath(); ctx.moveTo(headPos.centerX, headPos.y); ctx.lineTo(tailPos.centerX, tailPos.y); ctx.stroke();
+        // Main color body
+        ctx.strokeStyle = glowColor; ctx.lineWidth = outerW;
+        ctx.beginPath(); ctx.moveTo(headPos.centerX, headPos.y); ctx.lineTo(tailPos.centerX, tailPos.y); ctx.stroke();
+        // Animated marching chevrons/dashes
+        ctx.strokeStyle = isHolding ? "#ffffff" : "#fef08a";
+        ctx.lineWidth = innerW;
+        ctx.setLineDash([14, 10]); ctx.lineDashOffset = -(nowMs * 0.085);
+        ctx.beginPath(); ctx.moveTo(headPos.centerX, headPos.y); ctx.lineTo(tailPos.centerX, tailPos.y); ctx.stroke();
         ctx.setLineDash([]); ctx.restore();
       }
 
-      function drawLaneBlockNote(lane, p, noteType = "tap", isTailCap = false) {
+      function drawLaneBlockNote(lane, p, noteType = "tap", isTailCap = false, nowMs = 0) {
         const isBoth = noteType === "both", isHold = noteType === "hold", pos = getLaneAtP(lane, p);
-        const s = isTailCap ? Math.max(12, Math.round(pos.boxSize * 0.62)) : pos.boxSize, x = pos.centerX - s * 0.5, y = pos.y - s * 0.5, depth = Math.max(4, Math.round(s * 0.16));
+        const s = isTailCap ? Math.max(16, Math.round(pos.boxSize * 0.74)) : pos.boxSize, x = pos.centerX - s * 0.5, y = pos.y - s * 0.5, depth = Math.max(4, Math.round(s * 0.16));
         const topColor = isTailCap || isBoth ? "#fde047" : (lane === 0 ? "#f472b6" : "#38bdf8"), faceColor = isTailCap || isBoth ? "#b45309" : (lane === 0 ? "#be185d" : "#0369a1");
-        ctx.save(); ctx.fillStyle = faceColor; ctx.strokeStyle = "#0f172a"; ctx.lineWidth = Math.max(2, s * 0.055);
+        ctx.save();
+        if (isHold && !isTailCap) {
+          const pulse = 0.55 + 0.45 * Math.sin(nowMs * 0.014);
+          ctx.strokeStyle = `rgba(254, 240, 138, ${pulse.toFixed(2)})`;
+          ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.roundRect(x - 4, y - 4, s + 8, s + 8, 10); ctx.stroke();
+        }
+        ctx.fillStyle = faceColor; ctx.strokeStyle = "#0f172a"; ctx.lineWidth = Math.max(2, s * 0.055);
         ctx.beginPath(); ctx.roundRect(x, y + depth, s, s, 7); ctx.fill(); ctx.stroke();
         ctx.fillStyle = topColor; ctx.beginPath(); ctx.roundRect(x, y, s, s, 7); ctx.fill(); ctx.stroke();
-        if (isTailCap) { ctx.fillStyle = "#0f172a"; ctx.beginPath(); ctx.arc(pos.centerX, pos.y, Math.max(3, s * 0.2), 0, Math.PI * 2); ctx.fill(); ctx.restore(); return; }
+        if (isTailCap) { ctx.fillStyle = "#0f172a"; ctx.beginPath(); ctx.arc(pos.centerX, pos.y, Math.max(4, s * 0.24), 0, Math.PI * 2); ctx.fill(); ctx.restore(); return; }
         if (isBoth) { ctx.fillStyle = "#0f172a"; ctx.font = `900 ${Math.max(10, Math.round(s * 0.25))}px monospace, system-ui`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("L+R", pos.centerX, pos.y); ctx.restore(); return; }
         const aw = s * 0.28, ah = s * 0.26; ctx.fillStyle = "#ffffff"; ctx.beginPath();
         ctx.moveTo(pos.centerX, pos.y - ah); ctx.lineTo(pos.centerX + aw, pos.y + ah * 0.15); ctx.lineTo(pos.centerX + aw * 0.44, pos.y + ah * 0.15);
         ctx.lineTo(pos.centerX + aw * 0.44, pos.y + ah); ctx.lineTo(pos.centerX - aw * 0.44, pos.y + ah); ctx.lineTo(pos.centerX - aw * 0.44, pos.y + ah * 0.15);
         ctx.lineTo(pos.centerX - aw, pos.y + ah * 0.15); ctx.closePath(); ctx.fill();
-        if (isHold && s >= 34) {
-          ctx.fillStyle = "#0f172a"; ctx.fillRect(x + 5, y + s - 15, s - 10, 12);
-          ctx.fillStyle = "#fde047"; ctx.font = `900 ${Math.max(8, Math.round(s * 0.14))}px monospace, system-ui`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("HOLD", pos.centerX, y + s - 9);
+        if (isHold && s >= 30) {
+          ctx.fillStyle = "#0f172a"; ctx.fillRect(x + 4, y + s - 17, s - 8, 14);
+          ctx.fillStyle = "#fde047"; ctx.font = `900 ${Math.max(9, Math.round(s * 0.17))}px monospace, system-ui`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("HOLD", pos.centerX, y + s - 10);
         }
         ctx.restore();
       }
 
-      function drawHitZoneBox(lane, flash, holding) {
+      function drawHitZoneBox(lane, flash, holding, upcomingHold) {
         const isLeft = lane === 0, geo = getLaneBoxGeometry(lane);
         ctx.save(); ctx.beginPath(); ctx.roundRect(geo.left, geo.top, geo.size, geo.size, 9);
         ctx.fillStyle = (holding || flash > 0) ? (isLeft ? `rgba(251, 207, 232, ${0.24 + (holding ? 0.45 : flash * 0.55)})` : `rgba(186, 230, 253, ${0.24 + (holding ? 0.45 : flash * 0.55)})`) : "rgba(15, 23, 42, 0.36)";
         ctx.fill(); ctx.lineWidth = 6.5; ctx.strokeStyle = "#0f172a"; ctx.stroke(); ctx.lineWidth = 3.8;
-        ctx.strokeStyle = bothFlash > 0.2 ? "#fde047" : (isLeft ? (holding || flash > 0.2 ? "#fdf2f8" : "#ec4899") : (holding || flash > 0.2 ? "#f0f9ff" : "#38bdf8"));
-        ctx.stroke(); ctx.restore();
+        ctx.strokeStyle = upcomingHold ? "#fde047" : (bothFlash > 0.2 ? "#fde047" : (isLeft ? (holding || flash > 0.2 ? "#fdf2f8" : "#ec4899") : (holding || flash > 0.2 ? "#f0f9ff" : "#38bdf8")));
+        ctx.stroke();
+        if (upcomingHold && !holding) {
+          ctx.font = "900 12px monospace, system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillStyle = "#fde047"; ctx.fillText("HOLD", geo.centerX, geo.bottom + 14);
+        }
+        ctx.restore();
       }
 
       function drawGame(nowMs) {
         const { w, h, horizonY, roadTopHalf, roadBotHalf } = getRoadMetrics(), nowSongMs = getCurrentSongMs(nowMs);
+        const cfg = DIFF_CFG[selectedDiff] || DIFF_CFG.normal, lookaheadMs = 1750 / cfg.speed;
+        const upcomingHoldLane = [false, false];
+        for (const n of notes) {
+          if (n.missed || n.holdMs <= 0) continue;
+          const dt = n.timeMs - nowSongMs;
+          if (n.holding || (dt > -80 && dt < 760)) upcomingHoldLane[n.lane] = true;
+        }
         ctx.save(); if (shakeMs > 0) ctx.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
         drawMultiGameBackground(w, h, horizonY, roadTopHalf, roadBotHalf, nowMs);
         drawMiddleLyricCue(w, horizonY, nowSongMs);
-        drawHitZoneBox(0, leftFlash, leftHolding); drawHitZoneBox(1, rightFlash, rightHolding);
-        const cfg = DIFF_CFG[selectedDiff] || DIFF_CFG.normal, lookaheadMs = 1750 / cfg.speed, visible = [], tailCaps = [];
+        drawHitZoneBox(0, leftFlash, leftHolding, upcomingHoldLane[0]);
+        drawHitZoneBox(1, rightFlash, rightHolding, upcomingHoldLane[1]);
+        const visible = [], tailCaps = [];
         for (const n of notes) {
           if (n.missed) continue;
           const dt = n.timeMs - nowSongMs, endDt = (n.timeMs + n.holdMs) - nowSongMs;
@@ -2425,14 +2461,14 @@
           if (dt > lookaheadMs) continue;
           visible.push({ n, p: Math.max(0, Math.min(1.06, HIT_P * (1 - dt / lookaheadMs))) });
         }
-        tailCaps.sort((a, b) => a.p - b.p).forEach((tc) => drawLaneBlockNote(tc.lane, tc.p, "hold", true));
+        tailCaps.sort((a, b) => a.p - b.p).forEach((tc) => drawLaneBlockNote(tc.lane, tc.p, "hold", true, nowMs));
         visible.sort((a, b) => a.p - b.p).forEach(({ n, p }) => {
           if (n.type === "both") {
             const pL = getLaneAtP(0, p), pR = getLaneAtP(1, p);
             drawFlatBlackBlockTrail(0, p, "both"); drawFlatBlackBlockTrail(1, p, "both");
             ctx.save(); ctx.strokeStyle = "#fde047"; ctx.lineWidth = Math.max(4, pL.boxSize * 0.14); ctx.beginPath(); ctx.moveTo(pL.centerX, pL.y); ctx.lineTo(pR.centerX, pR.y); ctx.stroke(); ctx.restore();
-            drawLaneBlockNote(0, p, "both", false); drawLaneBlockNote(1, p, "both", false);
-          } else { drawFlatBlackBlockTrail(n.lane, p, n.type); drawLaneBlockNote(n.lane, p, n.type, false); }
+            drawLaneBlockNote(0, p, "both", false, nowMs); drawLaneBlockNote(1, p, "both", false, nowMs);
+          } else { drawFlatBlackBlockTrail(n.lane, p, n.type); drawLaneBlockNote(n.lane, p, n.type, false, nowMs); }
         });
         drawPic2Character(w, h, nowMs);
         for (let i = particles.length - 1; i >= 0; i--) {
