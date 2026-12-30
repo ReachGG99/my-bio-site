@@ -418,7 +418,6 @@
     }
     .game-canvas { display: block; width: 100%; height: 470px; touch-action: none; user-select: none; -webkit-user-select: none; }
 
-    /* Pixel-styled HUD header matching reference card */
     .game-waveform-bar {
       position: absolute; top: 8px; left: 8px; right: 8px; z-index: 4;
       display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 4px;
@@ -446,7 +445,6 @@
     .game-wave-bars span { flex: 1; height: 35%; border-radius: 1px; background: linear-gradient(180deg, #f472b6, #38bdf8); transition: height 0.07s ease; }
     .game-track-tag { font-size: 0.68rem; font-weight: 900; color: #f8fafc; letter-spacing: 0.07em; white-space: nowrap; }
 
-    /* Reference-style pixel difficulty badge + 4 blocks */
     .game-diff-badge {
       position: absolute; top: 46px; left: 50%; transform: translateX(-50%); z-index: 4;
       display: inline-flex; align-items: center; gap: 5px; padding: 3px 7px;
@@ -1062,6 +1060,32 @@
     const FX_RATE = 4000;
     const GAMEMUSIC_DIR = "/public/gamemusic";
 
+    const TAB_TO_PATH = {
+      links: "/",
+      music: "/music",
+      game: "/game",
+      somluy: "/somluy",
+      leaderboard: "/leaderboard",
+      discord: "/discord"
+    };
+
+    const PATH_TO_TAB = Object.fromEntries(
+      Object.entries(TAB_TO_PATH).map(([tab, route]) => [route, tab])
+    );
+
+    function getTabFromLocation() {
+      const cleanPath = window.location.pathname.replace(/\/+$/, "") || "/";
+      if (PATH_TO_TAB[cleanPath]) return PATH_TO_TAB[cleanPath];
+      if (cleanPath === "/donate") return "somluy";
+      if (cleanPath === "/status") return "discord";
+
+      const params = new URLSearchParams(window.location.search);
+      const qTab = (params.get("tab") || "").toLowerCase();
+      if (TAB_TO_PATH[qTab]) return qTab;
+
+      return "links";
+    }
+
     try {
       localStorage.removeItem("reachdawg_rhythm_playlist_v1");
       localStorage.removeItem("reachdawg_rhythm_board_v1");
@@ -1488,50 +1512,98 @@
     let activeTabName = tabButtons[prevTabIndex]?.dataset.tab || "links";
     const mainCard = document.getElementById("mainCard");
 
-    tabButtons.forEach((btn, idx) => {
-      btn.addEventListener("click", () => {
-        const targetTab = btn.dataset.tab;
-        if (targetTab === activeTabName) return;
-        activeTabName = targetTab;
-        const isGameTab = activeTabName === "game";
-        document.body.classList.toggle("tab-game", isGameTab);
-        if (!isGameTab) document.body.classList.remove("game-playing");
-        mainCard.classList.toggle("full-game", isGameTab);
+    function activateTab(targetTab, { pushUrl = true, animate = true } = {}) {
+      const validTab = TAB_TO_PATH[targetTab] ? targetTab : "links";
+      const idx = tabButtons.findIndex((b) => b.dataset.tab === validTab);
+      if (idx === -1) return;
+
+      const btn = tabButtons[idx];
+      const goingRight = idx >= prevTabIndex;
+      prevTabIndex = idx;
+      activeTabName = validTab;
+
+      const isGameTab = activeTabName === "game";
+      document.body.classList.toggle("tab-game", isGameTab);
+      if (!isGameTab) document.body.classList.remove("game-playing");
+      mainCard.classList.toggle("full-game", isGameTab);
+
+      tabButtons.forEach((b) => {
+        b.classList.remove("active", "wave-burst-ltr", "wave-burst-rtl");
+        b.setAttribute("aria-selected", "false");
+      });
+      document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active", "panel-pop"));
+
+      btn.classList.add("active");
+      btn.setAttribute("aria-selected", "true");
+
+      if (animate) {
         playPopSound(490);
-        const goingRight = idx >= prevTabIndex;
-        prevTabIndex = idx;
-        tabButtons.forEach((b) => {
-          b.classList.remove("active", "wave-burst-ltr", "wave-burst-rtl");
-          b.setAttribute("aria-selected", "false");
-        });
-        document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active", "panel-pop"));
-        btn.classList.add("active");
-        btn.setAttribute("aria-selected", "true");
         void btn.offsetWidth;
         btn.classList.add(goingRight ? "wave-burst-ltr" : "wave-burst-rtl");
         tabsBar.classList.remove("wave-ltr", "wave-rtl");
         void tabsBar.offsetWidth;
         tabsBar.classList.add(goingRight ? "wave-ltr" : "wave-rtl");
-        const targetPanel = document.getElementById(`tab-${targetTab}`);
-        targetPanel.classList.add("active");
+      }
+
+      const targetPanel = document.getElementById(`tab-${validTab}`);
+      targetPanel.classList.add("active");
+      if (animate) {
         void targetPanel.offsetWidth;
         targetPanel.classList.add("panel-pop");
-        showTopLoader(`${btn.textContent.trim()} tab`, "loaded", 950, 1);
-        if (!isGameTab) {
-          inGameSession = false;
-          syncAudioRouting();
-          window.dispatchEvent(new Event("reachdawg:gamepause"));
-        } else {
-          syncAudioRouting();
-          window.dispatchEvent(new Event("reachdawg:gameenter"));
+      }
+
+      if (pushUrl) {
+        const nextUrl = TAB_TO_PATH[validTab];
+        if (window.location.pathname !== nextUrl) {
+          window.history.pushState({ tab: validTab }, "", nextUrl);
         }
-        if (targetTab === "leaderboard") loadLeaderboard(currentLbRange, currentBoardType);
+      }
+
+      if (!isGameTab) {
+        inGameSession = false;
+        syncAudioRouting();
+        window.dispatchEvent(new Event("reachdawg:gamepause"));
+      } else {
+        syncAudioRouting();
+        window.dispatchEvent(new Event("reachdawg:gameenter"));
+      }
+
+      if (validTab === "leaderboard") {
+        loadLeaderboard(currentLbRange, currentBoardType);
+      }
+    }
+
+    tabButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const targetTab = btn.dataset.tab;
+        if (targetTab === activeTabName) {
+          const nextUrl = TAB_TO_PATH[targetTab] || "/";
+          if (window.location.pathname !== nextUrl) {
+            window.history.replaceState({ tab: targetTab }, "", nextUrl);
+          }
+          return;
+        }
+        activateTab(targetTab, { pushUrl: true, animate: true });
+        showTopLoader(`${btn.textContent.trim()} tab`, "loaded", 950, 1);
       });
     });
+
+    window.addEventListener("popstate", () => {
+      activateTab(getTabFromLocation(), { pushUrl: false, animate: false });
+    });
+
     document.getElementById("spotifyIframe").addEventListener("pointerdown", stopSiteAudioForSpotify);
 
     window.addEventListener("load", async () => {
       enableIntro();
+      const initialTab = getTabFromLocation();
+      const canonicalPath = TAB_TO_PATH[initialTab] || "/";
+      if (window.location.pathname !== canonicalPath) {
+        window.history.replaceState({ tab: initialTab }, "", canonicalPath);
+      }
+      if (initialTab !== "links") {
+        activateTab(initialTab, { pushUrl: false, animate: false });
+      }
       syncAudioRouting();
       tryAutoplayBgm();
       fetch("/api/visit", {
@@ -1631,7 +1703,7 @@
       ensureSnowLoop();
     })();
 
-    // BEAT SLICES Engine (Pixel Difficulty Badge + Song Progress Bar + Animated GUI + Multi-BG + Head Combo Number)
+    // BEAT SLICES Engine
     (() => {
       const STORAGE_NAME_KEY = "reachdawg_rhythm_player_name";
       const STORAGE_OFFSET_KEY = "reachdawg_rhythm_offset_ms";
