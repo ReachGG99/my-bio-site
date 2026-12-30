@@ -1137,7 +1137,6 @@
       return "";
     }
 
-    // Topbar shows visual progress bar near end (without printing %)
     const topLoader = document.getElementById("topLoader");
     const topLoaderText = document.getElementById("topLoaderText");
     let toastHideTimer = null;
@@ -1632,7 +1631,7 @@
       ensureSnowLoop();
     })();
 
-    // BEAT SLICES Engine (Pixel Difficulty Badge + Song Progress Bar + Animated GUI + Multi-BG)
+    // BEAT SLICES Engine (Pixel Difficulty Badge + Song Progress Bar + Animated GUI + Multi-BG + Head Combo Number)
     (() => {
       const STORAGE_NAME_KEY = "reachdawg_rhythm_player_name";
       const STORAGE_OFFSET_KEY = "reachdawg_rhythm_offset_ms";
@@ -1927,6 +1926,7 @@
       let popups = [];
       let particles = [];
       let score = 0, combo = 0, maxCombo = 0, hits = 0, misses = 0, shakeMs = 0;
+      let comboPop = 0;
       let leftFlash = 0, rightFlash = 0, bothFlash = 0;
       let leftSwing = 0, rightSwing = 0;
       let leftHolding = false, rightHolding = false;
@@ -2147,7 +2147,7 @@
         if (!bestNote) return false;
         bestNote.hit = true;
         const isPerfect = bestDiff <= cfg.windowMs * 0.48;
-        combo++; maxCombo = Math.max(maxCombo, combo); hits++;
+        combo++; maxCombo = Math.max(maxCombo, combo); comboPop = 1; hits++;
         score += Math.round((isPerfect ? 120 : 80) * (1 + Math.min(3, Math.floor(combo / 10) * 0.25)) * cfg.mult);
         spawnParticles(geo.centerX, geo.centerY, lane === 0 ? "#f472b6" : "#38bdf8", isPerfect ? 16 : 10);
         popups.push({ x: geo.centerX, y: geo.centerY - 36, text: isPerfect ? "PERFECT!" : "GOOD!", color: isPerfect ? "#fde047" : "#f8fafc", life: 1 });
@@ -2167,7 +2167,7 @@
         if (!bestNote) return false;
         bestNote.hit = true;
         const isPerfect = bestDiff <= cfg.windowMs * 0.65;
-        combo++; maxCombo = Math.max(maxCombo, combo); hits++;
+        combo++; maxCombo = Math.max(maxCombo, combo); comboPop = 1; hits++;
         score += Math.round((isPerfect ? 220 : 150) * (1 + Math.min(3, Math.floor(combo / 10) * 0.25)) * cfg.mult);
         spawnParticles(gL.centerX, gL.centerY, "#fde047", 14); spawnParticles(gR.centerX, gR.centerY, "#fde047", 14);
         popups.push({ x: (gL.centerX + gR.centerX) * 0.5, y: (gL.centerY + gR.centerY) * 0.5 - 42, text: isPerfect ? "BOTH PERFECT!" : "BOTH HIT!", color: "#fde047", life: 1.05 });
@@ -2246,6 +2246,22 @@
           ctx.moveTo(cx - 26, hy - 8); ctx.lineTo(cx - 13, hy + 3); ctx.moveTo(cx - 13, hy - 8); ctx.lineTo(cx - 26, hy + 3);
           ctx.moveTo(cx + 13, hy - 8); ctx.lineTo(cx + 26, hy + 3); ctx.moveTo(cx + 26, hy - 8); ctx.lineTo(cx + 13, hy + 3); ctx.stroke();
         } else { ctx.fillRect(cx - 25, hy - 5, 9, 6); ctx.fillRect(cx + 16, hy - 5, 9, 6); }
+
+        if (combo > 0) {
+          const scale = 1 + comboPop * 0.24;
+          ctx.save();
+          ctx.translate(cx, hy - 68);
+          ctx.scale(scale, scale);
+          ctx.font = "900 28px monospace, system-ui";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.lineWidth = 6;
+          ctx.strokeStyle = "#0f172a";
+          ctx.strokeText(String(combo), 0, 0);
+          ctx.fillStyle = "#fde047";
+          ctx.fillText(String(combo), 0, 0);
+          ctx.restore();
+        }
       }
 
       function drawMultiGameBackground(w, h, horizonY, roadTopHalf, roadBotHalf, nowMs) {
@@ -2416,6 +2432,7 @@
           leftFlash = Math.max(0, leftFlash - dtMs / 140); rightFlash = Math.max(0, rightFlash - dtMs / 140);
           bothFlash = Math.max(0, bothFlash - dtMs / 180); leftSwing = Math.max(0, leftSwing - dtMs / 210);
           rightSwing = Math.max(0, rightSwing - dtMs / 210); shakeMs = Math.max(0, shakeMs - dtMs);
+          comboPop = Math.max(0, comboPop - dtMs / 180);
           if (faceMoodMs > 0) { faceMoodMs -= dtMs; if (faceMoodMs <= 0) faceMood = "idle"; }
           const nowSongMs = getCurrentSongMs(nowMs), cfg = DIFF_CFG[selectedDiff] || DIFF_CFG.normal;
           for (let lane = 0; lane < 2; lane++) {
@@ -2424,7 +2441,7 @@
               if (isDown) {
                 holdScoreAccumMs[lane] += dtMs;
                 if (holdScoreAccumMs[lane] >= 120) { holdScoreAccumMs[lane] -= 120; score += Math.round(25 * cfg.mult); }
-                if (nowSongMs >= hn.timeMs + hn.holdMs) { hn.holding = false; hn.holdCompleted = true; activeHoldNote[lane] = null; combo++; maxCombo = Math.max(maxCombo, combo); score += Math.round(180 * cfg.mult); }
+                if (nowSongMs >= hn.timeMs + hn.holdMs) { hn.holding = false; hn.holdCompleted = true; activeHoldNote[lane] = null; combo++; maxCombo = Math.max(maxCombo, combo); comboPop = 1; score += Math.round(180 * cfg.mult); }
               } else { hn.holding = false; activeHoldNote[lane] = null; combo = 0; misses++; }
             }
           }
@@ -2458,7 +2475,7 @@
         const token = ++countdownToken; state = "loading"; startBtn.disabled = true; resultSummary.style.display = "none";
         loadBar.style.width = "35%"; showTopLoader(`Analyzing ${track.title}`, "loading", 0, 0.88);
         statusLine.textContent = `Analyzing beats: ${track.title}...`;
-        score = 0; combo = 0; maxCombo = 0; hits = 0; misses = 0; shakeMs = 0; popups = []; particles = [];
+        score = 0; combo = 0; maxCombo = 0; comboPop = 0; hits = 0; misses = 0; shakeMs = 0; popups = []; particles = [];
         activeHoldNote = [null, null]; holdScoreAccumMs = [0, 0]; clearPendingPressTimers();
         if (!bgm.paused) bgm.pause(); bgm.muted = true; inGameSession = false;
         gameAudio.pause(); gameAudio.src = track.url; gameAudio.currentTime = 0;
@@ -2827,4 +2844,3 @@
   </script>
 </body>
 </html>
-
