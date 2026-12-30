@@ -1500,18 +1500,20 @@
       tick();
     })();
 
-    // BEAT SLICES Engine (Tap + Hold + Simultaneous Left+Right Both Tap + Exact Multi-Band Beat Mapping)
+    // BEAT SLICES Engine (Buffered Both-Hit + Tap-Tap Beat Mapper + Synced Audio)
     (() => {
       const STORAGE_NAME_KEY = "reachdawg_rhythm_player_name";
+      const STORAGE_OFFSET_KEY = "reachdawg_rhythm_offset_ms";
       const ZOOM_LEVELS = [1, 1.12, 1.24];
-      const ACTION_COOLDOWN_MS = 280;
+      const ACTION_COOLDOWN_MS = 240;
       const HIT_P = 0.96;
-      const CHORD_PAIR_WINDOW_MS = 130;
+      const CHORD_BUFFER_MS = 85;
+      const CHORD_PAIR_WINDOW_MS = 180;
 
       const DIFF_CFG = {
-        easy:   { speed: 0.78, stepMs: 620, minGapMs: 260, holdTailBufferMs: 420, windowMs: 255, mult: 1.0 },
-        normal: { speed: 1.04, stepMs: 420, minGapMs: 185, holdTailBufferMs: 340, windowMs: 205, mult: 1.35 },
-        hard:   { speed: 1.34, stepMs: 300, minGapMs: 140, holdTailBufferMs: 280, windowMs: 165, mult: 1.8 }
+        easy:   { speed: 0.80, stepMs: 520, minGapMs: 220, holdTailBufferMs: 360, windowMs: 290, mult: 1.0 },
+        normal: { speed: 1.05, stepMs: 360, minGapMs: 155, holdTailBufferMs: 300, windowMs: 245, mult: 1.35 },
+        hard:   { speed: 1.32, stepMs: 260, minGapMs: 115, holdTailBufferMs: 240, windowMs: 205, mult: 1.8 }
       };
 
       const gameStage = document.getElementById("gameStage");
@@ -1547,6 +1549,7 @@
       playerInput.value = localStorage.getItem(STORAGE_NAME_KEY) || "";
       playerInput.addEventListener("input", () => localStorage.setItem(STORAGE_NAME_KEY, playerInput.value.trim().slice(0, 20)));
 
+      let audioOffsetMs = Number(localStorage.getItem(STORAGE_OFFSET_KEY) || 0) || 0;
       let playlist = [];
       let selectedDiff = "normal";
       let selectedTrackId = "";
@@ -1644,7 +1647,6 @@
             playlist = filtered.map((p, i) => trackFromGameMusicFile(p, `gm-${i}`));
           }
         } catch {}
-        if (!playlist.length) playlist = [];
         renderPlaylistUI();
       }
       loadGameMusicFolder();
@@ -1678,8 +1680,6 @@
       let state = "menu";
       let rafId = null;
       let songClockBaseMs = 0;
-      let audioAnchorSec = 0;
-      let audioAnchorPerfMs = 0;
       let pausedAudioSec = 0;
       let lastFrameMs = 0;
       let durationSec = 60;
@@ -1692,10 +1692,19 @@
       let leftHolding = false, rightHolding = false;
       let activePadPointer = [null, null];
       let lastLanePressMs = [0, 0];
+      let pendingPressTimer = [null, null];
+      let pendingPressSongMs = [0, 0];
       let activeHoldNote = [null, null];
       let faceMood = "idle";
       let faceMoodMs = 0;
       let holdScoreAccumMs = [0, 0];
+
+      function clearPendingPressTimers() {
+        for (let l = 0; l < 2; l++) {
+          if (pendingPressTimer[l]) { clearTimeout(pendingPressTimer[l]); pendingPressTimer[l] = null; }
+          pendingPressSongMs[l] = 0;
+        }
+      }
 
       function formatClock(sec) {
         const s = Math.max(0, Math.floor(sec));
@@ -1706,14 +1715,9 @@
         if (state === "paused") return pausedAudioSec * 1000;
         if (state !== "playing") return 0;
         if (gameAudio.src && !gameAudio.paused && Number.isFinite(gameAudio.currentTime)) {
-          const mediaSec = gameAudio.currentTime;
-          if (Math.abs(mediaSec - audioAnchorSec) > 0.015 || audioAnchorPerfMs === 0) {
-            audioAnchorSec = mediaSec;
-            audioAnchorPerfMs = nowMs;
-          }
-          return (audioAnchorSec + (nowMs - audioAnchorPerfMs) / 1000) * 1000;
+          return gameAudio.currentTime * 1000 + audioOffsetMs;
         }
-        return nowMs - songClockBaseMs;
+        return (nowMs - songClockBaseMs) + audioOffsetMs;
       }
 
       function hashSeed(str) {
@@ -1737,7 +1741,6 @@
         };
       }
 
-      // Multi-band beat mapper: maps low/kick (Left), high/snare (Right), and heavy drops/chords (Both)
       function buildSongBeatPattern(events, peaks, totalSec, diffKey, seedKey) {
         const cfg = DIFF_CFG[diffKey] || DIFF_CFG.normal;
         const rng = mulberry32(hashSeed(`${seedKey}:${diffKey}`));
@@ -1760,9 +1763,9 @@
           const bIdx = Math.min(bucketCount - 1, Math.floor((t / Math.max(1, totalSec)) * bucketCount));
           const energy = peaks[bIdx] || ev.strength || 0.5;
 
-          const isChord = ev.kind === "both" || (ev.lowRatio > 0.34 && ev.highRatio > 0.30 && energy > 0.62);
+          const isChord = ev.kind === "both" || (ev.lowRatio > 0.32 && ev.highRatio > 0.28 && energy > 0.58);
           if (isChord) {
-            if (t - lastAnyTime < Math.max(0.22, minGapSec * 1.15)) continue;
+            if (t - lastAnyTime < Math.max(0.28, minGapSec * 1.4)) continue;
             if (t < holdBusyUntil[0] || t < holdBusyUntil[1]) continue;
             out.push({
               id: id++,
@@ -1793,16 +1796,15 @@
             }
           }
 
-          // Sustain/hold notes on strong low/vocal peaks when there's room before next note on that lane
           const nextSameLane = sorted.find((x, j) => j > i && x.timeSec > t + 0.45 && (x.lane === lane || x.kind === "both"));
           const roomSec = nextSameLane ? (nextSameLane.timeSec - t) : 1.5;
           const canHold =
-            roomSec >= 0.92 &&
-            t > holdBusyUntil[lane] + 0.32 &&
-            (energy > 0.66 || (ev.sustain > 0.55 && rng() < 0.42));
+            roomSec >= 0.96 &&
+            t > holdBusyUntil[lane] + 0.34 &&
+            (energy > 0.72 || (ev.sustain > 0.62 && rng() < 0.32));
 
           const holdMs = canHold
-            ? Math.min(920, Math.max(440, Math.round((roomSec - 0.36) * 720)))
+            ? Math.min(860, Math.max(440, Math.round((roomSec - 0.38) * 680)))
             : 0;
 
           out.push({
@@ -1818,17 +1820,26 @@
           });
 
           lastLaneTime[lane] = t;
-          lastAnyTime = Math.min(lastAnyTime, t);
           lastAnyTime = t;
-          if (holdMs > 0) {
-            holdBusyUntil[lane] = t + holdMs / 1000 + cfg.holdTailBufferMs / 1000;
+          if (holdMs > 0) holdBusyUntil[lane] = t + holdMs / 1000 + cfg.holdTailBufferMs / 1000;
+        }
+
+        if (out.length < 12) {
+          const stepSec = cfg.stepMs / 1000;
+          for (let t = 1.2; t < totalSec - 1; t += stepSec) {
+            const idx = Math.round(t / stepSec);
+            if (idx % 8 === 0) {
+              out.push({ id: id++, type: "both", lane: 2, timeMs: Math.round(t * 1000), holdMs: 0, hit: false, missed: false, holding: false, holdCompleted: false });
+            } else {
+              out.push({ id: id++, type: "tap", lane: idx % 2, timeMs: Math.round(t * 1000), holdMs: 0, hit: false, missed: false, holding: false, holdCompleted: false });
+            }
           }
+          out.sort((a, b) => a.timeMs - b.timeMs);
         }
 
         return out;
       }
 
-      // Real multi-band energy & flux analysis using Web Audio Offline/Biquad approximation on PCM
       async function analyzeAudioFile(url, diffKey, seedKey) {
         const fallbackSec = Number.isFinite(gameAudio.duration) && gameAudio.duration > 5 ? gameAudio.duration : 90;
         const cfg = DIFF_CFG[diffKey] || DIFF_CFG.normal;
@@ -1844,7 +1855,6 @@
           const ch1 = decoded.numberOfChannels > 1 ? decoded.getChannelData(1) : ch0;
           const totalSec = decoded.duration || fallbackSec;
 
-          // Energy envelope for visuals + hold length
           const buckets = 280;
           const block = Math.max(1, Math.floor(ch0.length / buckets));
           const peaks = [];
@@ -1861,26 +1871,20 @@
           }
           const normPeaks = peaks.map((p) => p / maxP);
 
-          // Frame-by-frame low (kick/bass) vs high (snare/hi-hat/transient) difference
-          const frameSize = Math.max(256, Math.floor(sr * 0.022));
+          const frameSize = Math.max(256, Math.floor(sr * 0.02));
           const hop = Math.max(128, Math.floor(frameSize * 0.5));
           const lowEnv = [];
           const highEnv = [];
-          let prevSample = 0;
           let lp = 0;
-          const alphaLp = Math.min(0.95, (2 * Math.PI * 240) / sr);
-
-          let maxLow = 1e-6;
-          let maxHigh = 1e-6;
+          const alphaLp = Math.min(0.92, (2 * Math.PI * 190) / sr);
+          let maxLow = 1e-6, maxHigh = 1e-6;
 
           for (let pos = 0; pos + frameSize < ch0.length; pos += hop) {
-            let sumLp = 0;
-            let sumHp = 0;
+            let sumLp = 0, sumHp = 0;
             for (let k = 0; k < frameSize; k += 2) {
               const s = ((ch0[pos + k] || 0) + (ch1[pos + k] || 0)) * 0.5;
               lp = lp + alphaLp * (s - lp);
-              const hp = s - prevSample;
-              prevSample = s;
+              const hp = s - lp;
               sumLp += lp * lp;
               sumHp += hp * hp;
             }
@@ -1893,7 +1897,7 @@
           }
 
           const events = [];
-          const minSepFrames = Math.max(4, Math.floor((cfg.minGapMs / 1000) * (sr / hop)));
+          const minSepFrames = Math.max(3, Math.floor((cfg.minGapMs / 1000) * (sr / hop)));
           let lastEventFrame = -minSepFrames;
 
           for (let i = 2; i < lowEnv.length - 2; i++) {
@@ -1909,59 +1913,36 @@
                 hAvg += highEnv[j] / maxHigh;
               }
             }
-            lAvg /= 13;
-            hAvg /= 13;
+            lAvg /= 13; hAvg /= 13;
 
-            const threshL = diffKey === "hard" ? 0.04 : diffKey === "easy" ? 0.095 : 0.065;
-            const threshH = diffKey === "hard" ? 0.038 : diffKey === "easy" ? 0.09 : 0.06;
+            const threshL = diffKey === "hard" ? 0.032 : diffKey === "easy" ? 0.075 : 0.05;
+            const threshH = diffKey === "hard" ? 0.030 : diffKey === "easy" ? 0.070 : 0.048;
 
-            const hitL = lFlux > Math.max(threshL, lAvg * 0.35) && lCur >= lowEnv[i - 1] / maxLow && lCur >= lowEnv[i + 1] / maxLow;
-            const hitH = hFlux > Math.max(threshH, hAvg * 0.35) && hCur >= highEnv[i - 1] / maxHigh && hCur >= highEnv[i + 1] / maxHigh;
+            const hitL = lFlux > Math.max(threshL, lAvg * 0.32) && lCur >= lowEnv[i - 1] / maxLow;
+            const hitH = hFlux > Math.max(threshH, hAvg * 0.30) && hCur >= highEnv[i - 1] / maxHigh;
 
             if ((hitL || hitH) && i - lastEventFrame >= minSepFrames) {
               const timeSec = (i * hop) / sr;
-              const kind = hitL && hitH && (lCur + hCur) > 0.92 ? "both" : "single";
+              const kind = hitL && hitH && (lCur + hCur) > 0.85 ? "both" : "single";
               const lane = hitL && !hitH ? 0 : hitH && !hitL ? 1 : (lCur >= hCur ? 0 : 1);
-              events.push({
-                timeSec,
-                kind,
-                lane,
-                lowRatio: lCur,
-                highRatio: hCur,
-                strength: Math.max(lCur, hCur),
-                sustain: lCur
-              });
+              events.push({ timeSec, kind, lane, lowRatio: lCur, highRatio: hCur, strength: Math.max(lCur, hCur), sustain: lCur });
               lastEventFrame = i;
             }
           }
 
           if (tempCtx.close) tempCtx.close().catch(() => {});
-          return {
-            duration: totalSec,
-            notes: buildSongBeatPattern(events, normPeaks, totalSec, diffKey, seedKey)
-          };
+          return { duration: totalSec, notes: buildSongBeatPattern(events, normPeaks, totalSec, diffKey, seedKey) };
         } catch {
           const seed = hashSeed(`${seedKey}:${diffKey}`);
           const rng = mulberry32(seed);
-          const fallbackPeaks = Array.from({ length: 280 }, (_, i) => 0.35 + 0.55 * Math.abs(Math.sin(i * (0.31 + (seed % 17) * 0.02) + rng())));
+          const fallbackPeaks = Array.from({ length: 280 }, (_, i) => 0.35 + 0.55 * Math.abs(Math.sin(i * 0.31 + rng())));
           const stepSec = cfg.stepMs / 1000;
           const fallbackEvents = [];
           for (let t = 1.2; t < fallbackSec - 1; t += stepSec) {
-            const isBoth = Math.floor(t / stepSec) % 7 === 0;
-            fallbackEvents.push({
-              timeSec: t,
-              kind: isBoth ? "both" : "single",
-              lane: rng() < 0.5 ? 0 : 1,
-              lowRatio: isBoth ? 0.8 : 0.6,
-              highRatio: isBoth ? 0.8 : 0.4,
-              strength: 0.7,
-              sustain: 0.6
-            });
+            const isBoth = Math.floor(t / stepSec) % 8 === 0;
+            fallbackEvents.push({ timeSec: t, kind: isBoth ? "both" : "single", lane: rng() < 0.5 ? 0 : 1, lowRatio: 0.6, highRatio: 0.5, strength: 0.7, sustain: 0.5 });
           }
-          return {
-            duration: fallbackSec,
-            notes: buildSongBeatPattern(fallbackEvents, fallbackPeaks, fallbackSec, diffKey, seedKey)
-          };
+          return { duration: fallbackSec, notes: buildSongBeatPattern(fallbackEvents, fallbackPeaks, fallbackSec, diffKey, seedKey) };
         }
       }
 
@@ -1970,8 +1951,7 @@
         document.getElementById("gCombo").textContent = `${combo}x`;
         document.getElementById("gTime").textContent = `${formatClock(elapsedSec)}/${formatClock(durationSec)}`;
         const total = hits + misses;
-        const acc = total > 0 ? Math.round((hits / total) * 100) : 100;
-        document.getElementById("gAcc").textContent = `${acc}%`;
+        document.getElementById("gAcc").textContent = `${total > 0 ? Math.round((hits / total) * 100) : 100}%`;
       }
 
       function spawnParticles(x, y, color, count = 12) {
@@ -1979,25 +1959,18 @@
           const ang = -Math.PI * Math.random() * 1.15 - 0.1;
           const spd = 2.0 + Math.random() * 4.0;
           particles.push({
-            x: x + (Math.random() - 0.5) * 20,
-            y: y + (Math.random() - 0.5) * 14,
+            x: x + (Math.random() - 0.5) * 20, y: y + (Math.random() - 0.5) * 14,
             vx: Math.cos(ang) * spd + (Math.random() - 0.5) * 2.0,
             vy: Math.sin(ang) * spd - 1.2,
-            size: 5 + Math.floor(Math.random() * 4) * 2,
-            life: 1,
+            size: 5 + Math.floor(Math.random() * 4) * 2, life: 1,
             color: i % 3 === 0 ? "#ffffff" : color
           });
         }
       }
 
       function getRoadMetrics() {
-        const w = canvas.width;
-        const h = canvas.height;
-        const horizonY = 185;
-        const targetY = h - 195;
-        const roadTopHalf = w * 0.064;
-        const roadBotHalf = w * 0.43;
-        return { w, h, horizonY, targetY, roadTopHalf, roadBotHalf };
+        const w = canvas.width, h = canvas.height, horizonY = 185, targetY = h - 195;
+        return { w, h, horizonY, targetY, roadTopHalf: w * 0.064, roadBotHalf: w * 0.43 };
       }
 
       function getLaneAtP(lane, p) {
@@ -2011,48 +1984,24 @@
         const outerX = isLeft ? (w * 0.5 - halfW) : (w * 0.5 + halfW);
         const centerX = (innerX + outerX) * 0.5;
         const boxSize = Math.max(16, Math.round(18 + clampedP * 64));
-        return {
-          centerX,
-          y,
-          boxSize,
-          leftX: centerX - boxSize * 0.5,
-          rightX: centerX + boxSize * 0.5
-        };
+        return { centerX, y, boxSize };
       }
 
       function getLaneBoxGeometry(lane) {
         const center = getLaneAtP(lane, HIT_P);
         const half = center.boxSize * 0.5;
-        return {
-          left: center.centerX - half,
-          right: center.centerX + half,
-          top: center.y - half,
-          bottom: center.y + half,
-          size: center.boxSize,
-          centerX: center.centerX,
-          centerY: center.y
-        };
+        return { left: center.centerX - half, right: center.centerX + half, top: center.y - half, bottom: center.y + half, size: center.boxSize, centerX: center.centerX, centerY: center.y };
       }
 
       function setLaneHoldState(lane, isDown) {
-        if (lane === 0) {
-          leftHolding = isDown;
-          padLeft.classList.toggle("is-down", isDown);
-        } else {
-          rightHolding = isDown;
-          padRight.classList.toggle("is-down", isDown);
-        }
+        if (lane === 0) { leftHolding = isDown; padLeft.classList.toggle("is-down", isDown); }
+        else { rightHolding = isDown; padRight.classList.toggle("is-down", isDown); }
         if (!isDown) activePadPointer[lane] = null;
         if (!isDown && activeHoldNote[lane]) {
           const hn = activeHoldNote[lane];
           const nowSongMs = getCurrentSongMs(performance.now());
-          const endMs = hn.timeMs + hn.holdMs;
-          if (!hn.holdCompleted && nowSongMs < endMs - 160) {
-            hn.holding = false;
-            combo = 0;
-            misses++;
-            faceMood = "miss";
-            faceMoodMs = 360;
+          if (!hn.holdCompleted && nowSongMs < hn.timeMs + hn.holdMs - 180) {
+            hn.holding = false; combo = 0; misses++; faceMood = "miss"; faceMoodMs = 360;
             const geo = getLaneBoxGeometry(lane);
             popups.push({ x: geo.centerX, y: geo.top - 14, text: "HOLD DROP", color: "#fb7185", life: 0.9 });
             updateHud(nowSongMs / 1000);
@@ -2064,40 +2013,25 @@
       function judgeSingleLane(lane, nowSongMs, cfg) {
         let bestNote = null, bestDiff = Infinity;
         for (const n of notes) {
-          if (n.hit || n.missed) continue;
-          if (n.type === "both") continue;
-          if (n.lane !== lane) continue;
+          if (n.hit || n.missed || n.type === "both" || n.lane !== lane) continue;
           const diff = Math.abs(n.timeMs - nowSongMs);
           if (diff <= cfg.windowMs && diff < bestDiff) { bestDiff = diff; bestNote = n; }
         }
-
         const geo = getLaneBoxGeometry(lane);
-        const hitX = geo.centerX;
-        const hitY = geo.centerY;
-
-        if (bestNote) {
-          bestNote.hit = true;
-          const isPerfect = bestDiff <= cfg.windowMs * 0.45;
-          combo++;
-          maxCombo = Math.max(maxCombo, combo);
-          hits++;
-          score += Math.round((isPerfect ? 120 : 80) * (1 + Math.min(3, Math.floor(combo / 10) * 0.25)) * cfg.mult);
-          spawnParticles(hitX, hitY, lane === 0 ? "#f472b6" : "#38bdf8", isPerfect ? 16 : 10);
-          popups.push({ x: hitX, y: hitY - 36, text: isPerfect ? "PERFECT!" : "GOOD!", color: isPerfect ? "#fde047" : "#f8fafc", life: 1 });
-          faceMood = "hype";
-          faceMoodMs = 360;
-          playPopSound(isPerfect ? 840 : 660);
-
-          if (bestNote.holdMs > 0) {
-            bestNote.holding = true;
-            activeHoldNote[lane] = bestNote;
-            holdScoreAccumMs[lane] = 0;
-            faceMood = "hold";
-            faceMoodMs = 460;
-          }
-          return true;
+        if (!bestNote) return false;
+        bestNote.hit = true;
+        const isPerfect = bestDiff <= cfg.windowMs * 0.48;
+        combo++; maxCombo = Math.max(maxCombo, combo); hits++;
+        score += Math.round((isPerfect ? 120 : 80) * (1 + Math.min(3, Math.floor(combo / 10) * 0.25)) * cfg.mult);
+        spawnParticles(geo.centerX, geo.centerY, lane === 0 ? "#f472b6" : "#38bdf8", isPerfect ? 16 : 10);
+        popups.push({ x: geo.centerX, y: geo.centerY - 36, text: isPerfect ? "PERFECT!" : "GOOD!", color: isPerfect ? "#fde047" : "#f8fafc", life: 1 });
+        faceMood = "hype"; faceMoodMs = 360;
+        playPopSound(isPerfect ? 840 : 660);
+        if (bestNote.holdMs > 0) {
+          bestNote.holding = true; activeHoldNote[lane] = bestNote; holdScoreAccumMs[lane] = 0;
+          faceMood = "hold"; faceMoodMs = 460;
         }
-        return false;
+        return true;
       }
 
       function judgeBothTap(nowSongMs, cfg) {
@@ -2105,37 +2039,47 @@
         for (const n of notes) {
           if (n.hit || n.missed || n.type !== "both") continue;
           const diff = Math.abs(n.timeMs - nowSongMs);
-          if (diff <= cfg.windowMs * 1.2 && diff < bestDiff) { bestDiff = diff; bestNote = n; }
+          if (diff <= cfg.windowMs * 1.45 && diff < bestDiff) { bestDiff = diff; bestNote = n; }
         }
+        const gL = getLaneBoxGeometry(0), gR = getLaneBoxGeometry(1);
+        const midX = (gL.centerX + gR.centerX) * 0.5, midY = (gL.centerY + gR.centerY) * 0.5;
+        if (!bestNote) return false;
+        bestNote.hit = true;
+        const isPerfect = bestDiff <= cfg.windowMs * 0.65;
+        combo++; maxCombo = Math.max(maxCombo, combo); hits++;
+        score += Math.round((isPerfect ? 220 : 150) * (1 + Math.min(3, Math.floor(combo / 10) * 0.25)) * cfg.mult);
+        spawnParticles(gL.centerX, gL.centerY, "#fde047", 14);
+        spawnParticles(gR.centerX, gR.centerY, "#fde047", 14);
+        popups.push({ x: midX, y: midY - 42, text: isPerfect ? "BOTH PERFECT!" : "BOTH HIT!", color: "#fde047", life: 1.05 });
+        faceMood = "hype"; faceMoodMs = 420;
+        playPopSound(isPerfect ? 960 : 780);
+        return true;
+      }
 
-        const gL = getLaneBoxGeometry(0);
-        const gR = getLaneBoxGeometry(1);
-        const midX = (gL.centerX + gR.centerX) * 0.5;
-        const midY = (gL.centerY + gR.centerY) * 0.5;
+      function hasUpcomingBothNote(nowSongMs, cfg) {
+        return notes.some((n) => !n.hit && !n.missed && n.type === "both" && Math.abs(n.timeMs - nowSongMs) <= cfg.windowMs * 1.45);
+      }
 
-        if (bestNote) {
-          bestNote.hit = true;
-          const isPerfect = bestDiff <= cfg.windowMs * 0.55;
-          combo++;
-          maxCombo = Math.max(maxCombo, combo);
-          hits++;
-          score += Math.round((isPerfect ? 220 : 150) * (1 + Math.min(3, Math.floor(combo / 10) * 0.25)) * cfg.mult);
-          spawnParticles(gL.centerX, gL.centerY, "#fde047", 14);
-          spawnParticles(gR.centerX, gR.centerY, "#fde047", 14);
-          popups.push({ x: midX, y: midY - 42, text: isPerfect ? "BOTH PERFECT!" : "BOTH HIT!", color: "#fde047", life: 1.05 });
-          faceMood = "hype";
-          faceMoodMs = 420;
-          playPopSound(isPerfect ? 960 : 780);
-          return true;
+      function finalizeSingleLanePress(lane, songMsAtPress) {
+        if (state !== "playing") return;
+        const cfg = DIFF_CFG[selectedDiff] || DIFF_CFG.normal;
+        if (judgeSingleLane(lane, songMsAtPress, cfg)) {
+          updateHud(getCurrentSongMs(performance.now()) / 1000);
+          return;
         }
-        return false;
+        if (hasUpcomingBothNote(songMsAtPress, cfg)) return;
+        combo = 0; shakeMs = 90; faceMood = "miss"; faceMoodMs = 340;
+        const geo = getLaneBoxGeometry(lane);
+        popups.push({ x: geo.centerX, y: geo.top - 36, text: "MISS", color: "#fb7185", life: 0.8 });
+        updateHud(getCurrentSongMs(performance.now()) / 1000);
       }
 
       function triggerLanePress(lane) {
         const nowPerf = performance.now();
-        const otherLane = lane === 0 ? 1 : 0;
-        const otherHeld = otherLane === 0 ? leftHolding : rightHolding;
-        const nearSimultaneous = otherHeld || (nowPerf - lastLanePressMs[otherLane] <= CHORD_PAIR_WINDOW_MS);
+        const other = lane === 0 ? 1 : 0;
+        const otherHeld = other === 0 ? leftHolding : rightHolding;
+        const otherPending = pendingPressTimer[other] !== null;
+        const nearSimultaneous = otherHeld || otherPending || (nowPerf - lastLanePressMs[other] <= CHORD_PAIR_WINDOW_MS);
 
         setLaneHoldState(lane, true);
         lastLanePressMs[lane] = nowPerf;
@@ -2148,60 +2092,57 @@
 
         if (nearSimultaneous) {
           bothFlash = 1;
-          if (judgeBothTap(nowSongMs, cfg)) {
+          if (pendingPressTimer[other]) { clearTimeout(pendingPressTimer[other]); pendingPressTimer[other] = null; }
+          if (pendingPressTimer[lane]) { clearTimeout(pendingPressTimer[lane]); pendingPressTimer[lane] = null; }
+
+          const chordSongMs = otherPending ? Math.round((pendingPressSongMs[other] + nowSongMs) * 0.5) : nowSongMs;
+          if (judgeBothTap(chordSongMs, cfg)) {
             updateHud(nowSongMs / 1000);
             return;
           }
+          const h0 = judgeSingleLane(0, chordSongMs, cfg);
+          const h1 = judgeSingleLane(1, chordSongMs, cfg);
+          if (!h0 && !h1) {
+            combo = 0; shakeMs = 90; faceMood = "miss"; faceMoodMs = 340;
+            const gL = getLaneBoxGeometry(0), gR = getLaneBoxGeometry(1);
+            popups.push({ x: (gL.centerX + gR.centerX) * 0.5, y: gL.top - 36, text: "MISS", color: "#fb7185", life: 0.8 });
+          }
+          updateHud(nowSongMs / 1000);
+          return;
         }
 
-        const hit = judgeSingleLane(lane, nowSongMs, cfg);
-        if (!hit) {
-          combo = 0;
-          shakeMs = 90;
-          faceMood = "miss";
-          faceMoodMs = 340;
-          const geo = getLaneBoxGeometry(lane);
-          popups.push({ x: geo.centerX, y: geo.top - 36, text: "MISS", color: "#fb7185", life: 0.8 });
-        }
-        updateHud(nowSongMs / 1000);
+        pendingPressSongMs[lane] = nowSongMs;
+        if (pendingPressTimer[lane]) clearTimeout(pendingPressTimer[lane]);
+        pendingPressTimer[lane] = setTimeout(() => {
+          pendingPressTimer[lane] = null;
+          finalizeSingleLanePress(lane, songMsAtPressSnapshot(lane, nowSongMs));
+        }, CHORD_BUFFER_MS);
+      }
+
+      function songMsAtPressSnapshot(lane, fallbackMs) {
+        return pendingPressSongMs[lane] || fallbackMs;
       }
 
       function drawPixelHeart(x, y, size, color) {
         ctx.fillStyle = color;
         const s = size / 5;
-        const pts = [
-          [1,0],[3,0],[0,1],[1,1],[2,1],[3,1],[4,1],
-          [0,2],[1,2],[2,2],[3,2],[4,2],
-          [1,3],[2,3],[3,3],[2,4]
-        ];
-        pts.forEach(([px, py]) => ctx.fillRect(x + (px - 2) * s, y + (py - 2) * s, Math.ceil(s), Math.ceil(s)));
+        [[1,0],[3,0],[0,1],[1,1],[2,1],[3,1],[4,1],[0,2],[1,2],[2,2],[3,2],[4,2],[1,3],[2,3],[3,3],[2,4]]
+          .forEach(([px, py]) => ctx.fillRect(x + (px - 2) * s, y + (py - 2) * s, Math.ceil(s), Math.ceil(s)));
       }
 
       function drawPic2Character(w, h, nowMs) {
         const cx = w * 0.5;
-        const isHoldingAny = leftHolding || rightHolding;
-        const bob = Math.sin(nowMs * 0.011) * (isHoldingAny ? 4 : 2);
+        const bob = Math.sin(nowMs * 0.011) * ((leftHolding || rightHolding) ? 4 : 2);
         const baseY = h - 76 + bob;
-
         const lLift = leftSwing * 24 + (leftHolding ? 16 : 0);
         const rLift = rightSwing * 24 + (rightHolding ? 16 : 0);
 
         const drawGlove = (gx, gy, mainColor, darkColor) => {
           ctx.save();
-          ctx.fillStyle = darkColor;
-          ctx.strokeStyle = "#0f172a";
-          ctx.lineWidth = 3.5;
-          ctx.beginPath();
-          ctx.roundRect(gx - 38, gy - 30, 76, 64, 18);
-          ctx.fill();
-          ctx.stroke();
-
+          ctx.fillStyle = darkColor; ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 3.5;
+          ctx.beginPath(); ctx.roundRect(gx - 38, gy - 30, 76, 64, 18); ctx.fill(); ctx.stroke();
           ctx.fillStyle = mainColor;
-          ctx.beginPath();
-          ctx.roundRect(gx - 35, gy - 33, 70, 56, 16);
-          ctx.fill();
-          ctx.stroke();
-
+          ctx.beginPath(); ctx.roundRect(gx - 35, gy - 33, 70, 56, 16); ctx.fill(); ctx.stroke();
           drawPixelHeart(gx, gy - 6, 15, "#fff1f2");
           ctx.restore();
         };
@@ -2210,18 +2151,11 @@
         drawGlove(cx + 92, baseY - 8 - rLift, "#38bdf8", "#0369a1");
 
         const hy = baseY - 38;
-        ctx.fillStyle = "#f8fafc";
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 3.5;
-        ctx.beginPath();
-        ctx.roundRect(cx - 46, hy - 34, 92, 66, 15);
-        ctx.fill();
-        ctx.stroke();
-
+        ctx.fillStyle = "#f8fafc"; ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.roundRect(cx - 46, hy - 34, 92, 66, 15); ctx.fill(); ctx.stroke();
         ctx.fillStyle = "#f472b6";
         ctx.fillRect(cx - 36, hy - 48, 17, 17); ctx.strokeRect(cx - 36, hy - 48, 17, 17);
         ctx.fillRect(cx + 19, hy - 48, 17, 17); ctx.strokeRect(cx + 19, hy - 48, 17, 17);
-
         ctx.fillStyle = "#ec4899";
         ctx.fillRect(cx - 38, hy - 12, 34, 20); ctx.strokeRect(cx - 38, hy - 12, 34, 20);
         ctx.fillRect(cx + 4, hy - 12, 34, 20); ctx.strokeRect(cx + 4, hy - 12, 34, 20);
@@ -2229,267 +2163,109 @@
 
         ctx.fillStyle = "#0f172a";
         if (faceMood === "miss") {
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.moveTo(cx - 26, hy - 8); ctx.lineTo(cx - 13, hy + 3);
-          ctx.moveTo(cx - 13, hy - 8); ctx.lineTo(cx - 26, hy + 3);
-          ctx.moveTo(cx + 13, hy - 8); ctx.lineTo(cx + 26, hy + 3);
-          ctx.moveTo(cx + 26, hy - 8); ctx.lineTo(cx + 13, hy + 3);
+          ctx.lineWidth = 3; ctx.beginPath();
+          ctx.moveTo(cx - 26, hy - 8); ctx.lineTo(cx - 13, hy + 3); ctx.moveTo(cx - 13, hy - 8); ctx.lineTo(cx - 26, hy + 3);
+          ctx.moveTo(cx + 13, hy - 8); ctx.lineTo(cx + 26, hy + 3); ctx.moveTo(cx + 26, hy - 8); ctx.lineTo(cx + 13, hy + 3);
           ctx.stroke();
         } else {
-          ctx.fillRect(cx - 25, hy - 5, 9, 6);
-          ctx.fillRect(cx + 16, hy - 5, 9, 6);
+          ctx.fillRect(cx - 25, hy - 5, 9, 6); ctx.fillRect(cx + 16, hy - 5, 9, 6);
         }
       }
 
       function drawLaneBlockNote(lane, p, noteType = "tap", isTailCap = false) {
-        const isBoth = noteType === "both";
-        const isHold = noteType === "hold";
+        const isBoth = noteType === "both", isHold = noteType === "hold";
         const pos = getLaneAtP(lane, p);
         const s = isTailCap ? Math.max(12, Math.round(pos.boxSize * 0.62)) : pos.boxSize;
-        const x = pos.centerX - s * 0.5;
-        const y = pos.y - s * 0.5;
+        const x = pos.centerX - s * 0.5, y = pos.y - s * 0.5;
         const depth = Math.max(4, Math.round(s * 0.16));
-        const topColor = isTailCap ? "#fde047" : (isBoth ? "#fde047" : (lane === 0 ? "#f472b6" : "#38bdf8"));
-        const faceColor = isTailCap ? "#ca8a04" : (isBoth ? "#b45309" : (lane === 0 ? "#be185d" : "#0369a1"));
-        const rimColor = isHold || isBoth ? "#fef08a" : (lane === 0 ? "#fbcfe8" : "#bae6fd");
+        const topColor = isTailCap || isBoth ? "#fde047" : (lane === 0 ? "#f472b6" : "#38bdf8");
+        const faceColor = isTailCap || isBoth ? "#b45309" : (lane === 0 ? "#be185d" : "#0369a1");
 
         ctx.save();
-        ctx.fillStyle = faceColor;
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = Math.max(2, s * 0.055);
-        ctx.beginPath();
-        ctx.roundRect(x, y + depth, s, s, 7);
-        ctx.fill();
-        ctx.stroke();
-
+        ctx.fillStyle = faceColor; ctx.strokeStyle = "#0f172a"; ctx.lineWidth = Math.max(2, s * 0.055);
+        ctx.beginPath(); ctx.roundRect(x, y + depth, s, s, 7); ctx.fill(); ctx.stroke();
         ctx.fillStyle = topColor;
-        ctx.beginPath();
-        ctx.roundRect(x, y, s, s, 7);
-        ctx.fill();
-        ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(x, y, s, s, 7); ctx.fill(); ctx.stroke();
 
-        ctx.fillStyle = rimColor;
-        ctx.fillRect(x + 4, y + 4, Math.max(4, s - 8), Math.max(3, s * 0.14));
-
-        if (isTailCap) {
-          ctx.fillStyle = "#0f172a";
-          ctx.beginPath();
-          ctx.arc(pos.centerX, pos.y, Math.max(3, s * 0.2), 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-          return;
-        }
-
+        if (isTailCap) { ctx.fillStyle = "#0f172a"; ctx.beginPath(); ctx.arc(pos.centerX, pos.y, Math.max(3, s * 0.2), 0, Math.PI * 2); ctx.fill(); ctx.restore(); return; }
         if (isBoth) {
-          ctx.fillStyle = "#0f172a";
-          ctx.font = `900 ${Math.max(10, Math.round(s * 0.25))}px monospace, system-ui`;
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillText("L+R", pos.centerX, pos.y);
-          ctx.restore();
-          return;
+          ctx.fillStyle = "#0f172a"; ctx.font = `900 ${Math.max(10, Math.round(s * 0.25))}px monospace, system-ui`;
+          ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("L+R", pos.centerX, pos.y); ctx.restore(); return;
         }
-
-        const aw = s * 0.28;
-        const ah = s * 0.26;
-        ctx.fillStyle = "#ffffff";
-        ctx.beginPath();
-        ctx.moveTo(pos.centerX, pos.y - ah);
-        ctx.lineTo(pos.centerX + aw, pos.y + ah * 0.15);
-        ctx.lineTo(pos.centerX + aw * 0.44, pos.y + ah * 0.15);
-        ctx.lineTo(pos.centerX + aw * 0.44, pos.y + ah);
-        ctx.lineTo(pos.centerX - aw * 0.44, pos.y + ah);
-        ctx.lineTo(pos.centerX - aw * 0.44, pos.y + ah * 0.15);
-        ctx.lineTo(pos.centerX - aw, pos.y + ah * 0.15);
-        ctx.closePath();
-        ctx.fill();
-
+        const aw = s * 0.28, ah = s * 0.26;
+        ctx.fillStyle = "#ffffff"; ctx.beginPath();
+        ctx.moveTo(pos.centerX, pos.y - ah); ctx.lineTo(pos.centerX + aw, pos.y + ah * 0.15);
+        ctx.lineTo(pos.centerX + aw * 0.44, pos.y + ah * 0.15); ctx.lineTo(pos.centerX + aw * 0.44, pos.y + ah);
+        ctx.lineTo(pos.centerX - aw * 0.44, pos.y + ah); ctx.lineTo(pos.centerX - aw * 0.44, pos.y + ah * 0.15);
+        ctx.lineTo(pos.centerX - aw, pos.y + ah * 0.15); ctx.closePath(); ctx.fill();
         if (isHold && s >= 34) {
-          ctx.fillStyle = "#0f172a";
-          ctx.fillRect(x + 5, y + s - 15, s - 10, 12);
-          ctx.fillStyle = "#fde047";
-          ctx.font = `900 ${Math.max(8, Math.round(s * 0.14))}px monospace, system-ui`;
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillText("HOLD", pos.centerX, y + s - 9);
+          ctx.fillStyle = "#0f172a"; ctx.fillRect(x + 5, y + s - 15, s - 10, 12);
+          ctx.fillStyle = "#fde047"; ctx.font = `900 ${Math.max(8, Math.round(s * 0.14))}px monospace, system-ui`;
+          ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("HOLD", pos.centerX, y + s - 9);
         }
         ctx.restore();
       }
 
       function drawHitZoneBox(lane, flash, holding) {
-        const isLeft = lane === 0;
-        const geo = getLaneBoxGeometry(lane);
-
+        const isLeft = lane === 0, geo = getLaneBoxGeometry(lane);
         ctx.save();
-        ctx.beginPath();
-        ctx.roundRect(geo.left, geo.top, geo.size, geo.size, 9);
-
-        if (holding || flash > 0) {
-          const strength = holding ? 0.45 : flash * 0.55;
-          ctx.fillStyle = isLeft
-            ? `rgba(251, 207, 232, ${0.24 + strength})`
-            : `rgba(186, 230, 253, ${0.24 + strength})`;
-        } else {
-          ctx.fillStyle = "rgba(15, 23, 42, 0.36)";
-        }
+        ctx.beginPath(); ctx.roundRect(geo.left, geo.top, geo.size, geo.size, 9);
+        ctx.fillStyle = (holding || flash > 0)
+          ? (isLeft ? `rgba(251, 207, 232, ${0.24 + (holding ? 0.45 : flash * 0.55)})` : `rgba(186, 230, 253, ${0.24 + (holding ? 0.45 : flash * 0.55)})`)
+          : "rgba(15, 23, 42, 0.36)";
         ctx.fill();
-
-        ctx.lineWidth = 6.5;
-        ctx.strokeStyle = "#0f172a";
-        ctx.stroke();
+        ctx.lineWidth = 6.5; ctx.strokeStyle = "#0f172a"; ctx.stroke();
         ctx.lineWidth = 3.8;
         ctx.strokeStyle = bothFlash > 0.2 ? "#fde047" : (isLeft ? (holding || flash > 0.2 ? "#fdf2f8" : "#ec4899") : (holding || flash > 0.2 ? "#f0f9ff" : "#38bdf8"));
-        ctx.stroke();
-        ctx.restore();
+        ctx.stroke(); ctx.restore();
       }
 
       function drawGame(nowMs) {
         const { w, h, horizonY, roadTopHalf, roadBotHalf } = getRoadMetrics();
         const nowSongMs = getCurrentSongMs(nowMs);
-
         ctx.save();
         if (shakeMs > 0) ctx.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
 
         const sky = ctx.createLinearGradient(0, 0, 0, horizonY + 26);
-        sky.addColorStop(0, "#3b244c");
-        sky.addColorStop(0.42, "#a85d79");
-        sky.addColorStop(0.78, "#eb9d75");
-        sky.addColorStop(1, "#f7d496");
-        ctx.fillStyle = sky;
-        ctx.fillRect(0, 0, w, horizonY + 26);
+        sky.addColorStop(0, "#3b244c"); sky.addColorStop(0.42, "#a85d79"); sky.addColorStop(0.78, "#eb9d75"); sky.addColorStop(1, "#f7d496");
+        ctx.fillStyle = sky; ctx.fillRect(0, 0, w, horizonY + 26);
 
-        ctx.fillStyle = "#fff1c1";
-        ctx.beginPath();
-        ctx.arc(w * 0.34, horizonY - 56, 34, 0, Math.PI * 2);
-        ctx.fill();
-
-        const towers = [
-          [0, 92, 72, "#7d5466"], [68, 118, 66, "#69485b"], [132, 82, 78, "#885c6b"],
-          [208, 124, 62, "#614458"], [268, 98, 72, "#7a5365"], [338, 130, 64, "#65475a"],
-          [400, 88, 74, "#865b6a"], [472, 106, 68, "#704d60"]
-        ];
-        towers.forEach(([bx, by, bw, col], ti) => {
-          ctx.fillStyle = col;
-          ctx.fillRect(bx, by, bw, horizonY - by + 6);
-          ctx.strokeStyle = "#1e1628";
-          ctx.lineWidth = 3;
-          ctx.strokeRect(bx, by, bw, horizonY - by + 6);
-          for (let wy = by + 10; wy < horizonY - 12; wy += 15) {
-            for (let wx = bx + 10; wx < bx + bw - 12; wx += 14) {
-              if (((wx * 3 + wy * 5 + ti * 11) % 7) > 2) {
-                ctx.fillStyle = ((wx + wy) % 3 === 0) ? "#fde68a" : "#fbbf24";
-                ctx.fillRect(wx, wy, 7, 8);
-              }
-            }
-          }
-        });
-
-        ctx.fillStyle = "#5c4954";
-        ctx.fillRect(0, horizonY - 6, w, h - horizonY + 6);
-
+        ctx.fillStyle = "#5c4954"; ctx.fillRect(0, horizonY - 6, w, h - horizonY + 6);
         ctx.fillStyle = "#9ca3af";
         ctx.beginPath();
-        ctx.moveTo(w * 0.5 - roadTopHalf, horizonY);
-        ctx.lineTo(w * 0.5 + roadTopHalf, horizonY);
-        ctx.lineTo(w * 0.5 + roadBotHalf, h);
-        ctx.lineTo(w * 0.5 - roadBotHalf, h);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.strokeStyle = "#111827";
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.moveTo(w * 0.5 - roadTopHalf, horizonY);
-        ctx.lineTo(w * 0.5 - roadBotHalf, h);
-        ctx.moveTo(w * 0.5 + roadTopHalf, horizonY);
-        ctx.lineTo(w * 0.5 + roadBotHalf, h);
-        ctx.stroke();
-
-        const scrollOffset = ((nowSongMs * 0.0022) % 1);
-        ctx.strokeStyle = "rgba(31, 41, 55, 0.45)";
-        ctx.lineWidth = 3;
-        for (let i = 0; i < 12; i++) {
-          const t = ((i + scrollOffset) / 12);
-          const p = t * t;
-          const sy = horizonY + (h - horizonY) * p;
-          const halfW = roadTopHalf + (roadBotHalf - roadTopHalf) * p;
-          ctx.beginPath();
-          ctx.moveTo(w * 0.5 - halfW, sy);
-          ctx.lineTo(w * 0.5 + halfW, sy);
-          ctx.stroke();
-        }
-
-        ctx.strokeStyle = "rgba(31, 41, 55, 0.4)";
-        ctx.beginPath();
-        ctx.moveTo(w * 0.5, horizonY);
-        ctx.lineTo(w * 0.5, h);
-        ctx.stroke();
+        ctx.moveTo(w * 0.5 - roadTopHalf, horizonY); ctx.lineTo(w * 0.5 + roadTopHalf, horizonY);
+        ctx.lineTo(w * 0.5 + roadBotHalf, h); ctx.lineTo(w * 0.5 - roadBotHalf, h);
+        ctx.closePath(); ctx.fill();
 
         drawHitZoneBox(0, leftFlash, leftHolding);
         drawHitZoneBox(1, rightFlash, rightHolding);
 
-        ctx.save();
-        ctx.fillStyle = "rgba(18, 14, 28, 0.92)";
-        ctx.strokeStyle = "#fde68a";
-        ctx.lineWidth = 3;
-        ctx.fillRect(w * 0.5 - 50, horizonY + 10, 100, 50);
-        ctx.strokeRect(w * 0.5 - 50, horizonY + 10, 100, 50);
-        ctx.textAlign = "center";
-        ctx.font = "900 22px monospace, system-ui";
-        ctx.fillStyle = "#fde68a";
-        ctx.fillText(`${combo}x`, w * 0.5, horizonY + 37);
-        ctx.font = "900 10px monospace, system-ui";
-        ctx.fillStyle = "#f8fafc";
-        ctx.fillText("COMBO", w * 0.5, horizonY + 53);
-        ctx.restore();
-
         const cfg = DIFF_CFG[selectedDiff] || DIFF_CFG.normal;
         const lookaheadMs = 1750 / cfg.speed;
-        const visible = [];
-        const tailCaps = [];
+        const visible = [], tailCaps = [];
 
         for (const n of notes) {
           if (n.missed) continue;
-          const dt = n.timeMs - nowSongMs;
-          const endDt = (n.timeMs + n.holdMs) - nowSongMs;
-
+          const dt = n.timeMs - nowSongMs, endDt = (n.timeMs + n.holdMs) - nowSongMs;
           if (n.holdMs > 0 && (!n.hit || n.holding)) {
             const pHead = Math.max(0, Math.min(HIT_P, HIT_P * (1 - dt / lookaheadMs)));
             const pTail = Math.max(0, Math.min(HIT_P, HIT_P * (1 - endDt / lookaheadMs)));
             if (pHead > 0.02 && endDt > -60) {
               const headPos = getLaneAtP(n.lane, n.holding ? HIT_P : pHead);
               const tailPos = getLaneAtP(n.lane, pTail);
-              const railW = Math.max(8, headPos.boxSize * 0.28);
-
-              ctx.save();
-              ctx.lineCap = "round";
-              ctx.strokeStyle = "#0f172a";
-              ctx.lineWidth = railW + 5;
-              ctx.beginPath();
-              ctx.moveTo(headPos.centerX, headPos.y);
-              ctx.lineTo(tailPos.centerX, tailPos.y);
-              ctx.stroke();
-
+              ctx.save(); ctx.lineCap = "round";
               ctx.strokeStyle = n.holding ? "#fde047" : (n.lane === 0 ? "#f472b6" : "#38bdf8");
-              ctx.lineWidth = railW;
-              ctx.beginPath();
-              ctx.moveTo(headPos.centerX, headPos.y);
-              ctx.lineTo(tailPos.centerX, tailPos.y);
-              ctx.stroke();
+              ctx.lineWidth = Math.max(8, headPos.boxSize * 0.28);
+              ctx.beginPath(); ctx.moveTo(headPos.centerX, headPos.y); ctx.lineTo(tailPos.centerX, tailPos.y); ctx.stroke();
               ctx.restore();
-
               if (pTail > 0.06) tailCaps.push({ lane: n.lane, p: pTail });
             }
           }
-
           if (n.hit) continue;
-          if (dt < -cfg.windowMs) {
-            n.missed = true; combo = 0; misses++;
-            faceMood = "miss"; faceMoodMs = 340;
+          if (dt < -cfg.windowMs * (n.type === "both" ? 1.35 : 1)) {
+            n.missed = true; combo = 0; misses++; faceMood = "miss"; faceMoodMs = 340;
             if (n.type === "both") {
-              const gL = getLaneBoxGeometry(0);
-              const gR = getLaneBoxGeometry(1);
+              const gL = getLaneBoxGeometry(0), gR = getLaneBoxGeometry(1);
               popups.push({ x: (gL.centerX + gR.centerX) * 0.5, y: gL.top - 18, text: "BOTH MISS", color: "#fb7185", life: 0.9 });
             } else {
               const geo = getLaneBoxGeometry(n.lane);
@@ -2498,26 +2274,16 @@
             updateHud(nowSongMs / 1000); continue;
           }
           if (dt > lookaheadMs) continue;
-          const p = Math.max(0, Math.min(1.06, HIT_P * (1 - dt / lookaheadMs)));
-          visible.push({ n, p });
+          visible.push({ n, p: Math.max(0, Math.min(1.06, HIT_P * (1 - dt / lookaheadMs))) });
         }
 
         tailCaps.sort((a, b) => a.p - b.p).forEach((tc) => drawLaneBlockNote(tc.lane, tc.p, "hold", true));
-
         visible.sort((a, b) => a.p - b.p).forEach(({ n, p }) => {
           if (n.type === "both") {
-            const pL = getLaneAtP(0, p);
-            const pR = getLaneAtP(1, p);
-            ctx.save();
-            ctx.strokeStyle = "#fde047";
-            ctx.lineWidth = Math.max(4, pL.boxSize * 0.14);
-            ctx.beginPath();
-            ctx.moveTo(pL.centerX, pL.y);
-            ctx.lineTo(pR.centerX, pR.y);
-            ctx.stroke();
-            ctx.restore();
-            drawLaneBlockNote(0, p, "both", false);
-            drawLaneBlockNote(1, p, "both", false);
+            const pL = getLaneAtP(0, p), pR = getLaneAtP(1, p);
+            ctx.save(); ctx.strokeStyle = "#fde047"; ctx.lineWidth = Math.max(4, pL.boxSize * 0.14);
+            ctx.beginPath(); ctx.moveTo(pL.centerX, pL.y); ctx.lineTo(pR.centerX, pR.y); ctx.stroke(); ctx.restore();
+            drawLaneBlockNote(0, p, "both", false); drawLaneBlockNote(1, p, "both", false);
           } else {
             drawLaneBlockNote(n.lane, p, n.type, false);
           }
@@ -2526,33 +2292,17 @@
         drawPic2Character(w, h, nowMs);
 
         for (let i = particles.length - 1; i >= 0; i--) {
-          const pt = particles[i];
-          pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.16; pt.life -= 0.04;
+          const pt = particles[i]; pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.16; pt.life -= 0.04;
           if (pt.life <= 0) { particles.splice(i, 1); continue; }
-          ctx.globalAlpha = Math.max(0, pt.life);
-          ctx.fillStyle = pt.color;
-          ctx.strokeStyle = "#0f172a";
-          ctx.lineWidth = 2;
-          ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
-          ctx.strokeRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+          ctx.globalAlpha = Math.max(0, pt.life); ctx.fillStyle = pt.color; ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
         }
-        ctx.globalAlpha = 1;
-
         for (let i = popups.length - 1; i >= 0; i--) {
-          const pop = popups[i];
-          pop.y -= 1.6; pop.life -= 0.035;
+          const pop = popups[i]; pop.y -= 1.6; pop.life -= 0.035;
           if (pop.life <= 0) { popups.splice(i, 1); continue; }
-          ctx.globalAlpha = Math.max(0, pop.life);
-          ctx.font = "900 20px monospace, system-ui";
-          ctx.textAlign = "center";
-          ctx.strokeStyle = "#0f172a";
-          ctx.lineWidth = 5;
-          ctx.strokeText(pop.text, pop.x, pop.y);
-          ctx.fillStyle = pop.color;
-          ctx.fillText(pop.text, pop.x, pop.y);
+          ctx.globalAlpha = Math.max(0, pop.life); ctx.font = "900 20px monospace, system-ui"; ctx.textAlign = "center";
+          ctx.fillStyle = pop.color; ctx.fillText(pop.text, pop.x, pop.y);
         }
-        ctx.globalAlpha = 1;
-        ctx.restore();
+        ctx.globalAlpha = 1; ctx.restore();
       }
 
       async function saveGameScore(finalScore, finalMaxCombo = maxCombo) {
@@ -2560,161 +2310,81 @@
         if (!playerName) return;
         try {
           await fetch("/api/score/end", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "same-origin",
-            body: JSON.stringify({
-              playerName,
-              score: finalScore,
-              maxCombo: Math.max(0, Math.floor(Number(finalMaxCombo) || 0)),
-              isFinal: true
-            })
+            method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
+            body: JSON.stringify({ playerName, score: finalScore, maxCombo: Math.max(0, Math.floor(Number(finalMaxCombo) || 0)), isFinal: true })
           });
         } catch {}
       }
 
-      function hideCountdown() {
-        countdownToken++;
-        countdownEl.classList.remove("show");
-      }
+      function hideCountdown() { countdownToken++; countdownEl.classList.remove("show"); }
 
       function exitToMenu() {
-        hideCountdown();
+        hideCountdown(); clearPendingPressTimers();
         document.body.classList.remove("game-playing");
-        state = "menu";
-        inGameSession = false;
-        leftHolding = false; rightHolding = false;
-        activePadPointer = [null, null];
-        activeHoldNote = [null, null];
-        padLeft.classList.remove("is-down");
-        padRight.classList.remove("is-down");
-        cancelAnimationFrame(rafId);
-        syncAudioRouting();
-        vinyl.classList.remove("spin");
-        pauseBtn.disabled = true;
-        pauseBtn.textContent = "Pause";
-        overlay.classList.remove("hidden");
-        statusLine.textContent = "Tap · Hold · Tap Left+Right together for Both (A+D or ←+→)";
+        state = "menu"; inGameSession = false;
+        leftHolding = false; rightHolding = false; activePadPointer = [null, null]; activeHoldNote = [null, null];
+        padLeft.classList.remove("is-down"); padRight.classList.remove("is-down");
+        cancelAnimationFrame(rafId); syncAudioRouting(); vinyl.classList.remove("spin");
+        pauseBtn.disabled = true; pauseBtn.textContent = "Pause"; overlay.classList.remove("hidden");
         drawGame(performance.now());
       }
 
       function finishGame() {
-        hideCountdown();
+        hideCountdown(); clearPendingPressTimers();
         document.body.classList.remove("game-playing");
-        state = "gameover";
-        inGameSession = false;
-        leftHolding = false; rightHolding = false;
-        activePadPointer = [null, null];
-        activeHoldNote = [null, null];
-        padLeft.classList.remove("is-down");
-        padRight.classList.remove("is-down");
-        cancelAnimationFrame(rafId);
-        syncAudioRouting();
-        vinyl.classList.remove("spin");
-        pauseBtn.disabled = true;
-        const total = hits + misses;
-        const acc = total > 0 ? Math.round((hits / total) * 100) : 100;
+        state = "gameover"; inGameSession = false;
+        leftHolding = false; rightHolding = false; activePadPointer = [null, null]; activeHoldNote = [null, null];
+        padLeft.classList.remove("is-down"); padRight.classList.remove("is-down");
+        cancelAnimationFrame(rafId); syncAudioRouting(); vinyl.classList.remove("spin"); pauseBtn.disabled = true;
+        const total = hits + misses, acc = total > 0 ? Math.round((hits / total) * 100) : 100;
         saveGameScore(score, maxCombo);
         resultSummary.style.display = "block";
         resultSummary.textContent = `Finished! Score ${score.toLocaleString("en-US")} · Acc ${acc}% · Max Combo ${maxCombo}x`;
-        startBtn.textContent = "Play Again";
-        overlay.classList.remove("hidden");
-        statusLine.textContent = "Full song complete";
+        startBtn.textContent = "Play Again"; overlay.classList.remove("hidden");
         if (currentBoardType === "game") loadLeaderboard(currentLbRange, "game");
       }
 
       function gameLoop(nowMs) {
         if (!lastFrameMs) lastFrameMs = nowMs;
-        const dtMs = Math.min(50, nowMs - lastFrameMs);
-        lastFrameMs = nowMs;
-
+        const dtMs = Math.min(50, nowMs - lastFrameMs); lastFrameMs = nowMs;
         if (state === "playing") {
-          leftFlash = Math.max(0, leftFlash - dtMs / 140);
-          rightFlash = Math.max(0, rightFlash - dtMs / 140);
-          bothFlash = Math.max(0, bothFlash - dtMs / 180);
-          leftSwing = Math.max(0, leftSwing - dtMs / 210);
-          rightSwing = Math.max(0, rightSwing - dtMs / 210);
-          shakeMs = Math.max(0, shakeMs - dtMs);
+          leftFlash = Math.max(0, leftFlash - dtMs / 140); rightFlash = Math.max(0, rightFlash - dtMs / 140);
+          bothFlash = Math.max(0, bothFlash - dtMs / 180); leftSwing = Math.max(0, leftSwing - dtMs / 210);
+          rightSwing = Math.max(0, rightSwing - dtMs / 210); shakeMs = Math.max(0, shakeMs - dtMs);
           if (faceMoodMs > 0) { faceMoodMs -= dtMs; if (faceMoodMs <= 0) faceMood = "idle"; }
 
-          const nowSongMs = getCurrentSongMs(nowMs);
-          const elapsedSec = nowSongMs / 1000;
-          const cfg = DIFF_CFG[selectedDiff] || DIFF_CFG.normal;
-
+          const nowSongMs = getCurrentSongMs(nowMs), cfg = DIFF_CFG[selectedDiff] || DIFF_CFG.normal;
           for (let lane = 0; lane < 2; lane++) {
-            const hn = activeHoldNote[lane];
-            const isDown = lane === 0 ? leftHolding : rightHolding;
+            const hn = activeHoldNote[lane], isDown = lane === 0 ? leftHolding : rightHolding;
             if (hn && hn.holding) {
-              const endMs = hn.timeMs + hn.holdMs;
-              const geo = getLaneBoxGeometry(lane);
               if (isDown) {
                 holdScoreAccumMs[lane] += dtMs;
-                if (holdScoreAccumMs[lane] >= 120) {
-                  holdScoreAccumMs[lane] -= 120;
-                  score += Math.round(25 * cfg.mult);
-                  spawnParticles(geo.centerX, geo.centerY, lane === 0 ? "#f472b6" : "#38bdf8", 2);
+                if (holdScoreAccumMs[lane] >= 120) { holdScoreAccumMs[lane] -= 120; score += Math.round(25 * cfg.mult); }
+                if (nowSongMs >= hn.timeMs + hn.holdMs) {
+                  hn.holding = false; hn.holdCompleted = true; activeHoldNote[lane] = null;
+                  combo++; maxCombo = Math.max(maxCombo, combo); score += Math.round(180 * cfg.mult);
                 }
-                if (nowSongMs >= endMs) {
-                  hn.holding = false;
-                  hn.holdCompleted = true;
-                  activeHoldNote[lane] = null;
-                  combo++;
-                  maxCombo = Math.max(maxCombo, combo);
-                  score += Math.round(180 * cfg.mult);
-                  popups.push({ x: geo.centerX, y: geo.top - 18, text: "HOLD CLEAR!", color: "#4ade80", life: 1 });
-                }
-              } else {
-                hn.holding = false;
-                activeHoldNote[lane] = null;
-                combo = 0;
-                misses++;
-                faceMood = "miss"; faceMoodMs = 340;
-              }
+              } else { hn.holding = false; activeHoldNote[lane] = null; combo = 0; misses++; }
             }
           }
-
-          waveSpans.forEach((sp, i) => {
-            const amp = 22 + Math.abs(Math.sin(elapsedSec * 7.5 + i * 0.52)) * 74;
-            sp.style.height = `${Math.round(amp)}%`;
-          });
-          updateHud(elapsedSec);
-          if (elapsedSec >= durationSec || (gameAudio.ended && gameAudio.src)) { finishGame(); return; }
+          waveSpans.forEach((sp, i) => { sp.style.height = `${Math.round(22 + Math.abs(Math.sin(nowSongMs * 0.0075 + i * 0.52)) * 74)}%`; });
+          updateHud(nowSongMs / 1000);
+          if (nowSongMs / 1000 >= durationSec || (gameAudio.ended && gameAudio.src)) { finishGame(); return; }
         }
-
         drawGame(nowMs);
         if (state === "countdown" || state === "playing" || state === "paused") rafId = requestAnimationFrame(gameLoop);
       }
 
       function runCountdown321(token) {
         return new Promise((resolve) => {
-          const steps = ["3", "2", "1"];
-          let idx = 0;
+          const steps = ["3", "2", "1"]; let idx = 0;
           countdownEl.classList.add("show");
           const showStep = () => {
-            if (token !== countdownToken || state !== "countdown") {
-              countdownEl.classList.remove("show");
-              resolve(false);
-              return;
-            }
-            countdownNumEl.textContent = steps[idx];
-            countdownNumEl.style.animation = "none";
-            void countdownNumEl.offsetWidth;
-            countdownNumEl.style.animation = "";
+            if (token !== countdownToken || state !== "countdown") { countdownEl.classList.remove("show"); resolve(false); return; }
+            countdownNumEl.textContent = steps[idx++];
+            countdownNumEl.style.animation = "none"; void countdownNumEl.offsetWidth; countdownNumEl.style.animation = "";
             playPopSound(480 + idx * 110);
-            idx++;
-            if (idx < steps.length) {
-              setTimeout(showStep, 680);
-            } else {
-              setTimeout(() => {
-                if (token !== countdownToken || state !== "countdown") {
-                  countdownEl.classList.remove("show");
-                  resolve(false);
-                  return;
-                }
-                countdownEl.classList.remove("show");
-                resolve(true);
-              }, 680);
-            }
+            setTimeout(idx < steps.length ? showStep : () => { countdownEl.classList.remove("show"); resolve(token === countdownToken && state === "countdown"); }, 680);
           };
           showStep();
         });
@@ -2723,131 +2393,64 @@
       async function startGame() {
         if (!canRunAction()) return;
         const track = playlist.find((t) => t.id === selectedTrackId) || playlist[0];
-        if (!track || !track.url) {
-          showTopLoader("Load a song from gamemusic or local file first", "error", 2000);
-          return;
-        }
-        const token = ++countdownToken;
-        state = "loading";
-        startBtn.disabled = true;
-        resultSummary.style.display = "none";
-        loadBar.style.width = "35%";
-        statusLine.textContent = `Analyzing beats: ${track.title}...`;
-        trackTag.textContent = track.title.toUpperCase().slice(0, 20);
+        if (!track || !track.url) { showTopLoader("Load a song from gamemusic or local file first", "error", 2000); return; }
+        const token = ++countdownToken; state = "loading"; startBtn.disabled = true; resultSummary.style.display = "none";
+        loadBar.style.width = "35%"; statusLine.textContent = `Analyzing beats: ${track.title}...`;
+        score = 0; combo = 0; maxCombo = 0; hits = 0; misses = 0; shakeMs = 0; popups = []; particles = [];
+        activeHoldNote = [null, null]; holdScoreAccumMs = [0, 0]; clearPendingPressTimers();
 
-        score = 0; combo = 0; maxCombo = 0; hits = 0; misses = 0; shakeMs = 0;
-        popups = []; particles = [];
-        activeHoldNote = [null, null]; holdScoreAccumMs = [0, 0];
-        faceMood = "idle"; faceMoodMs = 0;
-
-        if (!bgm.paused) bgm.pause();
-        bgm.muted = true;
-        inGameSession = false;
-        gameAudio.pause();
-        gameAudio.src = track.url;
-        gameAudio.currentTime = 0;
+        if (!bgm.paused) bgm.pause(); bgm.muted = true; inGameSession = false;
+        gameAudio.pause(); gameAudio.src = track.url; gameAudio.currentTime = 0;
 
         const analyzed = await analyzeAudioFile(track.url, selectedDiff, track.url || track.title);
         if (token !== countdownToken) return;
-        durationSec = analyzed.duration;
-        notes = analyzed.notes;
-        loadBar.style.width = "100%";
-
-        updateHud(0);
-        overlay.classList.add("hidden");
-        document.body.classList.add("game-playing");
-        pauseBtn.disabled = true;
-        pauseBtn.textContent = "Pause";
-        state = "countdown";
-        statusLine.textContent = `Get ready · ${track.title}`;
-        cancelAnimationFrame(rafId);
-        rafId = requestAnimationFrame(gameLoop);
+        durationSec = analyzed.duration; notes = analyzed.notes; loadBar.style.width = "100%";
+        updateHud(0); overlay.classList.add("hidden"); document.body.classList.add("game-playing");
+        pauseBtn.disabled = true; state = "countdown"; cancelAnimationFrame(rafId); rafId = requestAnimationFrame(gameLoop);
 
         const ok = await runCountdown321(token);
         if (!ok || token !== countdownToken) { startBtn.disabled = false; return; }
 
-        inGameSession = true;
-        syncAudioRouting();
-        vinyl.classList.add("spin");
-        pauseBtn.disabled = false;
-        startBtn.disabled = false;
-        state = "playing";
-        const nowPerf = performance.now();
-        songClockBaseMs = nowPerf;
-        audioAnchorSec = 0;
-        audioAnchorPerfMs = nowPerf;
-        lastFrameMs = nowPerf;
+        inGameSession = true; syncAudioRouting(); vinyl.classList.add("spin");
+        pauseBtn.disabled = false; startBtn.disabled = false; state = "playing";
+        const nowPerf = performance.now(); songClockBaseMs = nowPerf; lastFrameMs = nowPerf;
         statusLine.textContent = `${track.title} · ${selectedDiff.toUpperCase()} (${formatClock(durationSec)})`;
       }
 
       startBtn.addEventListener("click", () => { unlockPopCtx(); startGame(); });
-
       pauseBtn.addEventListener("click", () => {
         if (!canRunAction()) return;
         if (state === "playing") {
-          pausedAudioSec = getCurrentSongMs(performance.now()) / 1000;
-          state = "paused";
-          inGameSession = false;
-          syncAudioRouting();
-          vinyl.classList.remove("spin");
-          pauseBtn.textContent = "Resume";
-          statusLine.textContent = "Paused";
+          pausedAudioSec = getCurrentSongMs(performance.now()) / 1000; state = "paused"; inGameSession = false;
+          clearPendingPressTimers(); syncAudioRouting(); vinyl.classList.remove("spin"); pauseBtn.textContent = "Resume";
         } else if (state === "paused") {
-          state = "playing";
-          inGameSession = true;
-          if (gameAudio.src && Number.isFinite(pausedAudioSec)) gameAudio.currentTime = pausedAudioSec;
-          const nowPerf = performance.now();
-          songClockBaseMs = nowPerf - pausedAudioSec * 1000;
-          audioAnchorSec = pausedAudioSec;
-          audioAnchorPerfMs = nowPerf;
-          syncAudioRouting();
-          vinyl.classList.add("spin");
-          pauseBtn.textContent = "Pause";
-          lastFrameMs = nowPerf;
-          rafId = requestAnimationFrame(gameLoop);
+          state = "playing"; inGameSession = true;
+          if (gameAudio.src && Number.isFinite(pausedAudioSec)) gameAudio.currentTime = Math.max(0, pausedAudioSec - audioOffsetMs / 1000);
+          songClockBaseMs = performance.now() - pausedAudioSec * 1000;
+          syncAudioRouting(); vinyl.classList.add("spin"); pauseBtn.textContent = "Pause"; lastFrameMs = performance.now(); rafId = requestAnimationFrame(gameLoop);
         }
       });
 
       function bindHoldPad(el, lane) {
-        el.addEventListener("pointerdown", (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          activePadPointer[lane] = e.pointerId;
-          try { el.setPointerCapture(e.pointerId); } catch {}
-          triggerLanePress(lane);
-        });
-        const releasePad = (e) => {
-          if (activePadPointer[lane] !== null && e.pointerId !== activePadPointer[lane]) return;
-          setLaneHoldState(lane, false);
-        };
-        el.addEventListener("pointerup", releasePad);
-        el.addEventListener("pointercancel", releasePad);
-        el.addEventListener("lostpointercapture", () => setLaneHoldState(lane, false));
+        el.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); activePadPointer[lane] = e.pointerId; try { el.setPointerCapture(e.pointerId); } catch {} triggerLanePress(lane); });
+        const releasePad = (e) => { if (activePadPointer[lane] !== null && e.pointerId !== activePadPointer[lane]) return; setLaneHoldState(lane, false); };
+        el.addEventListener("pointerup", releasePad); el.addEventListener("pointercancel", releasePad); el.addEventListener("lostpointercapture", () => setLaneHoldState(lane, false));
         el.addEventListener("contextmenu", (e) => e.preventDefault());
       }
-      bindHoldPad(padLeft, 0);
-      bindHoldPad(padRight, 1);
+      bindHoldPad(padLeft, 0); bindHoldPad(padRight, 1);
 
       canvas.addEventListener("pointerdown", (e) => {
         const rect = canvas.getBoundingClientRect();
         const lane = (e.clientX - rect.left) / rect.width < 0.5 ? 0 : 1;
-        activePadPointer[lane] = e.pointerId;
-        try { canvas.setPointerCapture(e.pointerId); } catch {}
-        triggerLanePress(lane);
+        activePadPointer[lane] = e.pointerId; try { canvas.setPointerCapture(e.pointerId); } catch {} triggerLanePress(lane);
       });
-      const releaseCanvas = (e) => {
-        for (let lane = 0; lane < 2; lane++) {
-          if (activePadPointer[lane] === e.pointerId) setLaneHoldState(lane, false);
-        }
-      };
-      canvas.addEventListener("pointerup", releaseCanvas);
-      canvas.addEventListener("pointercancel", releaseCanvas);
+      const releaseCanvas = (e) => { for (let lane = 0; lane < 2; lane++) if (activePadPointer[lane] === e.pointerId) setLaneHoldState(lane, false); };
+      canvas.addEventListener("pointerup", releaseCanvas); canvas.addEventListener("pointercancel", releaseCanvas);
 
       window.addEventListener("keydown", (e) => {
         if (activeTabName !== "game") return;
         if (e.key === "Escape") { setDotsOpen(false); if (state === "playing" || state === "paused" || state === "countdown") exitToMenu(); return; }
-        if (e.repeat) return;
-        if (state !== "playing") return;
+        if (e.repeat || state !== "playing") return;
         const k = e.key.toLowerCase();
         if (e.key === "ArrowLeft" || k === "a") triggerLanePress(0);
         else if (e.key === "ArrowRight" || k === "d") triggerLanePress(1);
@@ -2860,16 +2463,11 @@
         else if (e.key === "ArrowRight" || k === "d") setLaneHoldState(1, false);
       });
 
-      window.addEventListener("blur", () => {
-        setLaneHoldState(0, false);
-        setLaneHoldState(1, false);
-      });
-
+      window.addEventListener("blur", () => { clearPendingPressTimers(); setLaneHoldState(0, false); setLaneHoldState(1, false); });
       window.addEventListener("reachdawg:gamepause", () => { if (state === "playing" || state === "paused" || state === "countdown") exitToMenu(); });
       window.addEventListener("reachdawg:gameenter", () => { applyGameZoom(); drawGame(performance.now()); });
 
-      applyGameZoom();
-      drawGame(performance.now());
+      applyGameZoom(); drawGame(performance.now());
     })();
 
     // Discord tab live poller
@@ -3263,3 +2861,4 @@
   </script>
 </body>
 </html>
+
