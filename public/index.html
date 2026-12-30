@@ -388,6 +388,7 @@
     .game-stage-wrap {
       position: relative; border-radius: 14px; overflow: hidden;
       border: 2px solid rgba(255, 255, 255, 0.22); background: #0a0d14;
+      touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
     }
     .game-viewport {
       position: relative;
@@ -396,7 +397,7 @@
       transition: transform 150ms ease-out;
       will-change: transform;
     }
-    .game-canvas { display: block; width: 100%; height: 420px; touch-action: none; user-select: none; }
+    .game-canvas { display: block; width: 100%; height: 420px; touch-action: none; user-select: none; -webkit-user-select: none; }
 
     .game-waveform-bar {
       position: absolute; top: 8px; left: 8px; right: 8px; z-index: 4;
@@ -418,12 +419,13 @@
     .game-inside-pads {
       position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 5;
       display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
-      pointer-events: auto;
+      pointer-events: auto; touch-action: none;
     }
     .pad-btn {
       min-height: 58px; border-radius: 6px; border: 2px solid #f8fafc; cursor: pointer;
       display: flex; align-items: center; justify-content: center; gap: 8px;
       font-weight: 900; letter-spacing: 0.08em; touch-action: none; user-select: none;
+      -webkit-user-select: none; -webkit-touch-callout: none;
       transition: transform 0.06s ease, filter 0.08s ease;
       box-shadow: 0 4px 0 rgba(0, 0, 0, 0.65);
     }
@@ -1043,7 +1045,7 @@
 
     document.addEventListener("pointerdown", (e) => {
       const target = e.target.closest("button, a, input, .link-card, .tab-btn, .preset, .avatar-btn, .audio-fab, .fx-btn");
-      if (!target) return;
+      if (!target || target.classList.contains("pad-btn")) return;
       pulseTouchTarget(target);
       if (target.id === "genBtn" && !target.disabled) showTopLoader("Generating KHQR...", "loading", 0);
       else if (target.id === "downloadQrBtn") showTopLoader("Saving KHQR...", "loading", 0);
@@ -1665,6 +1667,7 @@
       let leftFlash = 0, rightFlash = 0;
       let leftSwing = 0, rightSwing = 0;
       let leftHolding = false, rightHolding = false;
+      let activePadPointer = [null, null];
       let activeHoldNote = [null, null];
       let faceMood = "idle"; // idle | hype | hold | miss
       let faceMoodMs = 0;
@@ -1775,6 +1778,37 @@
         }
       }
 
+      function getRoadMetrics() {
+        const w = canvas.width;
+        const h = canvas.height;
+        const horizonY = 122;
+        const targetY = h - 158;
+        const roadTopHalf = w * 0.095;
+        const roadBotHalf = w * 0.48;
+        return { w, h, horizonY, targetY, roadTopHalf, roadBotHalf };
+      }
+
+      function getLaneBoxGeometry(lane) {
+        const { horizonY, targetY, roadTopHalf, roadBotHalf, w } = getRoadMetrics();
+        const isLeft = lane === 0;
+        const pTop = 0.64;
+        const pBot = 0.90;
+        const yTop = horizonY + (targetY - horizonY) * (pTop * pTop);
+        const yBot = horizonY + (targetY - horizonY) * (pBot * pBot);
+        const halfTop = roadTopHalf + (roadBotHalf - roadTopHalf) * pTop;
+        const halfBot = roadTopHalf + (roadBotHalf - roadTopHalf) * pBot;
+        const centerGapTop = 8;
+        const centerGapBot = 24;
+
+        const topLeft = isLeft ? (w * 0.5 - halfTop) : (w * 0.5 + centerGapTop);
+        const topRight = isLeft ? (w * 0.5 - centerGapTop) : (w * 0.5 + halfTop);
+        const botLeft = isLeft ? (w * 0.5 - halfBot) : (w * 0.5 + centerGapBot);
+        const botRight = isLeft ? (w * 0.5 - centerGapBot) : (w * 0.5 + halfBot);
+        const centerX = ((topLeft + topRight + botLeft + botRight) * 0.25);
+        const centerY = (yTop + yBot) * 0.5;
+        return { topLeft, topRight, botLeft, botRight, yTop, yBot, centerX, centerY };
+      }
+
       function setLaneHoldState(lane, isDown) {
         if (lane === 0) {
           leftHolding = isDown;
@@ -1783,17 +1817,19 @@
           rightHolding = isDown;
           padRight.classList.toggle("is-down", isDown);
         }
+        if (!isDown) activePadPointer[lane] = null;
         if (!isDown && activeHoldNote[lane]) {
           const hn = activeHoldNote[lane];
           const nowSongMs = getCurrentSongMs(performance.now());
           const endMs = hn.timeMs + hn.holdMs;
-          if (!hn.holdCompleted && nowSongMs < endMs - 180) {
+          if (!hn.holdCompleted && nowSongMs < endMs - 160) {
             hn.holding = false;
             combo = 0;
             misses++;
             faceMood = "miss";
             faceMoodMs = 360;
-            popups.push({ x: lane === 0 ? canvas.width * 0.24 : canvas.width * 0.76, y: canvas.height - 170, text: "HOLD DROP", color: "#fb7185", life: 0.9 });
+            const geo = getLaneBoxGeometry(lane);
+            popups.push({ x: geo.centerX, y: geo.yTop - 16, text: "HOLD DROP", color: "#fb7185", life: 0.9 });
             updateHud(nowSongMs / 1000);
           }
           activeHoldNote[lane] = null;
@@ -1815,8 +1851,9 @@
           if (diff <= cfg.windowMs && diff < bestDiff) { bestDiff = diff; bestNote = n; }
         }
 
-        const hitX = lane === 0 ? canvas.width * 0.24 : canvas.width * 0.76;
-        const hitY = canvas.height - 150;
+        const geo = getLaneBoxGeometry(lane);
+        const hitX = geo.centerX;
+        const hitY = geo.centerY;
 
         if (bestNote) {
           bestNote.hit = true;
@@ -1826,7 +1863,7 @@
           hits++;
           score += Math.round((isPerfect ? 120 : 80) * (1 + Math.min(3, Math.floor(combo / 10) * 0.25)) * cfg.mult);
           spawnParticles(hitX, hitY, lane === 0 ? "#f472b6" : "#38bdf8", isPerfect ? 20 : 14);
-          popups.push({ x: hitX, y: hitY - 28, text: isPerfect ? "PERFECT!" : "GOOD!", color: isPerfect ? "#fde047" : "#f8fafc", life: 1 });
+          popups.push({ x: hitX, y: hitY - 26, text: isPerfect ? "PERFECT!" : "GOOD!", color: isPerfect ? "#fde047" : "#f8fafc", life: 1 });
           faceMood = "hype";
           faceMoodMs = 340;
           playPopSound(isPerfect ? 840 : 660);
@@ -1843,32 +1880,56 @@
           shakeMs = 90;
           faceMood = "miss";
           faceMoodMs = 320;
-          popups.push({ x: hitX, y: hitY - 28, text: "MISS", color: "#fb7185", life: 0.8 });
+          popups.push({ x: hitX, y: hitY - 26, text: "MISS", color: "#fb7185", life: 0.8 });
         }
         updateHud(nowSongMs / 1000);
       }
 
-      // Character with animated face expressions + smooth saber trails
+      // Character with middle-part hair, blue shirt, dark pants, face expressions & saber trails
       function drawCharacterWithLightsabers(cx, cy, targetY, nowMs) {
         const w = canvas.width;
-        const leftBoxX = w * 0.24;
-        const rightBoxX = w * 0.76;
+        const leftGeo = getLaneBoxGeometry(0);
+        const rightGeo = getLaneBoxGeometry(1);
+        const leftBoxX = leftGeo.centerX;
+        const rightBoxX = rightGeo.centerX;
         const isHoldingAny = leftHolding || rightHolding;
-        const bob = Math.sin(nowMs * 0.012) * (isHoldingAny ? 3.5 : 1.8);
+        const bob = Math.sin(nowMs * 0.012) * (isHoldingAny ? 3.2 : 1.6);
 
-        // Character torso + head
+        // Dark pants / legs
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(cx - 16, cy + 12 + bob, 13, 24);
+        ctx.fillRect(cx + 3, cy + 12 + bob, 13, 24);
+
+        // Blue shirt torso
+        ctx.fillStyle = "#2563eb";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 2;
+        ctx.fillRect(cx - 21, cy - 14 + bob, 42, 28);
+        ctx.strokeRect(cx - 21, cy - 14 + bob, 42, 28);
+
+        // Head
+        ctx.fillStyle = "#f8d5bd";
+        ctx.fillRect(cx - 17, cy - 44 + bob, 34, 30);
+        ctx.strokeRect(cx - 17, cy - 44 + bob, 34, 30);
+
+        // Middle-part hair
         ctx.fillStyle = "#1e293b";
-        ctx.fillRect(cx - 22, cy - 12 + bob, 44, 36);
-        ctx.fillStyle = "#f8fafc";
-        ctx.fillRect(cx - 17, cy - 42 + bob, 34, 30);
+        ctx.beginPath();
+        ctx.moveTo(cx - 19, cy - 30 + bob);
+        ctx.quadraticCurveTo(cx - 18, cy - 52 + bob, cx, cy - 50 + bob);
+        ctx.quadraticCurveTo(cx + 18, cy - 52 + bob, cx + 19, cy - 30 + bob);
+        ctx.lineTo(cx + 13, cy - 34 + bob);
+        ctx.quadraticCurveTo(cx + 4, cy - 44 + bob, cx, cy - 38 + bob);
+        ctx.quadraticCurveTo(cx - 4, cy - 44 + bob, cx - 13, cy - 34 + bob);
+        ctx.closePath();
+        ctx.fill();
 
         // Animated Face Expressions
         const hy = cy - 27 + bob;
         ctx.fillStyle = "#0f172a";
         if (faceMood === "miss") {
-          // X / stunned eyes + wavy mouth
           ctx.strokeStyle = "#ef4444";
-          ctx.lineWidth = 2.5;
+          ctx.lineWidth = 2.4;
           ctx.beginPath();
           ctx.moveTo(cx - 12, hy - 5); ctx.lineTo(cx - 5, hy + 2);
           ctx.moveTo(cx - 5, hy - 5); ctx.lineTo(cx - 12, hy + 2);
@@ -1876,31 +1937,28 @@
           ctx.moveTo(cx + 12, hy - 5); ctx.lineTo(cx + 5, hy + 2);
           ctx.stroke();
           ctx.beginPath();
-          ctx.arc(cx, hy + 10, 4.5, Math.PI, 0);
+          ctx.arc(cx, hy + 9, 4.2, Math.PI, 0);
           ctx.stroke();
         } else if (isHoldingAny || faceMood === "hold") {
-          // Focused locked-in eyes + glowing mouth
           ctx.fillStyle = "#ec4899";
           ctx.fillRect(cx - 12, hy - 4, 7, 4);
           ctx.fillStyle = "#38bdf8";
           ctx.fillRect(cx + 5, hy - 4, 7, 4);
           ctx.fillStyle = "#fde047";
-          ctx.fillRect(cx - 5, hy + 5, 10, 5);
+          ctx.fillRect(cx - 5, hy + 5, 10, 4);
         } else if (faceMood === "hype") {
-          // Happy ^ ^ eyes + open cheer mouth
           ctx.strokeStyle = "#0f172a";
-          ctx.lineWidth = 2.5;
+          ctx.lineWidth = 2.4;
           ctx.beginPath();
-          ctx.arc(cx - 8, hy - 1, 3.5, Math.PI, 0);
-          ctx.arc(cx + 8, hy - 1, 3.5, Math.PI, 0);
+          ctx.arc(cx - 8, hy - 1, 3.4, Math.PI, 0);
+          ctx.arc(cx + 8, hy - 1, 3.4, Math.PI, 0);
           ctx.stroke();
           ctx.fillStyle = "#f472b6";
-          ctx.fillRect(cx - 4, hy + 5, 8, 6);
+          ctx.fillRect(cx - 4, hy + 5, 8, 5);
         } else {
-          // Idle eyes
-          ctx.fillRect(cx - 10, hy - 3, 5, 6);
-          ctx.fillRect(cx + 5, hy - 3, 5, 6);
-          ctx.fillRect(cx - 4, hy + 7, 8, 3);
+          ctx.fillRect(cx - 10, hy - 3, 5, 5);
+          ctx.fillRect(cx + 5, hy - 3, 5, 5);
+          ctx.fillRect(cx - 4, hy + 7, 8, 2.5);
         }
 
         // Draw ribbon trails behind sabers
@@ -1924,10 +1982,10 @@
         // Left saber
         const lHoldBoost = leftHolding ? 0.35 : 0;
         const lSlide = Math.min(1.25, leftSwing * leftSwing + lHoldBoost);
-        const lOriginX = cx - 22 + (leftBoxX - (cx - 22)) * (lSlide * 0.32);
+        const lOriginX = cx - 21 + (leftBoxX - (cx - 21)) * (lSlide * 0.32);
         const lOriginY = cy - 4 + bob + (targetY - (cy - 4)) * (lSlide * 0.45);
         const lAngle = -0.35 - lSlide * 1.15;
-        const lLen = 118 + lSlide * 42;
+        const lLen = 112 + lSlide * 38;
         const lTipX = lOriginX + Math.cos(lAngle) * -lLen;
         const lTipY = lOriginY + Math.sin(lAngle) * -lLen;
         saberTrails[0].push({ x: lTipX, y: lTipY });
@@ -1939,7 +1997,7 @@
         ctx.fillStyle = "#475569";
         ctx.fillRect(-14, -5, 18, 10);
         ctx.shadowColor = "#ec4899";
-        ctx.shadowBlur = 24 + lSlide * 16;
+        ctx.shadowBlur = 22 + lSlide * 14;
         ctx.fillStyle = "#fbcfe8";
         ctx.fillRect(-lLen, -5, lLen - 12, 10);
         ctx.restore();
@@ -1947,10 +2005,10 @@
         // Right saber
         const rHoldBoost = rightHolding ? 0.35 : 0;
         const rSlide = Math.min(1.25, rightSwing * rightSwing + rHoldBoost);
-        const rOriginX = cx + 22 + (rightBoxX - (cx + 22)) * (rSlide * 0.32);
+        const rOriginX = cx + 21 + (rightBoxX - (cx + 21)) * (rSlide * 0.32);
         const rOriginY = cy - 4 + bob + (targetY - (cy - 4)) * (rSlide * 0.45);
         const rAngle = 0.35 + rSlide * 1.15;
-        const rLen = 118 + rSlide * 42;
+        const rLen = 112 + rSlide * 38;
         const rTipX = rOriginX + Math.cos(rAngle) * rLen;
         const rTipY = rOriginY + Math.sin(rAngle) * rLen;
         saberTrails[1].push({ x: rTipX, y: rTipY });
@@ -1962,15 +2020,15 @@
         ctx.fillStyle = "#475569";
         ctx.fillRect(-4, -5, 18, 10);
         ctx.shadowColor = "#38bdf8";
-        ctx.shadowBlur = 24 + rSlide * 16;
+        ctx.shadowBlur = 22 + rSlide * 14;
         ctx.fillStyle = "#bae6fd";
         ctx.fillRect(12, -5, rLen - 12, 10);
         ctx.restore();
       }
 
-      // Smaller half-block front so the full 3D block fits cleanly
+      // Compact 3D half-block note that stays inside the lane width
       function drawHalfBlockNote(cx, cy, bw, bh, lane, isHold = false) {
-        const depth = Math.max(3, Math.round(bh * 0.38));
+        const depth = Math.max(3, Math.round(bh * 0.36));
         const topColor = lane === 0 ? "#ec4899" : "#38bdf8";
         const sideColor = lane === 0 ? "#9d174d" : "#1d4ed8";
         const borderColor = "#0f172a";
@@ -1989,8 +2047,8 @@
         ctx.fillRect(cx - bw / 2 + 2, cy - bh / 2 - depth + 2, bw - 4, Math.max(2, bh * 0.2));
 
         const ay = cy - depth;
-        const aw = bw * 0.24;
-        const ah = bh * 0.3;
+        const aw = bw * 0.22;
+        const ah = bh * 0.28;
         ctx.fillStyle = "#ffffff";
         ctx.beginPath();
         ctx.moveTo(cx, ay - ah);
@@ -2004,49 +2062,41 @@
         ctx.fill();
       }
 
-      // Bigger trapezoid hit zones for clear visibility on phone & PC
-      function drawTrapezoidZone(lane, targetY, flash, holding) {
-        const w = canvas.width;
+      // Trapezoid hit zones fitted strictly inside the perspective road
+      function drawTrapezoidZone(lane, flash, holding) {
         const isLeft = lane === 0;
-        const topLeft = isLeft ? w * 0.10 : w * 0.56;
-        const topRight = isLeft ? w * 0.44 : w * 0.90;
-        const botLeft = isLeft ? w * 0.03 : w * 0.57;
-        const botRight = isLeft ? w * 0.43 : w * 0.97;
-        const topY = targetY - 28;
-        const botY = targetY + 34;
+        const { topLeft, topRight, botLeft, botRight, yTop, yBot } = getLaneBoxGeometry(lane);
 
         ctx.save();
         ctx.beginPath();
-        ctx.moveTo(topLeft, topY);
-        ctx.lineTo(topRight, topY);
-        ctx.lineTo(botRight, botY);
-        ctx.lineTo(botLeft, botY);
+        ctx.moveTo(topLeft, yTop);
+        ctx.lineTo(topRight, yTop);
+        ctx.lineTo(botRight, yBot);
+        ctx.lineTo(botLeft, yBot);
         ctx.closePath();
 
         if (holding || flash > 0) {
-          const strength = holding ? 0.55 : flash * 0.65;
+          const strength = holding ? 0.52 : flash * 0.62;
           ctx.fillStyle = isLeft
-            ? `rgba(255, 228, 240, ${0.28 + strength})`
-            : `rgba(224, 242, 254, ${0.28 + strength})`;
+            ? `rgba(255, 228, 240, ${0.26 + strength})`
+            : `rgba(224, 242, 254, ${0.26 + strength})`;
         } else {
-          ctx.fillStyle = "rgba(15, 23, 42, 0.36)";
+          ctx.fillStyle = "rgba(15, 23, 42, 0.34)";
         }
         ctx.fill();
 
-        ctx.lineWidth = 8;
+        ctx.lineWidth = 6;
         ctx.strokeStyle = "#0f172a";
         ctx.stroke();
-        ctx.lineWidth = 4.5;
+        ctx.lineWidth = 3.5;
         ctx.strokeStyle = isLeft ? (holding || flash > 0.2 ? "#fce7f3" : "#ec4899") : (holding || flash > 0.2 ? "#e0f2fe" : "#38bdf8");
         ctx.stroke();
         ctx.restore();
       }
 
       function drawGame(nowMs) {
-        const w = canvas.width, h = canvas.height;
+        const { w, h, horizonY, targetY, roadTopHalf, roadBotHalf } = getRoadMetrics();
         const nowSongMs = getCurrentSongMs(nowMs);
-        const horizonY = 122;
-        const targetY = h - 150;
 
         ctx.save();
         if (shakeMs > 0) ctx.translate((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6);
@@ -2088,9 +2138,7 @@
         ctx.fillStyle = "#6e5c62";
         ctx.fillRect(0, horizonY, w, h - horizonY);
 
-        // 2. Wider perspective concrete slab road matching hit zones
-        const roadTopHalf = w * 0.085;
-        const roadBotHalf = w * 0.50;
+        // 2. Perspective concrete slab road matching hit zones
         ctx.fillStyle = "#9ea3ab";
         ctx.beginPath();
         ctx.moveTo(w * 0.5 - roadTopHalf, horizonY);
@@ -2129,23 +2177,24 @@
         ctx.lineTo(w * 0.5, h);
         ctx.stroke();
 
-        // 3. Trapezoid hit zones + fitted center counter
-        drawTrapezoidZone(0, targetY, leftFlash, leftHolding);
-        drawTrapezoidZone(1, targetY, rightFlash, rightHolding);
+        // 3. Trapezoid hit zones fitted strictly inside the road
+        drawTrapezoidZone(0, leftFlash, leftHolding);
+        drawTrapezoidZone(1, rightFlash, rightHolding);
 
+        // Top-center combo badge (never hidden by character)
         ctx.save();
-        ctx.fillStyle = "rgba(10, 13, 22, 0.85)";
+        ctx.fillStyle = "rgba(10, 13, 22, 0.88)";
         ctx.strokeStyle = "#fde68a";
-        ctx.lineWidth = 2.5;
-        ctx.fillRect(w * 0.5 - 36, targetY - 26, 72, 54);
-        ctx.strokeRect(w * 0.5 - 36, targetY - 26, 72, 54);
+        ctx.lineWidth = 2;
+        ctx.fillRect(w * 0.5 - 40, horizonY + 8, 80, 42);
+        ctx.strokeRect(w * 0.5 - 40, horizonY + 8, 80, 42);
         ctx.textAlign = "center";
-        ctx.font = "900 22px monospace, system-ui";
+        ctx.font = "900 18px monospace, system-ui";
         ctx.fillStyle = "#fde68a";
-        ctx.fillText(String(combo), w * 0.5, targetY - 1);
-        ctx.font = "900 9px monospace, system-ui";
+        ctx.fillText(`${combo}x`, w * 0.5, horizonY + 29);
+        ctx.font = "900 8px monospace, system-ui";
         ctx.fillStyle = "#f8fafc";
-        ctx.fillText("COMBO", w * 0.5, targetY + 17);
+        ctx.fillText("COMBO", w * 0.5, horizonY + 43);
         ctx.restore();
 
         // 4. Holdable trails + approaching 3D half-block notes
@@ -2153,31 +2202,46 @@
         const lookaheadMs = 1750 / cfg.speed;
         const visible = [];
 
-        const lanePosAt = (lane, p) => ({
-          x: w * 0.5 + (lane === 0 ? -1 : 1) * (20 + p * 136),
-          y: horizonY + (targetY - horizonY) * (p * p),
-          scale: 0.24 + p * 0.72
-        });
+        const lanePosAt = (lane, p) => {
+          const clampedP = Math.max(0, Math.min(1.08, p));
+          const y = horizonY + (targetY - horizonY) * (clampedP * clampedP);
+          const halfW = roadTopHalf + (roadBotHalf - roadTopHalf) * clampedP;
+          const gap = 6 + clampedP * 14;
+          const x = lane === 0
+            ? (w * 0.5 - gap - halfW * 0.46)
+            : (w * 0.5 + gap + halfW * 0.46);
+          const laneSpan = Math.max(20, halfW * 0.82);
+          return { x, y, scale: 0.25 + clampedP * 0.68, laneSpan };
+        };
 
         for (const n of notes) {
           if (n.missed) continue;
           const dt = n.timeMs - nowSongMs;
           const endDt = (n.timeMs + n.holdMs) - nowSongMs;
 
-          // Draw holdable ribbon trail
+          // Draw holdable ribbon trail + stop-check marker
           if (n.holdMs > 0 && (!n.hit || n.holding)) {
-            const pHead = Math.max(0, Math.min(1.12, 1 - dt / lookaheadMs));
-            const pTail = Math.max(0, Math.min(1.12, 1 - endDt / lookaheadMs));
+            const pHead = Math.max(0, Math.min(1.08, 1 - dt / lookaheadMs));
+            const pTail = Math.max(0, Math.min(1.08, 1 - endDt / lookaheadMs));
             if (pHead > 0.02 && endDt > -80) {
-              const headPos = lanePosAt(n.lane, n.holding ? 1 : pHead);
+              const headPos = lanePosAt(n.lane, n.holding ? 0.78 : pHead);
               const tailPos = lanePosAt(n.lane, pTail);
               ctx.save();
-              ctx.strokeStyle = n.lane === 0 ? "rgba(244, 114, 182, 0.78)" : "rgba(56, 189, 248, 0.78)";
-              ctx.lineWidth = Math.max(6, 18 * headPos.scale);
+              ctx.strokeStyle = n.lane === 0 ? "rgba(244, 114, 182, 0.82)" : "rgba(56, 189, 248, 0.82)";
+              ctx.lineWidth = Math.max(6, 15 * headPos.scale);
               ctx.lineCap = "round";
               ctx.beginPath();
-              ctx.moveTo(headPos.x, headPos.y - 6 * headPos.scale);
-              ctx.lineTo(tailPos.x, tailPos.y - 6 * tailPos.scale);
+              ctx.moveTo(headPos.x, headPos.y - 5 * headPos.scale);
+              ctx.lineTo(tailPos.x, tailPos.y - 5 * tailPos.scale);
+              ctx.stroke();
+
+              // Clear stop-release cap at the tail of every hold note
+              ctx.fillStyle = "#fef08a";
+              ctx.strokeStyle = "#0f172a";
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.arc(tailPos.x, tailPos.y - 5 * tailPos.scale, Math.max(5, 8 * tailPos.scale), 0, Math.PI * 2);
+              ctx.fill();
               ctx.stroke();
               ctx.restore();
             }
@@ -2187,22 +2251,24 @@
           if (dt < -cfg.windowMs) {
             n.missed = true; combo = 0; misses++;
             faceMood = "miss"; faceMoodMs = 320;
-            popups.push({ x: n.lane === 0 ? w * 0.24 : w * 0.76, y: targetY - 12, text: "MISS", color: "#fb7185", life: 0.9 });
+            const geo = getLaneBoxGeometry(n.lane);
+            popups.push({ x: geo.centerX, y: geo.yTop - 14, text: "MISS", color: "#fb7185", life: 0.9 });
             updateHud(nowSongMs / 1000); continue;
           }
           if (dt > lookaheadMs) continue;
-          const p = Math.max(0, Math.min(1.12, 1 - dt / lookaheadMs));
+          const p = Math.max(0, Math.min(1.08, 1 - dt / lookaheadMs));
           const pos = lanePosAt(n.lane, p);
-          visible.push({ n, x: pos.x, y: pos.y, scale: pos.scale });
+          visible.push({ n, x: pos.x, y: pos.y, scale: pos.scale, laneSpan: pos.laneSpan });
         }
 
         visible
           .sort((a, b) => a.y - b.y)
-          .forEach(({ n, x, y, scale }) => {
-            drawHalfBlockNote(x, y, 68 * scale, 18 * scale, n.lane, n.holdMs > 0);
+          .forEach(({ n, x, y, scale, laneSpan }) => {
+            const bw = Math.min(68 * scale, laneSpan * 0.78);
+            drawHalfBlockNote(x, y, bw, 16 * scale, n.lane, n.holdMs > 0);
           });
 
-        drawCharacterWithLightsabers(w * 0.5, h - 116, targetY, nowMs);
+        drawCharacterWithLightsabers(w * 0.5, h - 102, targetY, nowMs);
 
         // 5. Square pixel sprinkle particles
         for (let i = particles.length - 1; i >= 0; i--) {
@@ -2253,7 +2319,10 @@
         state = "menu";
         inGameSession = false;
         leftHolding = false; rightHolding = false;
+        activePadPointer = [null, null];
         activeHoldNote = [null, null];
+        padLeft.classList.remove("is-down");
+        padRight.classList.remove("is-down");
         cancelAnimationFrame(rafId);
         syncAudioRouting();
         vinyl.classList.remove("spin");
@@ -2268,7 +2337,10 @@
         state = "gameover";
         inGameSession = false;
         leftHolding = false; rightHolding = false;
+        activePadPointer = [null, null];
         activeHoldNote = [null, null];
+        padLeft.classList.remove("is-down");
+        padRight.classList.remove("is-down");
         cancelAnimationFrame(rafId);
         syncAudioRouting();
         vinyl.classList.remove("spin");
@@ -2307,12 +2379,13 @@
             const isDown = lane === 0 ? leftHolding : rightHolding;
             if (hn && hn.holding) {
               const endMs = hn.timeMs + hn.holdMs;
+              const geo = getLaneBoxGeometry(lane);
               if (isDown) {
                 holdScoreAccumMs[lane] += dtMs;
                 if (holdScoreAccumMs[lane] >= 120) {
                   holdScoreAccumMs[lane] -= 120;
                   score += Math.round(25 * cfg.mult);
-                  spawnParticles(lane === 0 ? canvas.width * 0.24 : canvas.width * 0.76, canvas.height - 150, lane === 0 ? "#f472b6" : "#38bdf8", 3);
+                  spawnParticles(geo.centerX, geo.centerY, lane === 0 ? "#f472b6" : "#38bdf8", 3);
                 }
                 if (nowSongMs >= endMs) {
                   hn.holding = false;
@@ -2321,7 +2394,7 @@
                   combo++;
                   maxCombo = Math.max(maxCombo, combo);
                   score += Math.round(180 * cfg.mult);
-                  popups.push({ x: lane === 0 ? canvas.width * 0.24 : canvas.width * 0.76, y: canvas.height - 185, text: "HOLD CLEAR!", color: "#4ade80", life: 1 });
+                  popups.push({ x: geo.centerX, y: geo.yTop - 22, text: "HOLD CLEAR!", color: "#4ade80", life: 1 });
                 }
               } else {
                 hn.holding = false;
@@ -2422,15 +2495,40 @@
         }
       });
 
-      padLeft.addEventListener("pointerdown", (e) => { e.preventDefault(); triggerLanePress(0); });
-      padRight.addEventListener("pointerdown", (e) => { e.preventDefault(); triggerLanePress(1); });
-      window.addEventListener("pointerup", () => { setLaneHoldState(0, false); setLaneHoldState(1, false); });
-      window.addEventListener("pointercancel", () => { setLaneHoldState(0, false); setLaneHoldState(1, false); });
+      function bindHoldPad(el, lane) {
+        el.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          activePadPointer[lane] = e.pointerId;
+          try { el.setPointerCapture(e.pointerId); } catch {}
+          triggerLanePress(lane);
+        });
+        const releasePad = (e) => {
+          if (activePadPointer[lane] !== null && e.pointerId !== activePadPointer[lane]) return;
+          setLaneHoldState(lane, false);
+        };
+        el.addEventListener("pointerup", releasePad);
+        el.addEventListener("pointercancel", releasePad);
+        el.addEventListener("lostpointercapture", () => setLaneHoldState(lane, false));
+        el.addEventListener("contextmenu", (e) => e.preventDefault());
+      }
+      bindHoldPad(padLeft, 0);
+      bindHoldPad(padRight, 1);
 
       canvas.addEventListener("pointerdown", (e) => {
         const rect = canvas.getBoundingClientRect();
-        triggerLanePress((e.clientX - rect.left) / rect.width < 0.5 ? 0 : 1);
+        const lane = (e.clientX - rect.left) / rect.width < 0.5 ? 0 : 1;
+        activePadPointer[lane] = e.pointerId;
+        try { canvas.setPointerCapture(e.pointerId); } catch {}
+        triggerLanePress(lane);
       });
+      const releaseCanvas = (e) => {
+        for (let lane = 0; lane < 2; lane++) {
+          if (activePadPointer[lane] === e.pointerId) setLaneHoldState(lane, false);
+        }
+      };
+      canvas.addEventListener("pointerup", releaseCanvas);
+      canvas.addEventListener("pointercancel", releaseCanvas);
 
       window.addEventListener("keydown", (e) => {
         if (activeTabName !== "game") return;
@@ -2444,6 +2542,11 @@
       window.addEventListener("keyup", (e) => {
         if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a") setLaneHoldState(0, false);
         if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") setLaneHoldState(1, false);
+      });
+
+      window.addEventListener("blur", () => {
+        setLaneHoldState(0, false);
+        setLaneHoldState(1, false);
       });
 
       window.addEventListener("reachdawg:gamepause", () => { if (state === "playing" || state === "paused") exitToMenu(); });
@@ -2576,7 +2679,7 @@
     thanksAudio.preload = "auto";
     function playThanksSound() { unlockPopCtx(); thanksAudio.currentTime = 0; thanksAudio.play().catch(() => {}); }
 
-    let currentMd5 = null, currentDonation = null, pollTimer = null, pollStartedAt = 0, countdownTimer = null, cooldownTimer = null, thanked = false, noteAutoSent = false, noteSaveTimer = null;
+    let currentMd5 = null, currentDonation = null, pollTimer = null, pollStartedAt = 0, countdownTimer = null, cooldownTimer = null, thanked = false, noteAutoSent = false, noteSaveTimer = null, bakongServiceDown = false;
     const POLL_INTERVAL_MS = 25_000, MAX_AUTO_POLL_MS = 5 * 60 * 1000, KHQR_COOLDOWN_MS = 30_000;
     const COOLDOWN_STORAGE_KEY = "reachdawg_khqr_cooldown_until", LAST_QR_STORAGE_KEY = "reachdawg_last_khqr";
 
@@ -2588,24 +2691,25 @@
     const preNoteStatus = document.getElementById("preNoteStatus");
     const khqrStatusNotice = document.getElementById("khqrStatusNotice");
 
-    function updateKhqrNotice(isNonOk = false) {
-      if (!isNonOk) {
+    function updateKhqrNotice(isNonOk = bakongServiceDown) {
+      bakongServiceDown = Boolean(isNonOk);
+      if (!bakongServiceDown) {
         khqrStatusNotice.classList.remove("show");
         khqrStatusNotice.textContent = "";
         return;
       }
-      const isAnon = Boolean(anonToggle.checked) || cleanDonorInput() === "anonymous";
+      const cleanedName = cleanDonorInput();
+      const hasName = !anonToggle.checked && Boolean(cleanedName) && cleanedName !== "anonymous";
       const hasNote = Boolean(noteInput.value.replace(/\s+/g, " ").trim());
+
       const parts = [
-        "Bakong auto-check is currently unavailable (non-OK). You can still pay through KHQR, but your name won't be added to the leaderboard."
+        "Bakong check service is unavailable right now (non-OK). You can still pay with KHQR."
       ];
-      if (!isAnon && hasNote) {
-        parts.push("Your note will also not be sent automatically.");
-      } else if (!isAnon) {
-        parts.push("Skipped anonymous notice since you're already anonymous.");
+      if (hasName) {
+        parts.push("Your name won't be added to the leaderboard.");
       }
-      if (isAnon && hasNote) {
-        parts.push("Note notice: your note will not be sent automatically.");
+      if (hasNote) {
+        parts.push("Your note won't be sent automatically.");
       }
       khqrStatusNotice.textContent = parts.join(" ");
       khqrStatusNotice.classList.add("show");
@@ -2661,11 +2765,12 @@
         } else { donorNameWarning.style.display = "none"; donorNameWarning.textContent = ""; }
       } catch { donorNameWarning.style.display = "none"; }
     }
-    donorNameInput.addEventListener("input", () => { clearTimeout(nameCheckTimer); nameCheckTimer = setTimeout(checkExistingDonorName, 250); });
-    anonToggle.addEventListener("change", () => { donorNameInput.disabled = anonToggle.checked; checkExistingDonorName(); });
+    donorNameInput.addEventListener("input", () => { clearTimeout(nameCheckTimer); nameCheckTimer = setTimeout(checkExistingDonorName, 250); if (bakongServiceDown) updateKhqrNotice(true); });
+    anonToggle.addEventListener("change", () => { donorNameInput.disabled = anonToggle.checked; checkExistingDonorName(); if (bakongServiceDown) updateKhqrNotice(true); });
 
     function stopPolling() { clearInterval(pollTimer); pollTimer = null; }
     noteInput.addEventListener("input", () => {
+      if (bakongServiceDown) updateKhqrNotice(true);
       if (noteAutoSent) return;
       const trimmed = noteInput.value.replace(/\s+/g, " ").trim();
       preNoteStatus.textContent = trimmed ? "Typing..." : "";
@@ -2730,9 +2835,9 @@
       try {
         const st = await fetch(`/api/donate/status/${encodeURIComponent(cleanMd5)}`, { cache: "no-store" });
         const info = await st.json().catch(() => ({}));
-        if (!st.ok) {
+        if (!st.ok || info.bakongOk === false || info.serviceUnavailable || st.status === 503) {
           updateKhqrNotice(true);
-          if (metaEl) metaEl.textContent = `Check failed (${st.status}) · ref ${cleanMd5.slice(0, 8)}`;
+          if (metaEl) metaEl.textContent = `Bakong unavailable (${st.status || 503}) · ref ${cleanMd5.slice(0, 8)}`;
           return;
         }
         updateKhqrNotice(false);
@@ -2835,10 +2940,10 @@
         const payload = { ...data, expiresAt: data.expiresAt || (Date.now() + 15 * 60 * 1000) };
         try { sessionStorage.setItem(LAST_QR_STORAGE_KEY, JSON.stringify(payload)); } catch {}
         renderActiveQr(payload); startGenCooldown(KHQR_COOLDOWN_MS); showTopLoader("KHQR Ready", "loaded", 1600);
+        if (data.bakongOk === false || data.serviceUnavailable) updateKhqrNotice(true);
       } catch { updateKhqrNotice(true); showTopLoader("Network error", "error", 2000); alert("Network error. Check if Railway is running."); }
       finally { if (!updateGenCooldownUi()) { btn.textContent = "Generate KHQR"; btn.disabled = false; } }
     });
   </script>
 </body>
 </html>
-
