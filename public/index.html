@@ -1499,7 +1499,7 @@
       tick();
     })();
 
-    // BEAT SLICES Engine (aligned hit-zone & hit-timing, closer 1:1 boxes, clearer hold blocks)
+    // BEAT SLICES Engine (closer lanes, strict 1-by-1 notes across Easy/Normal/Hard, hold spacing)
     (() => {
       const STORAGE_NAME_KEY = "reachdawg_rhythm_player_name";
       const ZOOM_LEVELS = [1, 1.12, 1.24];
@@ -1507,9 +1507,9 @@
       const HIT_P = 0.96;
 
       const DIFF_CFG = {
-        easy:   { speed: 0.62, stepMs: 740, windowMs: 250, mult: 1.0 },
-        normal: { speed: 0.86, stepMs: 500, windowMs: 195, mult: 1.35 },
-        hard:   { speed: 1.12, stepMs: 350, windowMs: 150, mult: 1.8 }
+        easy:   { speed: 0.76, stepMs: 780, minGapMs: 620, holdTailBufferMs: 560, windowMs: 250, mult: 1.0 },
+        normal: { speed: 1.02, stepMs: 560, minGapMs: 440, holdTailBufferMs: 460, windowMs: 195, mult: 1.35 },
+        hard:   { speed: 1.34, stepMs: 420, minGapMs: 340, holdTailBufferMs: 380, windowMs: 155, mult: 1.8 }
       };
 
       const gameStage = document.getElementById("gameStage");
@@ -1713,31 +1713,51 @@
         return nowMs - songClockBaseMs;
       }
 
+      // Strictly one-by-one notes across Easy, Normal, and Hard with hold-tail clearance
       function buildAutoBeatsFromPeaks(peaks, totalSec, diffKey) {
         const cfg = DIFF_CFG[diffKey] || DIFF_CFG.normal;
         const out = [];
         const bucketCount = peaks.length;
         const stepSec = cfg.stepMs / 1000;
         let id = 1;
-        for (let t = 1.4; t < totalSec - 1.1; t += stepSec) {
+        let nextAllowedMs = 1400;
+        let lastLane = 0;
+
+        for (let t = 1.4; t < totalSec - 1.2; t += stepSec) {
+          const timeMs = t * 1000;
+          if (timeMs < nextAllowedMs) continue;
+
           const idx = Math.min(bucketCount - 1, Math.floor((t / totalSec) * bucketCount));
           const energy = peaks[idx] || 0.4;
-          const isStrong = energy > 0.6;
-          const lane = (id % 3 === 0) ? (energy > 0.5 ? 1 : 0) : (Math.random() < 0.5 ? 0 : 1);
-          const isHold = isStrong && (id % 5 === 0) && (t + 1.5 < totalSec - 0.8);
-          const holdMs = isHold ? Math.min(1050, Math.max(550, Math.round(energy * 950))) : 0;
+          const isStrong = energy > 0.62;
+
+          // Alternate lanes more naturally on Hard while staying strictly one-by-one
+          let lane;
+          if (diffKey === "hard") {
+            lane = (id % 4 === 0) ? lastLane : (lastLane === 0 ? 1 : 0);
+          } else {
+            lane = (id % 3 === 0) ? (energy > 0.5 ? 1 : 0) : (lastLane === 0 ? 1 : 0);
+          }
+
+          const canHold = isStrong && (id % 6 === 0) && (t + 1.8 < totalSec - 0.9);
+          const holdMs = canHold ? Math.min(920, Math.max(520, Math.round(energy * 860))) : 0;
+
           out.push({
             id: id++,
             lane,
-            timeMs: t * 1000,
+            timeMs,
             holdMs,
             hit: false,
             missed: false,
             holding: false,
             holdCompleted: false
           });
-          if (diffKey === "hard" && !isHold && isStrong && t + 0.18 < totalSec - 0.8) {
-            out.push({ id: id++, lane: lane === 0 ? 1 : 0, timeMs: (t + 0.18) * 1000, holdMs: 0, hit: false, missed: false, holding: false, holdCompleted: false });
+
+          lastLane = lane;
+          if (holdMs > 0) {
+            nextAllowedMs = timeMs + holdMs + cfg.holdTailBufferMs;
+          } else {
+            nextAllowedMs = timeMs + cfg.minGapMs;
           }
         }
         return out;
@@ -1799,28 +1819,28 @@
         }
       }
 
+      // Closer lane geometry so left/right blocks are easy to read at a glance
       function getRoadMetrics() {
         const w = canvas.width;
         const h = canvas.height;
         const horizonY = 185;
         const targetY = h - 195;
-        const roadTopHalf = w * 0.068;
-        const roadBotHalf = w * 0.62;
+        const roadTopHalf = w * 0.064;
+        const roadBotHalf = w * 0.43;
         return { w, h, horizonY, targetY, roadTopHalf, roadBotHalf };
       }
 
-      // Unified perspective mapping so hit-zone box, hit timing, and incoming slabs match
       function getLaneAtP(lane, p) {
         const { w, horizonY, targetY, roadTopHalf, roadBotHalf } = getRoadMetrics();
         const clampedP = Math.max(0, Math.min(1.18, p));
         const y = horizonY + (targetY - horizonY) * (clampedP * clampedP);
         const halfW = roadTopHalf + (roadBotHalf - roadTopHalf) * clampedP;
-        const centerGap = 6 + clampedP * 14;
+        const centerGap = 4 + clampedP * 8;
         const isLeft = lane === 0;
         const innerX = isLeft ? (w * 0.5 - centerGap) : (w * 0.5 + centerGap);
         const outerX = isLeft ? (w * 0.5 - halfW) : (w * 0.5 + halfW);
         const centerX = (innerX + outerX) * 0.5;
-        const boxSize = Math.max(16, Math.round(18 + clampedP * 68));
+        const boxSize = Math.max(16, Math.round(18 + clampedP * 64));
         return {
           centerX,
           y,
@@ -1996,7 +2016,6 @@
         }
       }
 
-      // 1:1 slab matching the hit zone box
       function drawLaneBlockNote(lane, p, isHold = false, isTailCap = false) {
         const pos = getLaneAtP(lane, p);
         const s = isTailCap ? Math.max(12, Math.round(pos.boxSize * 0.62)) : pos.boxSize;
@@ -2060,7 +2079,6 @@
         ctx.restore();
       }
 
-      // 1:1 hit zone box at exact HIT_P
       function drawHitZoneBox(lane, flash, holding) {
         const isLeft = lane === 0;
         const geo = getLaneBoxGeometry(lane);
@@ -2198,7 +2216,6 @@
           const dt = n.timeMs - nowSongMs;
           const endDt = (n.timeMs + n.holdMs) - nowSongMs;
 
-          // Clear non-blocking hold rail + tail cap
           if (n.holdMs > 0 && (!n.hit || n.holding)) {
             const pHead = Math.max(0, Math.min(HIT_P, HIT_P * (1 - dt / lookaheadMs)));
             const pTail = Math.max(0, Math.min(HIT_P, HIT_P * (1 - endDt / lookaheadMs)));
