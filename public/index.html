@@ -423,13 +423,13 @@
 
     .game-inside-pads {
       position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 5;
-      display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7px;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
       pointer-events: auto; touch-action: none;
     }
     .pad-btn {
       min-height: 48px; border-radius: 8px; border: 3px solid #0f172a; cursor: pointer;
       display: flex; align-items: center; justify-content: center;
-      font-family: monospace, system-ui; font-size: 0.82rem; font-weight: 900; letter-spacing: 0.1em;
+      font-family: monospace, system-ui; font-size: 0.84rem; font-weight: 900; letter-spacing: 0.1em;
       color: #ffffff; text-shadow: 0 2px 0 #0f172a;
       touch-action: none; user-select: none;
       -webkit-user-select: none; -webkit-touch-callout: none;
@@ -437,7 +437,6 @@
       box-shadow: 0 4px 0 #090c12, inset 0 2px 0 rgba(255,255,255,0.45);
     }
     .pad-left { background: linear-gradient(180deg, #f472b6, #db2777); }
-    .pad-both { background: linear-gradient(180deg, #fde047, #d97706); color: #0f172a; text-shadow: none; }
     .pad-right { background: linear-gradient(180deg, #38bdf8, #0284c7); }
     .pad-btn.is-down { transform: translateY(3px); filter: brightness(1.32); box-shadow: 0 1px 0 #090c12; }
 
@@ -766,7 +765,7 @@
         <div class="game-top-bar">
           <div class="game-title-wrap">
             <div class="game-title">BEAT SLICES</div>
-            <div class="game-sub" id="gameStatusLine">Tap · Hold · Both Tap (A/D or Space/W)</div>
+            <div class="game-sub" id="gameStatusLine">Tap · Hold · Tap Left+Right together for Both (A+D or ←+→)</div>
           </div>
           <div style="display:flex; gap:6px; align-items:center;">
             <button class="btn" id="gamePauseBtn" type="button" style="padding:6px 10px; font-size:0.74rem;" disabled>Pause</button>
@@ -806,7 +805,6 @@
 
             <div class="game-inside-pads" id="gameInsidePads">
               <button class="pad-btn pad-left" id="padLeft" type="button" aria-label="Left lane tap or hold">◀ LEFT</button>
-              <button class="pad-btn pad-both" id="padBoth" type="button" aria-label="Both lanes tap at once">⚡ BOTH</button>
               <button class="pad-btn pad-right" id="padRight" type="button" aria-label="Right lane tap or hold">RIGHT ▶</button>
             </div>
 
@@ -1502,17 +1500,18 @@
       tick();
     })();
 
-    // BEAT SLICES Engine (Tap + Hold + Both Tap + Unique Per-Song Beat Patterns)
+    // BEAT SLICES Engine (Tap + Hold + Simultaneous Left+Right Both Tap + Exact Multi-Band Beat Mapping)
     (() => {
       const STORAGE_NAME_KEY = "reachdawg_rhythm_player_name";
       const ZOOM_LEVELS = [1, 1.12, 1.24];
       const ACTION_COOLDOWN_MS = 280;
       const HIT_P = 0.96;
+      const CHORD_PAIR_WINDOW_MS = 130;
 
       const DIFF_CFG = {
-        easy:   { speed: 0.76, stepMs: 740, minGapMs: 560, holdTailBufferMs: 540, windowMs: 255, mult: 1.0 },
-        normal: { speed: 1.02, stepMs: 520, minGapMs: 390, holdTailBufferMs: 440, windowMs: 205, mult: 1.35 },
-        hard:   { speed: 1.34, stepMs: 390, minGapMs: 300, holdTailBufferMs: 360, windowMs: 165, mult: 1.8 }
+        easy:   { speed: 0.78, stepMs: 620, minGapMs: 260, holdTailBufferMs: 420, windowMs: 255, mult: 1.0 },
+        normal: { speed: 1.04, stepMs: 420, minGapMs: 185, holdTailBufferMs: 340, windowMs: 205, mult: 1.35 },
+        hard:   { speed: 1.34, stepMs: 300, minGapMs: 140, holdTailBufferMs: 280, windowMs: 165, mult: 1.8 }
       };
 
       const gameStage = document.getElementById("gameStage");
@@ -1537,7 +1536,6 @@
       const trackTag = document.getElementById("gTrackTag");
       const waveWrap = document.getElementById("gWaveBars");
       const padLeft = document.getElementById("padLeft");
-      const padBoth = document.getElementById("padBoth");
       const padRight = document.getElementById("padRight");
 
       const waveSpans = Array.from({ length: 28 }, () => {
@@ -1692,7 +1690,8 @@
       let leftFlash = 0, rightFlash = 0, bothFlash = 0;
       let leftSwing = 0, rightSwing = 0;
       let leftHolding = false, rightHolding = false;
-      let activePadPointer = [null, null, null];
+      let activePadPointer = [null, null];
+      let lastLanePressMs = [0, 0];
       let activeHoldNote = [null, null];
       let faceMood = "idle";
       let faceMoodMs = 0;
@@ -1717,7 +1716,6 @@
         return nowMs - songClockBaseMs;
       }
 
-      // Deterministic per-song hash so every song gets its own unique rhythm pattern
       function hashSeed(str) {
         let h = 2166136261 >>> 0;
         const s = String(str || "song");
@@ -1739,54 +1737,33 @@
         };
       }
 
-      // Builds unique per-song patterns using exact onset peaks + 3 note types:
-      // type: "tap" (single lane), "hold" (hold note on left/right), "both" (tap both sides same time)
-      function buildSongBeatPattern(peaks, onsetsSec, totalSec, diffKey, seedKey) {
+      // Multi-band beat mapper: maps low/kick (Left), high/snare (Right), and heavy drops/chords (Both)
+      function buildSongBeatPattern(events, peaks, totalSec, diffKey, seedKey) {
         const cfg = DIFF_CFG[diffKey] || DIFF_CFG.normal;
         const rng = mulberry32(hashSeed(`${seedKey}:${diffKey}`));
         const out = [];
         const bucketCount = Math.max(1, peaks.length);
         const minGapSec = cfg.minGapMs / 1000;
 
-        // Per-song motif signature (every song feels different)
-        const motifLen = 4 + Math.floor(rng() * 5); // 4..8 steps
-        const motifLanes = Array.from({ length: motifLen }, () => (rng() < 0.5 ? 0 : 1));
-        const bothEvery = 5 + Math.floor(rng() * 5); // every 5..9 beats
-        const holdBias = 0.14 + rng() * 0.18;
-
-        const candidates = [];
-        if (Array.isArray(onsetsSec) && onsetsSec.length >= 12) {
-          for (const t of onsetsSec) {
-            if (t >= 1.35 && t <= totalSec - 1.1) candidates.push(t);
-          }
-        }
-        if (candidates.length < 16) {
-          const stepSec = cfg.stepMs / 1000;
-          for (let t = 1.35; t < totalSec - 1.1; t += stepSec) {
-            const jitter = (rng() - 0.5) * stepSec * 0.18;
-            candidates.push(Math.max(1.35, t + jitter));
-          }
-        }
-
         let id = 1;
-        let stepIdx = 0;
-        let lastEventSec = 0.5;
-        let lastHoldEndSec = 0;
+        let lastLaneTime = [-99, -99];
+        let lastAnyTime = -99;
+        let holdBusyUntil = [-99, -99];
 
-        for (let i = 0; i < candidates.length; i++) {
-          const t = candidates[i];
-          if (t - lastEventSec < minGapSec) continue;
+        const sorted = [...events].sort((a, b) => a.timeSec - b.timeSec);
+
+        for (let i = 0; i < sorted.length; i++) {
+          const ev = sorted[i];
+          const t = ev.timeSec;
+          if (t < 1.15 || t > totalSec - 0.9) continue;
 
           const bIdx = Math.min(bucketCount - 1, Math.floor((t / Math.max(1, totalSec)) * bucketCount));
-          const energy = peaks[bIdx] || 0.5;
-          const prevEnergy = peaks[Math.max(0, bIdx - 1)] || energy;
-          const spike = energy - prevEnergy;
+          const energy = peaks[bIdx] || ev.strength || 0.5;
 
-          const section = Math.floor(t / 12);
-          const isDrop = energy > 0.72 || spike > 0.24;
-          const canBoth = (t - lastHoldEndSec > 0.45) && ((stepIdx % bothEvery === 0 && energy > 0.48) || (isDrop && rng() < 0.34));
-
-          if (canBoth) {
+          const isChord = ev.kind === "both" || (ev.lowRatio > 0.34 && ev.highRatio > 0.30 && energy > 0.62);
+          if (isChord) {
+            if (t - lastAnyTime < Math.max(0.22, minGapSec * 1.15)) continue;
+            if (t < holdBusyUntil[0] || t < holdBusyUntil[1]) continue;
             out.push({
               id: id++,
               type: "both",
@@ -1798,21 +1775,34 @@
               holding: false,
               holdCompleted: false
             });
-            lastEventSec = t + Math.max(minGapSec, 0.36);
-            stepIdx++;
+            lastAnyTime = t;
+            lastLaneTime[0] = t;
+            lastLaneTime[1] = t;
             continue;
           }
 
-          const motifLane = motifLanes[(stepIdx + section) % motifLen];
-          const lane = rng() < 0.72 ? motifLane : (motifLane === 0 ? 1 : 0);
+          const preferredLane = ev.lane === 0 || ev.lane === 1 ? ev.lane : (ev.lowRatio >= ev.highRatio ? 0 : 1);
+          const altLane = preferredLane === 0 ? 1 : 0;
+          let lane = preferredLane;
 
+          if (t - lastLaneTime[lane] < minGapSec || t < holdBusyUntil[lane]) {
+            if (t - lastLaneTime[altLane] >= minGapSec && t >= holdBusyUntil[altLane]) {
+              lane = altLane;
+            } else {
+              continue;
+            }
+          }
+
+          // Sustain/hold notes on strong low/vocal peaks when there's room before next note on that lane
+          const nextSameLane = sorted.find((x, j) => j > i && x.timeSec > t + 0.45 && (x.lane === lane || x.kind === "both"));
+          const roomSec = nextSameLane ? (nextSameLane.timeSec - t) : 1.5;
           const canHold =
-            t > lastHoldEndSec + 0.55 &&
-            t + 1.5 < totalSec - 0.8 &&
-            (energy > 0.58 || rng() < holdBias);
+            roomSec >= 0.92 &&
+            t > holdBusyUntil[lane] + 0.32 &&
+            (energy > 0.66 || (ev.sustain > 0.55 && rng() < 0.42));
 
           const holdMs = canHold
-            ? Math.min(980, Math.max(480, Math.round((0.52 + energy * 0.48 + rng() * 0.25) * 780)))
+            ? Math.min(920, Math.max(440, Math.round((roomSec - 0.36) * 720)))
             : 0;
 
           out.push({
@@ -1827,20 +1817,21 @@
             holdCompleted: false
           });
 
-          lastEventSec = t;
+          lastLaneTime[lane] = t;
+          lastAnyTime = Math.min(lastAnyTime, t);
+          lastAnyTime = t;
           if (holdMs > 0) {
-            lastHoldEndSec = t + holdMs / 1000 + cfg.holdTailBufferMs / 1000;
-            lastEventSec = Math.max(lastEventSec, lastHoldEndSec - 0.08);
+            holdBusyUntil[lane] = t + holdMs / 1000 + cfg.holdTailBufferMs / 1000;
           }
-          stepIdx++;
         }
 
         return out;
       }
 
-      // Real spectral flux onset detection so notes match exact beats/drops of each song
+      // Real multi-band energy & flux analysis using Web Audio Offline/Biquad approximation on PCM
       async function analyzeAudioFile(url, diffKey, seedKey) {
         const fallbackSec = Number.isFinite(gameAudio.duration) && gameAudio.duration > 5 ? gameAudio.duration : 90;
+        const cfg = DIFF_CFG[diffKey] || DIFF_CFG.normal;
         try {
           unlockPopCtx();
           const resp = await fetch(url);
@@ -1849,77 +1840,127 @@
           const tempCtx = new AudioCtx();
           const decoded = await tempCtx.decodeAudioData(buf);
           const sr = decoded.sampleRate || 44100;
-          const ch = decoded.getChannelData(0);
+          const ch0 = decoded.getChannelData(0);
+          const ch1 = decoded.numberOfChannels > 1 ? decoded.getChannelData(1) : ch0;
           const totalSec = decoded.duration || fallbackSec;
 
-          // 1) Energy peaks for visuals & hold length
-          const buckets = 260;
-          const block = Math.max(1, Math.floor(ch.length / buckets));
+          // Energy envelope for visuals + hold length
+          const buckets = 280;
+          const block = Math.max(1, Math.floor(ch0.length / buckets));
           const peaks = [];
           let maxP = 0.001;
           for (let i = 0; i < buckets; i++) {
             let sum = 0;
             const start = i * block;
-            for (let j = 0; j < block; j += 8) sum += Math.abs(ch[start + j] || 0);
+            for (let j = 0; j < block; j += 8) {
+              sum += Math.abs((ch0[start + j] || 0) + (ch1[start + j] || 0)) * 0.5;
+            }
             const avg = sum / Math.ceil(block / 8);
             peaks.push(avg);
             if (avg > maxP) maxP = avg;
           }
           const normPeaks = peaks.map((p) => p / maxP);
 
-          // 2) Short-frame onset envelope (~23ms frames) + adaptive local threshold
-          const frameSize = Math.max(256, Math.floor(sr * 0.023));
+          // Frame-by-frame low (kick/bass) vs high (snare/hi-hat/transient) difference
+          const frameSize = Math.max(256, Math.floor(sr * 0.022));
           const hop = Math.max(128, Math.floor(frameSize * 0.5));
-          const env = [];
-          let maxEnv = 1e-6;
-          for (let pos = 0; pos + frameSize < ch.length; pos += hop) {
-            let e = 0;
-            for (let k = 0; k < frameSize; k += 4) {
-              const v = ch[pos + k];
-              e += v * v;
+          const lowEnv = [];
+          const highEnv = [];
+          let prevSample = 0;
+          let lp = 0;
+          const alphaLp = Math.min(0.95, (2 * Math.PI * 240) / sr);
+
+          let maxLow = 1e-6;
+          let maxHigh = 1e-6;
+
+          for (let pos = 0; pos + frameSize < ch0.length; pos += hop) {
+            let sumLp = 0;
+            let sumHp = 0;
+            for (let k = 0; k < frameSize; k += 2) {
+              const s = ((ch0[pos + k] || 0) + (ch1[pos + k] || 0)) * 0.5;
+              lp = lp + alphaLp * (s - lp);
+              const hp = s - prevSample;
+              prevSample = s;
+              sumLp += lp * lp;
+              sumHp += hp * hp;
             }
-            const rms = Math.sqrt(e / (frameSize / 4));
-            env.push(rms);
-            if (rms > maxEnv) maxEnv = rms;
+            const rLow = Math.sqrt(sumLp / (frameSize / 2));
+            const rHigh = Math.sqrt(sumHp / (frameSize / 2));
+            lowEnv.push(rLow);
+            highEnv.push(rHigh);
+            if (rLow > maxLow) maxLow = rLow;
+            if (rHigh > maxHigh) maxHigh = rHigh;
           }
 
-          const flux = env.map((v, i) => {
-            const prev = i > 0 ? env[i - 1] : 0;
-            return Math.max(0, v - prev) / maxEnv;
-          });
-
-          const cfg = DIFF_CFG[diffKey] || DIFF_CFG.normal;
+          const events = [];
           const minSepFrames = Math.max(4, Math.floor((cfg.minGapMs / 1000) * (sr / hop)));
-          const onsetsSec = [];
-          let lastFrame = -minSepFrames;
+          let lastEventFrame = -minSepFrames;
 
-          for (let i = 2; i < flux.length - 2; i++) {
-            const f = flux[i];
-            if (f <= flux[i - 1] || f < flux[i + 1]) continue;
-            let localAvg = 0;
-            for (let j = i - 8; j <= i + 8; j++) {
-              if (j >= 0 && j < flux.length) localAvg += flux[j];
+          for (let i = 2; i < lowEnv.length - 2; i++) {
+            const lCur = lowEnv[i] / maxLow;
+            const hCur = highEnv[i] / maxHigh;
+            const lFlux = Math.max(0, lCur - lowEnv[i - 1] / maxLow);
+            const hFlux = Math.max(0, hCur - highEnv[i - 1] / maxHigh);
+
+            let lAvg = 0, hAvg = 0;
+            for (let j = i - 6; j <= i + 6; j++) {
+              if (j >= 0 && j < lowEnv.length) {
+                lAvg += lowEnv[j] / maxLow;
+                hAvg += highEnv[j] / maxHigh;
+              }
             }
-            localAvg /= 17;
-            const thresh = diffKey === "hard" ? 0.045 : diffKey === "easy" ? 0.095 : 0.068;
-            if (f > Math.max(thresh, localAvg * 1.45) && i - lastFrame >= minSepFrames) {
-              onsetsSec.push((i * hop) / sr);
-              lastFrame = i;
+            lAvg /= 13;
+            hAvg /= 13;
+
+            const threshL = diffKey === "hard" ? 0.04 : diffKey === "easy" ? 0.095 : 0.065;
+            const threshH = diffKey === "hard" ? 0.038 : diffKey === "easy" ? 0.09 : 0.06;
+
+            const hitL = lFlux > Math.max(threshL, lAvg * 0.35) && lCur >= lowEnv[i - 1] / maxLow && lCur >= lowEnv[i + 1] / maxLow;
+            const hitH = hFlux > Math.max(threshH, hAvg * 0.35) && hCur >= highEnv[i - 1] / maxHigh && hCur >= highEnv[i + 1] / maxHigh;
+
+            if ((hitL || hitH) && i - lastEventFrame >= minSepFrames) {
+              const timeSec = (i * hop) / sr;
+              const kind = hitL && hitH && (lCur + hCur) > 0.92 ? "both" : "single";
+              const lane = hitL && !hitH ? 0 : hitH && !hitL ? 1 : (lCur >= hCur ? 0 : 1);
+              events.push({
+                timeSec,
+                kind,
+                lane,
+                lowRatio: lCur,
+                highRatio: hCur,
+                strength: Math.max(lCur, hCur),
+                sustain: lCur
+              });
+              lastEventFrame = i;
             }
           }
 
           if (tempCtx.close) tempCtx.close().catch(() => {});
           return {
             duration: totalSec,
-            notes: buildSongBeatPattern(normPeaks, onsetsSec, totalSec, diffKey, seedKey)
+            notes: buildSongBeatPattern(events, normPeaks, totalSec, diffKey, seedKey)
           };
         } catch {
           const seed = hashSeed(`${seedKey}:${diffKey}`);
           const rng = mulberry32(seed);
-          const fallbackPeaks = Array.from({ length: 260 }, (_, i) => 0.35 + 0.55 * Math.abs(Math.sin(i * (0.31 + (seed % 17) * 0.02) + rng())));
+          const fallbackPeaks = Array.from({ length: 280 }, (_, i) => 0.35 + 0.55 * Math.abs(Math.sin(i * (0.31 + (seed % 17) * 0.02) + rng())));
+          const stepSec = cfg.stepMs / 1000;
+          const fallbackEvents = [];
+          for (let t = 1.2; t < fallbackSec - 1; t += stepSec) {
+            const isBoth = Math.floor(t / stepSec) % 7 === 0;
+            fallbackEvents.push({
+              timeSec: t,
+              kind: isBoth ? "both" : "single",
+              lane: rng() < 0.5 ? 0 : 1,
+              lowRatio: isBoth ? 0.8 : 0.6,
+              highRatio: isBoth ? 0.8 : 0.4,
+              strength: 0.7,
+              sustain: 0.6
+            });
+          }
           return {
             duration: fallbackSec,
-            notes: buildSongBeatPattern(fallbackPeaks, [], fallbackSec, diffKey, seedKey)
+            notes: buildSongBeatPattern(fallbackEvents, fallbackPeaks, fallbackSec, diffKey, seedKey)
           };
         }
       }
@@ -2064,7 +2105,7 @@
         for (const n of notes) {
           if (n.hit || n.missed || n.type !== "both") continue;
           const diff = Math.abs(n.timeMs - nowSongMs);
-          if (diff <= cfg.windowMs * 1.15 && diff < bestDiff) { bestDiff = diff; bestNote = n; }
+          if (diff <= cfg.windowMs * 1.2 && diff < bestDiff) { bestDiff = diff; bestNote = n; }
         }
 
         const gL = getLaneBoxGeometry(0);
@@ -2074,7 +2115,7 @@
 
         if (bestNote) {
           bestNote.hit = true;
-          const isPerfect = bestDiff <= cfg.windowMs * 0.5;
+          const isPerfect = bestDiff <= cfg.windowMs * 0.55;
           combo++;
           maxCombo = Math.max(maxCombo, combo);
           hits++;
@@ -2091,15 +2132,21 @@
       }
 
       function triggerLanePress(lane) {
+        const nowPerf = performance.now();
+        const otherLane = lane === 0 ? 1 : 0;
+        const otherHeld = otherLane === 0 ? leftHolding : rightHolding;
+        const nearSimultaneous = otherHeld || (nowPerf - lastLanePressMs[otherLane] <= CHORD_PAIR_WINDOW_MS);
+
         setLaneHoldState(lane, true);
+        lastLanePressMs[lane] = nowPerf;
+
         if (state !== "playing") return;
         const cfg = DIFF_CFG[selectedDiff] || DIFF_CFG.normal;
-        const nowSongMs = getCurrentSongMs(performance.now());
+        const nowSongMs = getCurrentSongMs(nowPerf);
         if (lane === 0) { leftFlash = 1; leftSwing = 1; }
         else { rightFlash = 1; rightSwing = 1; }
 
-        // If both lanes are pressed at nearly the same time, check for a BOTH note first
-        if (leftHolding && rightHolding) {
+        if (nearSimultaneous) {
           bothFlash = 1;
           if (judgeBothTap(nowSongMs, cfg)) {
             updateHud(nowSongMs / 1000);
@@ -2117,39 +2164,6 @@
           popups.push({ x: geo.centerX, y: geo.top - 36, text: "MISS", color: "#fb7185", life: 0.8 });
         }
         updateHud(nowSongMs / 1000);
-      }
-
-      function triggerBothPress() {
-        padBoth.classList.add("is-down");
-        leftHolding = true;
-        rightHolding = true;
-        padLeft.classList.add("is-down");
-        padRight.classList.add("is-down");
-        leftFlash = 1; rightFlash = 1; bothFlash = 1;
-        leftSwing = 1; rightSwing = 1;
-        if (state !== "playing") return;
-        const cfg = DIFF_CFG[selectedDiff] || DIFF_CFG.normal;
-        const nowSongMs = getCurrentSongMs(performance.now());
-        if (!judgeBothTap(nowSongMs, cfg)) {
-          const hitL = judgeSingleLane(0, nowSongMs, cfg);
-          const hitR = judgeSingleLane(1, nowSongMs, cfg);
-          if (!hitL && !hitR) {
-            combo = 0;
-            shakeMs = 90;
-            faceMood = "miss";
-            faceMoodMs = 340;
-            const gL = getLaneBoxGeometry(0);
-            const gR = getLaneBoxGeometry(1);
-            popups.push({ x: (gL.centerX + gR.centerX) * 0.5, y: gL.top - 22, text: "MISS", color: "#fb7185", life: 0.8 });
-          }
-        }
-        updateHud(nowSongMs / 1000);
-      }
-
-      function releaseBothPress() {
-        padBoth.classList.remove("is-down");
-        setLaneHoldState(0, false);
-        setLaneHoldState(1, false);
       }
 
       function drawPixelHeart(x, y, size, color) {
@@ -2269,10 +2283,10 @@
 
         if (isBoth) {
           ctx.fillStyle = "#0f172a";
-          ctx.font = `900 ${Math.max(10, Math.round(s * 0.26))}px monospace, system-ui`;
+          ctx.font = `900 ${Math.max(10, Math.round(s * 0.25))}px monospace, system-ui`;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText("2X", pos.centerX, pos.y);
+          ctx.fillText("L+R", pos.centerX, pos.y);
           ctx.restore();
           return;
         }
@@ -2490,7 +2504,6 @@
 
         tailCaps.sort((a, b) => a.p - b.p).forEach((tc) => drawLaneBlockNote(tc.lane, tc.p, "hold", true));
 
-        // Draw connecting bridge for BOTH notes so player immediately sees both sides at once
         visible.sort((a, b) => a.p - b.p).forEach(({ n, p }) => {
           if (n.type === "both") {
             const pL = getLaneAtP(0, p);
@@ -2571,10 +2584,9 @@
         state = "menu";
         inGameSession = false;
         leftHolding = false; rightHolding = false;
-        activePadPointer = [null, null, null];
+        activePadPointer = [null, null];
         activeHoldNote = [null, null];
         padLeft.classList.remove("is-down");
-        padBoth.classList.remove("is-down");
         padRight.classList.remove("is-down");
         cancelAnimationFrame(rafId);
         syncAudioRouting();
@@ -2582,7 +2594,7 @@
         pauseBtn.disabled = true;
         pauseBtn.textContent = "Pause";
         overlay.classList.remove("hidden");
-        statusLine.textContent = "Tap · Hold · Both Tap (A/D or Space/W)";
+        statusLine.textContent = "Tap · Hold · Tap Left+Right together for Both (A+D or ←+→)";
         drawGame(performance.now());
       }
 
@@ -2592,10 +2604,9 @@
         state = "gameover";
         inGameSession = false;
         leftHolding = false; rightHolding = false;
-        activePadPointer = [null, null, null];
+        activePadPointer = [null, null];
         activeHoldNote = [null, null];
         padLeft.classList.remove("is-down");
-        padBoth.classList.remove("is-down");
         padRight.classList.remove("is-down");
         cancelAnimationFrame(rafId);
         syncAudioRouting();
@@ -2817,23 +2828,6 @@
       bindHoldPad(padLeft, 0);
       bindHoldPad(padRight, 1);
 
-      padBoth.addEventListener("pointerdown", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        activePadPointer[2] = e.pointerId;
-        try { padBoth.setPointerCapture(e.pointerId); } catch {}
-        triggerBothPress();
-      });
-      const releaseBothPad = (e) => {
-        if (activePadPointer[2] !== null && e.pointerId !== activePadPointer[2]) return;
-        activePadPointer[2] = null;
-        releaseBothPress();
-      };
-      padBoth.addEventListener("pointerup", releaseBothPad);
-      padBoth.addEventListener("pointercancel", releaseBothPad);
-      padBoth.addEventListener("lostpointercapture", () => { activePadPointer[2] = null; releaseBothPress(); });
-      padBoth.addEventListener("contextmenu", (e) => e.preventDefault());
-
       canvas.addEventListener("pointerdown", (e) => {
         const rect = canvas.getBoundingClientRect();
         const lane = (e.clientX - rect.left) / rect.width < 0.5 ? 0 : 1;
@@ -2857,10 +2851,6 @@
         const k = e.key.toLowerCase();
         if (e.key === "ArrowLeft" || k === "a") triggerLanePress(0);
         else if (e.key === "ArrowRight" || k === "d") triggerLanePress(1);
-        else if (e.key === " " || k === "w" || e.key === "ArrowUp") {
-          e.preventDefault();
-          triggerBothPress();
-        }
       });
 
       window.addEventListener("keyup", (e) => {
@@ -2868,11 +2858,11 @@
         const k = e.key.toLowerCase();
         if (e.key === "ArrowLeft" || k === "a") setLaneHoldState(0, false);
         else if (e.key === "ArrowRight" || k === "d") setLaneHoldState(1, false);
-        else if (e.key === " " || k === "w" || e.key === "ArrowUp") releaseBothPress();
       });
 
       window.addEventListener("blur", () => {
-        releaseBothPress();
+        setLaneHoldState(0, false);
+        setLaneHoldState(1, false);
       });
 
       window.addEventListener("reachdawg:gamepause", () => { if (state === "playing" || state === "paused" || state === "countdown") exitToMenu(); });
