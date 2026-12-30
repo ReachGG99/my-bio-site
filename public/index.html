@@ -468,7 +468,7 @@
       background: rgba(15, 20, 32, 0.9); color: var(--text); font-size: 18px; line-height: 1; cursor: pointer;
     }
     .dots-menu {
-      position: absolute; right: 0; top: 40px; width: 215px; padding: 6px; border-radius: 12px;
+      position: absolute; right: 0; top: 40px; width: 225px; padding: 6px; border-radius: 12px;
       background: #0f1420; border: 1px solid rgba(255,255,255,0.16); box-shadow: 0 14px 34px rgba(0,0,0,0.55);
       display: none; flex-direction: column; gap: 2px; z-index: 35;
     }
@@ -772,6 +772,8 @@
             <div class="game-menu-wrap">
               <button class="dots-btn" id="gameDotsBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Game options">⋮</button>
               <div class="dots-menu" id="gameDotsMenu" role="menu">
+                <button class="dots-item" type="button" role="menuitem" data-gaction="bgcycle"><span>Game BG Theme</span><span id="gBgThemeState">Auto</span></button>
+                <button class="dots-item" type="button" role="menuitem" data-gaction="bgclear"><span>Clear Custom BG</span><span>Reset</span></button>
                 <button class="dots-item" type="button" role="menuitem" data-gaction="fullscreen"><span>Fullscreen</span><span id="gFsState">Off</span></button>
                 <button class="dots-item" type="button" role="menuitem" data-gaction="zoom"><span>Zoom / Scale</span><span id="gZoomState">100%</span></button>
                 <button class="dots-item" type="button" role="menuitem" data-gaction="audio"><span>Game Music</span><span id="gAudioState">On</span></button>
@@ -815,6 +817,17 @@
                   <select class="game-select" id="gTrackSelect"></select>
                 </div>
                 <div>
+                  <div class="game-field-label">Game Background (Multi-Theme or Custom)</div>
+                  <select class="game-select" id="gBgSelect">
+                    <option value="auto">Auto (Cycle per song)</option>
+                    <option value="sakura">Sakura School</option>
+                    <option value="candy">Candy Castle</option>
+                    <option value="voxel">Voxel Sunset</option>
+                    <option value="sunset">Dusk Road</option>
+                    <option value="custom">Custom Image / GIF</option>
+                  </select>
+                </div>
+                <div>
                   <div class="game-field-label">Difficulty</div>
                   <div class="diff-pills" id="gDiffPills">
                     <button class="diff-btn" data-diff="easy" type="button">EASY</button>
@@ -836,10 +849,16 @@
 
         <div id="gSubPlaylist" class="receipt-card" style="margin-top:0; display:grid; gap:8px;">
           <div id="gPlaylistList" style="display:grid; gap:6px;"></div>
-          <label class="btn" style="text-align:center; font-size:0.78rem; padding:9px 10px;">
-            Load Local Audio / MP4 / MP3 / WAV / OGG
-            <input id="gAudioFileInput" type="file" accept="audio/*,video/mp4,.mp3,.wav,.ogg,.m4a,.aac,.flac" style="display:none;" />
-          </label>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <label class="btn" style="text-align:center; font-size:0.78rem; padding:9px 10px;">
+              Load Local Audio / MP4
+              <input id="gAudioFileInput" type="file" accept="audio/*,video/mp4,.mp3,.wav,.ogg,.m4a,.aac,.flac" style="display:none;" />
+            </label>
+            <label class="btn" style="text-align:center; font-size:0.78rem; padding:9px 10px;">
+              Custom Game BG Image
+              <input id="gBgFileInput" type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.gif" style="display:none;" />
+            </label>
+          </div>
         </div>
       </div>
     </section>
@@ -1538,15 +1557,19 @@
       ensureSnowLoop();
     })();
 
-    // BEAT SLICES Engine (Buffered Both-Hit + Tap-Tap Beat Mapper + Synced Audio)
+    // BEAT SLICES Engine (Multi-BG + Custom BG + Small Black Block Trails + Highlighted Hold Trails)
     (() => {
       const STORAGE_NAME_KEY = "reachdawg_rhythm_player_name";
       const STORAGE_OFFSET_KEY = "reachdawg_rhythm_offset_ms";
+      const STORAGE_BG_MODE_KEY = "reachdawg_game_bg_mode";
+      const STORAGE_CUSTOM_BG_KEY = "reachdawg_game_custom_bg_dataurl";
       const ZOOM_LEVELS = [1, 1.12, 1.24];
       const ACTION_COOLDOWN_MS = 240;
       const HIT_P = 0.96;
       const CHORD_BUFFER_MS = 85;
       const CHORD_PAIR_WINDOW_MS = 180;
+
+      const GAME_BG_THEMES = ["sakura", "candy", "voxel", "sunset"];
 
       const DIFF_CFG = {
         easy:   { speed: 0.80, stepMs: 520, minGapMs: 220, holdTailBufferMs: 360, windowMs: 290, mult: 1.0 },
@@ -1561,6 +1584,9 @@
       const countdownEl = document.getElementById("gameCountdown");
       const countdownNumEl = document.getElementById("gameCountdownNum");
       const trackSelect = document.getElementById("gTrackSelect");
+      const bgSelect = document.getElementById("gBgSelect");
+      const bgFileInput = document.getElementById("gBgFileInput");
+      const gBgThemeState = document.getElementById("gBgThemeState");
       const diffPills = document.getElementById("gDiffPills");
       const playerInput = document.getElementById("gPlayerName");
       const startBtn = document.getElementById("gStartBtn");
@@ -1596,6 +1622,77 @@
       let zoomRaf = false;
       let actionLockedUntil = 0;
       let countdownToken = 0;
+
+      // Multi-BG + Custom BG state
+      let bgMode = localStorage.getItem(STORAGE_BG_MODE_KEY) || "auto";
+      let activeAutoTheme = "sakura";
+      let customBgImg = null;
+      let customBgSrc = "";
+
+      function setCustomBgFromSrc(src, saveToStorage = false) {
+        if (!src) return;
+        customBgSrc = src;
+        const img = new Image();
+        img.onload = () => {
+          customBgImg = img;
+          drawGame(performance.now());
+        };
+        img.src = src;
+        if (saveToStorage && src.startsWith("data:image/")) {
+          try { localStorage.setItem(STORAGE_CUSTOM_BG_KEY, src); } catch {}
+        }
+      }
+
+      function syncBgModeUi() {
+        if (bgSelect) bgSelect.value = bgMode;
+        if (gBgThemeState) {
+          gBgThemeState.textContent = bgMode === "custom"
+            ? "Custom"
+            : bgMode === "auto"
+              ? `Auto (${activeAutoTheme})`
+              : bgMode.toUpperCase();
+        }
+      }
+
+      try {
+        const savedBg = localStorage.getItem(STORAGE_CUSTOM_BG_KEY);
+        if (savedBg) setCustomBgFromSrc(savedBg, false);
+      } catch {}
+      syncBgModeUi();
+
+      function pickThemeForSong(seedKey = "") {
+        const idx = hashSeed(seedKey || String(Date.now())) % GAME_BG_THEMES.length;
+        activeAutoTheme = GAME_BG_THEMES[idx];
+        syncBgModeUi();
+      }
+
+      bgSelect.addEventListener("change", () => {
+        bgMode = bgSelect.value;
+        if (bgMode === "custom" && !customBgImg) {
+          bgFileInput.click();
+          return;
+        }
+        try { localStorage.setItem(STORAGE_BG_MODE_KEY, bgMode); } catch {}
+        syncBgModeUi();
+        drawGame(performance.now());
+        showTopLoader(`Game BG: ${gBgThemeState.textContent}`, "loaded", 1200);
+      });
+
+      bgFileInput.addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = String(reader.result || "");
+          if (!dataUrl) return;
+          bgMode = "custom";
+          try { localStorage.setItem(STORAGE_BG_MODE_KEY, "custom"); } catch {}
+          setCustomBgFromSrc(dataUrl, true);
+          syncBgModeUi();
+          showTopLoader("Custom game BG loaded", "loaded", 1500);
+        };
+        reader.readAsDataURL(file);
+      });
 
       function revokeLocalObjectUrls(keepUrl = "") {
         localObjectUrls = localObjectUrls.filter((u) => {
@@ -1643,7 +1740,30 @@
         const btn = e.target.closest("[data-gaction]");
         if (!btn || !canRunAction()) return;
         const action = btn.dataset.gaction;
-        if (action === "fullscreen") { toggleGameFullscreen(); setDotsOpen(false); }
+        if (action === "bgcycle") {
+          const order = ["auto", "sakura", "candy", "voxel", "sunset", "custom"];
+          const nextIdx = (order.indexOf(bgMode) + 1) % order.length;
+          bgMode = order[nextIdx];
+          if (bgMode === "custom" && !customBgImg) {
+            bgFileInput.click();
+            return;
+          }
+          try { localStorage.setItem(STORAGE_BG_MODE_KEY, bgMode); } catch {}
+          syncBgModeUi();
+          drawGame(performance.now());
+          showTopLoader(`Game BG: ${gBgThemeState.textContent}`, "loaded", 1200);
+        } else if (action === "bgclear") {
+          bgMode = "auto";
+          customBgImg = null;
+          customBgSrc = "";
+          try {
+            localStorage.setItem(STORAGE_BG_MODE_KEY, "auto");
+            localStorage.removeItem(STORAGE_CUSTOM_BG_KEY);
+          } catch {}
+          syncBgModeUi();
+          drawGame(performance.now());
+          showTopLoader("Reset to Auto Game BG", "loaded", 1200);
+        } else if (action === "fullscreen") { toggleGameFullscreen(); setDotsOpen(false); }
         else if (action === "zoom") { zoomIndex = (zoomIndex + 1) % ZOOM_LEVELS.length; applyGameZoom(); }
         else if (action === "audio") {
           gameMusicPreference = !gameMusicPreference;
@@ -1677,6 +1797,8 @@
             trackSelect.value = selectedTrackId;
             const tr = playlist.find((x) => x.id === selectedTrackId);
             trackTag.textContent = (tr?.title || "TRACK").toUpperCase().slice(0, 20);
+            pickThemeForSong(tr?.id || tr?.title || "");
+            drawGame(performance.now());
             showTopLoader(`Picked ${tr?.title || "track"}`, "loaded", 1100);
           });
         });
@@ -1702,6 +1824,8 @@
         selectedTrackId = trackSelect.value;
         const tr = playlist.find((x) => x.id === selectedTrackId);
         trackTag.textContent = (tr?.title || "TRACK").toUpperCase().slice(0, 20);
+        pickThemeForSong(tr?.id || tr?.title || "");
+        drawGame(performance.now());
       });
 
       diffPills.querySelectorAll(".diff-btn").forEach((btn) => {
@@ -1721,7 +1845,9 @@
         const item = { id: `local-${Date.now()}`, title: titleFromFilePath(relPath), url, kind: "local" };
         playlist.unshift(item);
         selectedTrackId = item.id;
+        pickThemeForSong(item.title);
         renderPlaylistUI();
+        drawGame(performance.now());
         showTopLoader(`Loaded ${item.title}`, "loaded", 1500);
       });
 
@@ -2176,6 +2302,109 @@
         }
       }
 
+      function drawMultiGameBackground(w, h, horizonY, roadTopHalf, roadBotHalf, nowMs) {
+        if (bgMode === "custom" && customBgImg) {
+          const imgRatio = customBgImg.width / Math.max(1, customBgImg.height);
+          const canvasRatio = w / Math.max(1, h);
+          let dw = w, dh = h, dx = 0, dy = 0;
+          if (imgRatio > canvasRatio) { dw = h * imgRatio; dx = (w - dw) * 0.5; }
+          else { dh = w / imgRatio; dy = (h - dh) * 0.5; }
+          ctx.drawImage(customBgImg, dx, dy, dw, dh);
+          ctx.fillStyle = "rgba(8, 12, 22, 0.34)";
+          ctx.fillRect(0, 0, w, h);
+        } else {
+          const theme = bgMode === "auto" ? activeAutoTheme : bgMode;
+          const sky = ctx.createLinearGradient(0, 0, 0, horizonY + 28);
+          if (theme === "sakura") {
+            sky.addColorStop(0, "#60a5fa"); sky.addColorStop(0.65, "#fbcfe8"); sky.addColorStop(1, "#fef3c7");
+          } else if (theme === "candy") {
+            sky.addColorStop(0, "#93c5fd"); sky.addColorStop(0.55, "#f9a8d4"); sky.addColorStop(1, "#fef9c3");
+          } else if (theme === "voxel") {
+            sky.addColorStop(0, "#7c3aed"); sky.addColorStop(0.55, "#f472b6"); sky.addColorStop(1, "#fde68a");
+          } else {
+            sky.addColorStop(0, "#3b244c"); sky.addColorStop(0.55, "#c06c84"); sky.addColorStop(1, "#f6d365");
+          }
+          ctx.fillStyle = sky;
+          ctx.fillRect(0, 0, w, horizonY + 28);
+
+          if (theme === "sakura") {
+            ctx.fillStyle = "#f8fafc"; ctx.fillRect(w * 0.24, horizonY - 78, w * 0.52, 78);
+            ctx.fillStyle = "#e2e8f0"; ctx.fillRect(w * 0.43, horizonY - 104, w * 0.14, 26);
+            ctx.fillStyle = "#0f172a"; ctx.beginPath(); ctx.arc(w * 0.5, horizonY - 88, 9, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#f472b6";
+            [0.14, 0.27, 0.73, 0.86].forEach((tx) => { ctx.beginPath(); ctx.arc(w * tx, horizonY - 22, 34, 0, Math.PI * 2); ctx.fill(); });
+          } else if (theme === "candy") {
+            ["#fda4af", "#fde047", "#86efac", "#93c5fd"].forEach((col, i) => {
+              ctx.strokeStyle = col; ctx.lineWidth = 7; ctx.beginPath();
+              ctx.arc(w * 0.5, horizonY + 12, 155 - i * 8, Math.PI, 0); ctx.stroke();
+            });
+            ctx.fillStyle = "#f5d0fe"; ctx.fillRect(w * 0.41, horizonY - 68, w * 0.18, 68);
+          } else if (theme === "voxel") {
+            ctx.fillStyle = "#4d7c0f";
+            ctx.fillRect(0, horizonY - 30, w * 0.34, 34); ctx.fillRect(w * 0.66, horizonY - 36, w * 0.34, 40);
+            ctx.fillStyle = "#fde047";
+            ctx.fillRect(w * 0.22, horizonY - 52, 10, 10); ctx.fillRect(w * 0.78, horizonY - 52, 10, 10);
+          }
+
+          ctx.fillStyle = theme === "voxel" ? "#3f6212" : theme === "candy" ? "#a7f3d0" : "#4b5563";
+          ctx.fillRect(0, horizonY - 4, w, h - horizonY + 4);
+        }
+
+        ctx.fillStyle = "rgba(148, 163, 184, 0.84)";
+        ctx.beginPath();
+        ctx.moveTo(w * 0.5 - roadTopHalf, horizonY); ctx.lineTo(w * 0.5 + roadTopHalf, horizonY);
+        ctx.lineTo(w * 0.5 + roadBotHalf, h); ctx.lineTo(w * 0.5 - roadBotHalf, h);
+        ctx.closePath(); ctx.fill();
+
+        const scroll = (nowMs * 0.0018) % 1;
+        ctx.strokeStyle = "rgba(15, 23, 42, 0.24)";
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 7; i++) {
+          const p = ((i + scroll) / 7) ** 1.7;
+          const y = horizonY + (h - horizonY) * p;
+          const hw = roadTopHalf + (roadBotHalf - roadTopHalf) * ((i + scroll) / 7);
+          ctx.beginPath(); ctx.moveTo(w * 0.5 - hw, y); ctx.lineTo(w * 0.5 + hw, y); ctx.stroke();
+        }
+      }
+
+      function drawFlatBlackBlockTrail(lane, p, noteType) {
+        const pos = getLaneAtP(lane, p);
+        const w = pos.boxSize * 0.92;
+        const h = Math.max(4, Math.round(pos.boxSize * 0.14));
+        const y = pos.y + pos.boxSize * 0.44;
+        ctx.save();
+        ctx.fillStyle = "rgba(9, 12, 20, 0.9)";
+        ctx.beginPath(); ctx.roundRect(pos.centerX - w * 0.5, y, w, h, 3); ctx.fill();
+        if (noteType === "both") { ctx.strokeStyle = "rgba(253, 224, 71, 0.75)"; ctx.lineWidth = 1.5; ctx.stroke(); }
+        ctx.restore();
+      }
+
+      function drawHighlightedHoldTrail(lane, headPos, tailPos, isHolding, nowMs) {
+        const baseColor = lane === 0 ? "#f472b6" : "#38bdf8";
+        const glowColor = isHolding ? "#fde047" : baseColor;
+        const outerW = Math.max(12, headPos.boxSize * 0.44);
+        const innerW = Math.max(5, outerW * 0.44);
+
+        ctx.save();
+        ctx.lineCap = "round";
+
+        ctx.strokeStyle = "#090d16";
+        ctx.lineWidth = outerW + 6;
+        ctx.beginPath(); ctx.moveTo(headPos.centerX, headPos.y); ctx.lineTo(tailPos.centerX, tailPos.y); ctx.stroke();
+
+        ctx.strokeStyle = glowColor;
+        ctx.lineWidth = outerW;
+        ctx.beginPath(); ctx.moveTo(headPos.centerX, headPos.y); ctx.lineTo(tailPos.centerX, tailPos.y); ctx.stroke();
+
+        ctx.strokeStyle = isHolding ? "#ffffff" : "rgba(255, 255, 255, 0.78)";
+        ctx.lineWidth = innerW;
+        ctx.setLineDash([12, 10]);
+        ctx.lineDashOffset = -(nowMs * 0.06);
+        ctx.beginPath(); ctx.moveTo(headPos.centerX, headPos.y); ctx.lineTo(tailPos.centerX, tailPos.y); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
       function drawLaneBlockNote(lane, p, noteType = "tap", isTailCap = false) {
         const isBoth = noteType === "both", isHold = noteType === "hold";
         const pos = getLaneAtP(lane, p);
@@ -2230,16 +2459,7 @@
         ctx.save();
         if (shakeMs > 0) ctx.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
 
-        const sky = ctx.createLinearGradient(0, 0, 0, horizonY + 26);
-        sky.addColorStop(0, "#3b244c"); sky.addColorStop(0.42, "#a85d79"); sky.addColorStop(0.78, "#eb9d75"); sky.addColorStop(1, "#f7d496");
-        ctx.fillStyle = sky; ctx.fillRect(0, 0, w, horizonY + 26);
-
-        ctx.fillStyle = "#5c4954"; ctx.fillRect(0, horizonY - 6, w, h - horizonY + 6);
-        ctx.fillStyle = "#9ca3af";
-        ctx.beginPath();
-        ctx.moveTo(w * 0.5 - roadTopHalf, horizonY); ctx.lineTo(w * 0.5 + roadTopHalf, horizonY);
-        ctx.lineTo(w * 0.5 + roadBotHalf, h); ctx.lineTo(w * 0.5 - roadBotHalf, h);
-        ctx.closePath(); ctx.fill();
+        drawMultiGameBackground(w, h, horizonY, roadTopHalf, roadBotHalf, nowMs);
 
         drawHitZoneBox(0, leftFlash, leftHolding);
         drawHitZoneBox(1, rightFlash, rightHolding);
@@ -2257,11 +2477,7 @@
             if (pHead > 0.02 && endDt > -60) {
               const headPos = getLaneAtP(n.lane, n.holding ? HIT_P : pHead);
               const tailPos = getLaneAtP(n.lane, pTail);
-              ctx.save(); ctx.lineCap = "round";
-              ctx.strokeStyle = n.holding ? "#fde047" : (n.lane === 0 ? "#f472b6" : "#38bdf8");
-              ctx.lineWidth = Math.max(8, headPos.boxSize * 0.28);
-              ctx.beginPath(); ctx.moveTo(headPos.centerX, headPos.y); ctx.lineTo(tailPos.centerX, tailPos.y); ctx.stroke();
-              ctx.restore();
+              drawHighlightedHoldTrail(n.lane, headPos, tailPos, n.holding, nowMs);
               if (pTail > 0.06) tailCaps.push({ lane: n.lane, p: pTail });
             }
           }
@@ -2285,10 +2501,13 @@
         visible.sort((a, b) => a.p - b.p).forEach(({ n, p }) => {
           if (n.type === "both") {
             const pL = getLaneAtP(0, p), pR = getLaneAtP(1, p);
+            drawFlatBlackBlockTrail(0, p, "both");
+            drawFlatBlackBlockTrail(1, p, "both");
             ctx.save(); ctx.strokeStyle = "#fde047"; ctx.lineWidth = Math.max(4, pL.boxSize * 0.14);
             ctx.beginPath(); ctx.moveTo(pL.centerX, pL.y); ctx.lineTo(pR.centerX, pR.y); ctx.stroke(); ctx.restore();
             drawLaneBlockNote(0, p, "both", false); drawLaneBlockNote(1, p, "both", false);
           } else {
+            drawFlatBlackBlockTrail(n.lane, p, n.type);
             drawLaneBlockNote(n.lane, p, n.type, false);
           }
         });
@@ -2399,6 +2618,7 @@
         if (!canRunAction()) return;
         const track = playlist.find((t) => t.id === selectedTrackId) || playlist[0];
         if (!track || !track.url) { showTopLoader("Load a song from gamemusic or local file first", "error", 2000); return; }
+        pickThemeForSong(track.id || track.title);
         const token = ++countdownToken; state = "loading"; startBtn.disabled = true; resultSummary.style.display = "none";
         loadBar.style.width = "35%"; statusLine.textContent = `Analyzing beats: ${track.title}...`;
         score = 0; combo = 0; maxCombo = 0; hits = 0; misses = 0; shakeMs = 0; popups = []; particles = [];
