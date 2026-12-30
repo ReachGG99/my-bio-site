@@ -120,7 +120,7 @@
       gap: 10px;
       padding: 10px 18px;
       border-radius: 999px;
-      background: rgba(8, 12, 22, 0.72);
+      background: rgba(8, 12, 22, 0.78);
       border: 1px solid rgba(var(--glow-rgb), 0.55);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
@@ -132,12 +132,26 @@
       opacity: 0;
       pointer-events: none;
       overflow: hidden;
+      --progress: 0.14;
       transition: transform 0.36s cubic-bezier(0.22, 1.25, 0.36, 1),
                   opacity 0.25s ease,
                   border-color 0.25s ease,
                   box-shadow 0.25s ease;
     }
     .top-loader.show { transform: translate(-50%, 0) scale(1); opacity: 1; }
+    .top-loader::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 3px;
+      width: calc(var(--progress) * 100%);
+      border-radius: 999px;
+      background: linear-gradient(90deg, #f472b6, #38bdf8, #4ade80);
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.85);
+      transition: width 0.22s ease-out;
+      pointer-events: none;
+    }
     .top-loader.loading::after {
       content: "";
       position: absolute;
@@ -153,7 +167,7 @@
     }
     .top-loader.error {
       border-color: rgba(248, 113, 113, 0.85);
-      background: rgba(38, 10, 14, 0.78);
+      background: rgba(38, 10, 14, 0.82);
       color: #fecaca;
       box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4), 0 0 22px rgba(239, 68, 68, 0.52);
       animation: topbarPop 0.36s ease;
@@ -404,22 +418,60 @@
     }
     .game-canvas { display: block; width: 100%; height: 470px; touch-action: none; user-select: none; -webkit-user-select: none; }
 
+    /* Pixel-styled HUD header matching reference card */
     .game-waveform-bar {
       position: absolute; top: 8px; left: 8px; right: 8px; z-index: 4;
-      display: flex; align-items: center; gap: 8px; padding: 5px 9px; border-radius: 4px;
-      background: rgba(18, 14, 28, 0.94); border: 2px solid #f472b6;
-      box-shadow: 0 4px 0 #090c12; pointer-events: none;
+      display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 4px;
+      background: rgba(16, 12, 26, 0.94); border: 2px solid #f472b6;
+      box-shadow: 0 4px 0 #090c12; pointer-events: none; overflow: hidden;
+    }
+    .game-waveform-bar::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 3px;
+      width: var(--song-prog, 0%);
+      background: linear-gradient(90deg, #f472b6, #fde047, #38bdf8);
+      transition: width 0.14s linear;
     }
     .game-vinyl {
-      width: 22px; height: 22px; border-radius: 999px; flex-shrink: 0;
-      background: radial-gradient(circle, #f472b6 0 26%, #111827 28% 58%, #38bdf8 61%, #111827 65% 100%);
+      width: 24px; height: 24px; border-radius: 999px; flex-shrink: 0;
+      background: radial-gradient(circle, #f472b6 0 24%, #111827 26% 56%, #38bdf8 59%, #111827 64% 100%);
       border: 2px solid #f8fafc;
     }
-    .game-vinyl.spin { animation: spinDisc 1.4s linear infinite; }
+    .game-vinyl.spin { animation: spinDisc 1.3s linear infinite; }
     @keyframes spinDisc { to { transform: rotate(360deg); } }
-    .game-wave-bars { flex: 1; display: flex; align-items: center; gap: 2px; height: 16px; overflow: hidden; }
+    .game-wave-bars { flex: 1; display: flex; align-items: center; gap: 2px; height: 18px; overflow: hidden; }
     .game-wave-bars span { flex: 1; height: 35%; border-radius: 1px; background: linear-gradient(180deg, #f472b6, #38bdf8); transition: height 0.07s ease; }
-    .game-track-tag { font-size: 0.66rem; font-weight: 900; color: #f8fafc; letter-spacing: 0.06em; white-space: nowrap; }
+    .game-track-tag { font-size: 0.68rem; font-weight: 900; color: #f8fafc; letter-spacing: 0.07em; white-space: nowrap; }
+
+    /* Reference-style pixel difficulty badge + 4 blocks */
+    .game-diff-badge {
+      position: absolute; top: 46px; left: 50%; transform: translateX(-50%); z-index: 4;
+      display: inline-flex; align-items: center; gap: 5px; padding: 3px 7px;
+      background: rgba(14, 12, 24, 0.94); border: 2px solid #0f172a;
+      box-shadow: 0 3px 0 rgba(9, 12, 18, 0.85); pointer-events: none;
+    }
+    .game-diff-label {
+      font-family: monospace, system-ui; font-size: 0.72rem; font-weight: 900;
+      letter-spacing: 0.08em; color: #f8fafc; text-transform: uppercase;
+    }
+    .game-diff-blocks { display: inline-flex; gap: 3px; }
+    .game-diff-block {
+      width: 9px; height: 9px; border: 2px solid #0f172a;
+      background: rgba(255, 255, 255, 0.14);
+      transition: transform 0.18s ease, background 0.18s ease;
+    }
+    .game-diff-block.on {
+      background: #f472b6;
+      box-shadow: 0 0 8px rgba(244, 114, 182, 0.75);
+      animation: diffPipPulse 1.1s ease-in-out infinite;
+    }
+    @keyframes diffPipPulse {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-2px); }
+    }
 
     .game-inside-pads {
       position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 5;
@@ -483,7 +535,7 @@
 
     .game-overlay {
       position: absolute; inset: 0; z-index: 7; display: flex; flex-direction: column; justify-content: flex-end;
-      padding: 46px 12px 14px; background: linear-gradient(180deg, rgba(6, 9, 18, 0.25) 0%, rgba(6, 9, 18, 0.9) 40%, rgba(6, 9, 18, 0.97) 100%);
+      padding: 78px 12px 14px; background: linear-gradient(180deg, rgba(6, 9, 18, 0.25) 0%, rgba(6, 9, 18, 0.9) 40%, rgba(6, 9, 18, 0.97) 100%);
       overflow-y: auto;
     }
     .game-overlay.hidden { display: none; }
@@ -674,10 +726,10 @@
     .lightbox img { max-width: min(92vw, 420px); max-height: 82vh; border-radius: 24px; border: 1px solid var(--border); }
 
     @media (prefers-reduced-motion: reduce) {
-      .top-loader, .top-loader::after, .top-loader-dot, .skeleton-line, .touch-pop,
+      .top-loader, .top-loader::before, .top-loader::after, .top-loader-dot, .skeleton-line, .touch-pop,
       .tabs::before, .tabs::after, .tab-btn.active, .khqr-slip, button::after, .btn::after, .btn-ok::after, .open-pill::after,
       .card::before, .avatar-btn::before, .panel.active::after, .tab-box::before, .link-card::before,
-      .qr-box::before, .qr-box.is-popping, .audio-fab.muted, .game-vinyl.spin, .game-countdown-num,
+      .qr-box::before, .qr-box.is-popping, .audio-fab.muted, .game-vinyl.spin, .game-countdown-num, .game-diff-block.on,
       html.intro-ready .audio-fab, html.intro-ready .fx-controls, html.intro-ready .card, html.intro-ready .intro-item, .panel-pop .intro-item {
         animation: none !important;
       }
@@ -793,10 +845,20 @@
 
         <div class="game-stage-wrap" id="gameStage">
           <div class="game-viewport">
-            <div class="game-waveform-bar">
+            <div class="game-waveform-bar" id="gWaveBar">
               <div class="game-vinyl" id="gVinyl"></div>
               <div class="game-wave-bars" id="gWaveBars" aria-hidden="true"></div>
               <div class="game-track-tag" id="gTrackTag">SLOWED MIX</div>
+            </div>
+
+            <div class="game-diff-badge" id="gDiffBadge" aria-hidden="true">
+              <span class="game-diff-label" id="gDiffLabel">NORMAL</span>
+              <span class="game-diff-blocks" id="gDiffBlocks">
+                <span class="game-diff-block on"></span>
+                <span class="game-diff-block on"></span>
+                <span class="game-diff-block"></span>
+                <span class="game-diff-block"></span>
+              </span>
             </div>
 
             <canvas id="gameCanvas" class="game-canvas" width="540" height="680"></canvas>
@@ -1075,20 +1137,33 @@
       return "";
     }
 
+    // Topbar shows visual progress bar near end (without printing %)
     const topLoader = document.getElementById("topLoader");
     const topLoaderText = document.getElementById("topLoaderText");
     let toastHideTimer = null;
 
-    function showTopLoader(message = "Loading...", mode = "loading", durationMs = 1700) {
+    function setTopProgress(ratio = 0.2) {
+      const clamped = Math.max(0.08, Math.min(1, Number(ratio) || 0.2));
+      topLoader.style.setProperty("--progress", String(clamped));
+    }
+
+    function showTopLoader(message = "Loading...", mode = "loading", durationMs = 1700, progress = null) {
       clearTimeout(toastHideTimer);
       topLoaderText.textContent = message;
       topLoader.classList.remove("loading", "loaded", "error");
       topLoader.classList.add(mode, "show");
+      if (typeof progress === "number") {
+        setTopProgress(progress);
+      } else if (mode === "loading") {
+        setTopProgress(0.88);
+      } else {
+        setTopProgress(1);
+      }
       if ((mode === "loaded" || mode === "error") && durationMs > 0) {
         toastHideTimer = setTimeout(() => topLoader.classList.remove("show"), durationMs);
       }
     }
-    showTopLoader("Loading background...", "loading", 0);
+    showTopLoader("Loading background...", "loading", 0, 0.86);
 
     function pulseTouchTarget(el) {
       if (!el || !el.classList) return;
@@ -1101,10 +1176,10 @@
       const target = e.target.closest("button, a, input, .link-card, .tab-btn, .preset, .avatar-btn, .audio-fab, .fx-btn");
       if (!target || target.classList.contains("pad-btn")) return;
       pulseTouchTarget(target);
-      if (target.id === "genBtn" && !target.disabled) showTopLoader("Generating KHQR...", "loading", 0);
-      else if (target.id === "downloadQrBtn") showTopLoader("Saving KHQR...", "loading", 0);
-      else if (target.classList.contains("preset")) showTopLoader(`Selected ${target.textContent.trim()}`, "loaded", 950);
-      else if (target.classList.contains("link-card")) showTopLoader(`Opening ${target.querySelector(".link-title")?.textContent || "link"}`, "loaded", 1200);
+      if (target.id === "genBtn" && !target.disabled) showTopLoader("Generating KHQR...", "loading", 0, 0.9);
+      else if (target.id === "downloadQrBtn") showTopLoader("Saving KHQR...", "loading", 0, 0.92);
+      else if (target.classList.contains("preset")) showTopLoader(`Selected ${target.textContent.trim()}`, "loaded", 950, 1);
+      else if (target.classList.contains("link-card")) showTopLoader(`Opening ${target.querySelector(".link-title")?.textContent || "link"}`, "loaded", 1200, 1);
     }, { passive: true });
 
     function enableIntro() { document.documentElement.classList.add("intro-ready"); }
@@ -1129,7 +1204,7 @@
     function markBgReady(label = "Loaded") {
       if (bgReady && label === "Loaded") return;
       bgReady = true;
-      showTopLoader(label, "loaded", 1800);
+      showTopLoader(label, "loaded", 1800, 1);
     }
     if (!bgEnabled) {
       markBgReady("BG off · Ready");
@@ -1137,7 +1212,7 @@
       (bgGifEl.decode ? bgGifEl.decode().catch(() => {}) : Promise.resolve()).then(() => markBgReady("Loaded"));
     } else {
       bgGifEl.addEventListener("load", () => (bgGifEl.decode ? bgGifEl.decode().catch(() => {}) : Promise.resolve()).then(() => markBgReady("Loaded")), { once: true });
-      bgGifEl.addEventListener("error", () => { bgReady = true; showTopLoader("BG failed", "error", 2200); }, { once: true });
+      bgGifEl.addEventListener("error", () => { bgReady = true; showTopLoader("BG failed", "error", 2200, 1); }, { once: true });
     }
 
     bgToggleBtn.addEventListener("click", () => {
@@ -1145,7 +1220,7 @@
       localStorage.setItem(BG_KEY, bgEnabled ? "1" : "0");
       syncBgUi();
       playPopSound(540);
-      showTopLoader(bgEnabled ? "Background enabled" : "Background disabled", bgEnabled ? "loaded" : "error", 1300);
+      showTopLoader(bgEnabled ? "Background enabled" : "Background disabled", bgEnabled ? "loaded" : "error", 1300, 1);
     });
 
     const THEME_KEY = "reachdawg_theme";
@@ -1163,7 +1238,7 @@
       localStorage.setItem(THEME_KEY, currentTheme);
       applyTheme();
       playPopSound(600);
-      showTopLoader(`Switched to ${currentTheme === "mint" ? "Mint" : "Cyan"}`, "loaded", 1400);
+      showTopLoader(`Switched to ${currentTheme === "mint" ? "Mint" : "Cyan"}`, "loaded", 1400, 1);
     });
 
     const SNOW_KEY = "reachdawg_snow_enabled";
@@ -1182,7 +1257,7 @@
       localStorage.setItem(SNOW_KEY, snowEnabled ? "1" : "0");
       syncFxButtons();
       playPopSound(520);
-      showTopLoader(snowEnabled ? "Snow enabled" : "Snow paused", snowEnabled ? "loaded" : "error", 1200);
+      showTopLoader(snowEnabled ? "Snow enabled" : "Snow paused", snowEnabled ? "loaded" : "error", 1200, 1);
       window.dispatchEvent(new Event("reachdawg:snowchange"));
     });
 
@@ -1276,7 +1351,7 @@
           gameAudio.muted = false;
           gameAudio.play().then(syncAudioUi).catch(() => syncAudioUi());
         }
-        if (reason) showTopLoader(reason, "loaded", 1200);
+        if (reason) showTopLoader(reason, "loaded", 1200, 1);
         return;
       }
 
@@ -1286,12 +1361,12 @@
       if (normalMusicEnabled && !onMusicOrGame && !hidden) {
         bgm.muted = false;
         bgm.play().then(() => { autoplayUnlocked = true; syncAudioUi(); }).catch(() => syncAudioUi());
-        if (reason) showTopLoader(reason, "loaded", 1200);
+        if (reason) showTopLoader(reason, "loaded", 1200, 1);
       } else {
         if (!bgm.paused) bgm.pause();
         bgm.muted = true;
         syncAudioUi();
-        if (reason) showTopLoader(reason, "error", 1200);
+        if (reason) showTopLoader(reason, "error", 1200, 1);
       }
     }
 
@@ -1405,7 +1480,7 @@
     document.getElementById("refreshLbBtn").addEventListener("click", async () => {
       playPopSound(600);
       await loadLeaderboard(currentLbRange, currentBoardType);
-      showTopLoader("Leaderboard updated", "loaded", 1200);
+      showTopLoader("Leaderboard updated", "loaded", 1200, 1);
     });
 
     const tabsBar = document.getElementById("tabsBar");
@@ -1442,7 +1517,7 @@
         targetPanel.classList.add("active");
         void targetPanel.offsetWidth;
         targetPanel.classList.add("panel-pop");
-        showTopLoader(`${btn.textContent.trim()} tab`, "loaded", 950);
+        showTopLoader(`${btn.textContent.trim()} tab`, "loaded", 950, 1);
         if (!isGameTab) {
           inGameSession = false;
           syncAudioRouting();
@@ -1473,7 +1548,7 @@
         })
         .catch(() => {});
 
-      if (bgReady) showTopLoader("Loaded", "loaded", 1800);
+      if (bgReady) showTopLoader("Loaded", "loaded", 1800, 1);
     });
 
     (() => {
@@ -1557,7 +1632,7 @@
       ensureSnowLoop();
     })();
 
-    // BEAT SLICES Engine (Multi-BG + Custom BG + Small Black Block Trails + Highlighted Hold Trails)
+    // BEAT SLICES Engine (Pixel Difficulty Badge + Song Progress Bar + Animated GUI + Multi-BG)
     (() => {
       const STORAGE_NAME_KEY = "reachdawg_rhythm_player_name";
       const STORAGE_OFFSET_KEY = "reachdawg_rhythm_offset_ms";
@@ -1572,9 +1647,9 @@
       const GAME_BG_THEMES = ["sakura", "candy", "voxel", "sunset"];
 
       const DIFF_CFG = {
-        easy:   { speed: 0.80, stepMs: 520, minGapMs: 220, holdTailBufferMs: 360, windowMs: 290, mult: 1.0 },
-        normal: { speed: 1.05, stepMs: 360, minGapMs: 155, holdTailBufferMs: 300, windowMs: 245, mult: 1.35 },
-        hard:   { speed: 1.32, stepMs: 260, minGapMs: 115, holdTailBufferMs: 240, windowMs: 205, mult: 1.8 }
+        easy:   { speed: 0.80, stepMs: 520, minGapMs: 220, holdTailBufferMs: 360, windowMs: 290, mult: 1.0, blocks: 1, color: "#4ade80" },
+        normal: { speed: 1.05, stepMs: 360, minGapMs: 155, holdTailBufferMs: 300, windowMs: 245, mult: 1.35, blocks: 2, color: "#38bdf8" },
+        hard:   { speed: 1.32, stepMs: 260, minGapMs: 115, holdTailBufferMs: 240, windowMs: 205, mult: 1.8, blocks: 4, color: "#f472b6" }
       };
 
       const gameStage = document.getElementById("gameStage");
@@ -1588,6 +1663,8 @@
       const bgFileInput = document.getElementById("gBgFileInput");
       const gBgThemeState = document.getElementById("gBgThemeState");
       const diffPills = document.getElementById("gDiffPills");
+      const gDiffLabel = document.getElementById("gDiffLabel");
+      const gDiffBlocks = document.getElementById("gDiffBlocks");
       const playerInput = document.getElementById("gPlayerName");
       const startBtn = document.getElementById("gStartBtn");
       const pauseBtn = document.getElementById("gamePauseBtn");
@@ -1599,16 +1676,28 @@
       const statusLine = document.getElementById("gameStatusLine");
       const resultSummary = document.getElementById("gResultSummary");
       const vinyl = document.getElementById("gVinyl");
+      const waveBar = document.getElementById("gWaveBar");
       const trackTag = document.getElementById("gTrackTag");
       const waveWrap = document.getElementById("gWaveBars");
       const padLeft = document.getElementById("padLeft");
       const padRight = document.getElementById("padRight");
 
-      const waveSpans = Array.from({ length: 28 }, () => {
+      const waveSpans = Array.from({ length: 34 }, () => {
         const s = document.createElement("span");
         waveWrap.appendChild(s);
         return s;
       });
+
+      function syncDiffBadge() {
+        const cfg = DIFF_CFG[selectedDiff] || DIFF_CFG.normal;
+        gDiffLabel.textContent = selectedDiff.toUpperCase();
+        const blockEls = Array.from(gDiffBlocks.children);
+        blockEls.forEach((el, i) => {
+          const on = i < cfg.blocks;
+          el.classList.toggle("on", on);
+          el.style.background = on ? cfg.color : "rgba(255, 255, 255, 0.14)";
+        });
+      }
 
       playerInput.value = localStorage.getItem(STORAGE_NAME_KEY) || "";
       playerInput.addEventListener("input", () => localStorage.setItem(STORAGE_NAME_KEY, playerInput.value.trim().slice(0, 20)));
@@ -1623,7 +1712,6 @@
       let actionLockedUntil = 0;
       let countdownToken = 0;
 
-      // Multi-BG + Custom BG state
       let bgMode = localStorage.getItem(STORAGE_BG_MODE_KEY) || "auto";
       let activeAutoTheme = "sakura";
       let customBgImg = null;
@@ -1633,10 +1721,7 @@
         if (!src) return;
         customBgSrc = src;
         const img = new Image();
-        img.onload = () => {
-          customBgImg = img;
-          drawGame(performance.now());
-        };
+        img.onload = () => { customBgImg = img; drawGame(performance.now()); };
         img.src = src;
         if (saveToStorage && src.startsWith("data:image/")) {
           try { localStorage.setItem(STORAGE_CUSTOM_BG_KEY, src); } catch {}
@@ -1646,19 +1731,13 @@
       function syncBgModeUi() {
         if (bgSelect) bgSelect.value = bgMode;
         if (gBgThemeState) {
-          gBgThemeState.textContent = bgMode === "custom"
-            ? "Custom"
-            : bgMode === "auto"
-              ? `Auto (${activeAutoTheme})`
-              : bgMode.toUpperCase();
+          gBgThemeState.textContent = bgMode === "custom" ? "Custom" : bgMode === "auto" ? `Auto (${activeAutoTheme})` : bgMode.toUpperCase();
         }
       }
 
-      try {
-        const savedBg = localStorage.getItem(STORAGE_CUSTOM_BG_KEY);
-        if (savedBg) setCustomBgFromSrc(savedBg, false);
-      } catch {}
+      try { const savedBg = localStorage.getItem(STORAGE_CUSTOM_BG_KEY); if (savedBg) setCustomBgFromSrc(savedBg, false); } catch {}
       syncBgModeUi();
+      syncDiffBadge();
 
       function pickThemeForSong(seedKey = "") {
         const idx = hashSeed(seedKey || String(Date.now())) % GAME_BG_THEMES.length;
@@ -1668,14 +1747,10 @@
 
       bgSelect.addEventListener("change", () => {
         bgMode = bgSelect.value;
-        if (bgMode === "custom" && !customBgImg) {
-          bgFileInput.click();
-          return;
-        }
+        if (bgMode === "custom" && !customBgImg) { bgFileInput.click(); return; }
         try { localStorage.setItem(STORAGE_BG_MODE_KEY, bgMode); } catch {}
-        syncBgModeUi();
-        drawGame(performance.now());
-        showTopLoader(`Game BG: ${gBgThemeState.textContent}`, "loaded", 1200);
+        syncBgModeUi(); drawGame(performance.now());
+        showTopLoader(`Game BG: ${gBgThemeState.textContent}`, "loaded", 1200, 1);
       });
 
       bgFileInput.addEventListener("change", (e) => {
@@ -1689,7 +1764,7 @@
           try { localStorage.setItem(STORAGE_BG_MODE_KEY, "custom"); } catch {}
           setCustomBgFromSrc(dataUrl, true);
           syncBgModeUi();
-          showTopLoader("Custom game BG loaded", "loaded", 1500);
+          showTopLoader("Custom game BG loaded", "loaded", 1500, 1);
         };
         reader.readAsDataURL(file);
       });
@@ -1744,25 +1819,15 @@
           const order = ["auto", "sakura", "candy", "voxel", "sunset", "custom"];
           const nextIdx = (order.indexOf(bgMode) + 1) % order.length;
           bgMode = order[nextIdx];
-          if (bgMode === "custom" && !customBgImg) {
-            bgFileInput.click();
-            return;
-          }
+          if (bgMode === "custom" && !customBgImg) { bgFileInput.click(); return; }
           try { localStorage.setItem(STORAGE_BG_MODE_KEY, bgMode); } catch {}
-          syncBgModeUi();
-          drawGame(performance.now());
-          showTopLoader(`Game BG: ${gBgThemeState.textContent}`, "loaded", 1200);
+          syncBgModeUi(); drawGame(performance.now());
+          showTopLoader(`Game BG: ${gBgThemeState.textContent}`, "loaded", 1200, 1);
         } else if (action === "bgclear") {
-          bgMode = "auto";
-          customBgImg = null;
-          customBgSrc = "";
-          try {
-            localStorage.setItem(STORAGE_BG_MODE_KEY, "auto");
-            localStorage.removeItem(STORAGE_CUSTOM_BG_KEY);
-          } catch {}
-          syncBgModeUi();
-          drawGame(performance.now());
-          showTopLoader("Reset to Auto Game BG", "loaded", 1200);
+          bgMode = "auto"; customBgImg = null; customBgSrc = "";
+          try { localStorage.setItem(STORAGE_BG_MODE_KEY, "auto"); localStorage.removeItem(STORAGE_CUSTOM_BG_KEY); } catch {}
+          syncBgModeUi(); drawGame(performance.now());
+          showTopLoader("Reset to Auto Game BG", "loaded", 1200, 1);
         } else if (action === "fullscreen") { toggleGameFullscreen(); setDotsOpen(false); }
         else if (action === "zoom") { zoomIndex = (zoomIndex + 1) % ZOOM_LEVELS.length; applyGameZoom(); }
         else if (action === "audio") {
@@ -1799,7 +1864,7 @@
             trackTag.textContent = (tr?.title || "TRACK").toUpperCase().slice(0, 20);
             pickThemeForSong(tr?.id || tr?.title || "");
             drawGame(performance.now());
-            showTopLoader(`Picked ${tr?.title || "track"}`, "loaded", 1100);
+            showTopLoader(`Picked ${tr?.title || "track"}`, "loaded", 1100, 1);
           });
         });
       }
@@ -1832,6 +1897,7 @@
         btn.addEventListener("click", () => {
           selectedDiff = btn.dataset.diff;
           diffPills.querySelectorAll(".diff-btn").forEach((b) => b.classList.toggle("active", b === btn));
+          syncDiffBadge();
           playPopSound(560);
         });
       });
@@ -1848,7 +1914,7 @@
         pickThemeForSong(item.title);
         renderPlaylistUI();
         drawGame(performance.now());
-        showTopLoader(`Loaded ${item.title}`, "loaded", 1500);
+        showTopLoader(`Loaded ${item.title}`, "loaded", 1500, 1);
       });
 
       let state = "menu";
@@ -1897,18 +1963,14 @@
       function hashSeed(str) {
         let h = 2166136261 >>> 0;
         const s = String(str || "song");
-        for (let i = 0; i < s.length; i++) {
-          h ^= s.charCodeAt(i);
-          h = Math.imul(h, 16777619);
-        }
+        for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
         return h >>> 0;
       }
 
       function mulberry32(seed) {
         let a = seed >>> 0;
         return function () {
-          a |= 0;
-          a = (a + 0x6d2b79f5) | 0;
+          a |= 0; a = (a + 0x6d2b79f5) | 0;
           let t = Math.imul(a ^ (a >>> 15), 1 | a);
           t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
           return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
@@ -1921,53 +1983,32 @@
         const out = [];
         const bucketCount = Math.max(1, peaks.length);
         const minGapSec = cfg.minGapMs / 1000;
-
-        let id = 1;
-        let lastLaneTime = [-99, -99];
-        let lastAnyTime = -99;
-        let holdBusyUntil = [-99, -99];
-
+        let id = 1, lastLaneTime = [-99, -99], lastAnyTime = -99, holdBusyUntil = [-99, -99];
         const sorted = [...events].sort((a, b) => a.timeSec - b.timeSec);
 
         for (let i = 0; i < sorted.length; i++) {
-          const ev = sorted[i];
-          const t = ev.timeSec;
+          const ev = sorted[i], t = ev.timeSec;
           if (t < 1.15 || t > totalSec - 0.9) continue;
-
           const bIdx = Math.min(bucketCount - 1, Math.floor((t / Math.max(1, totalSec)) * bucketCount));
           const energy = peaks[bIdx] || ev.strength || 0.5;
-
           const isChord = ev.kind === "both" || (ev.lowRatio > 0.32 && ev.highRatio > 0.28 && energy > 0.58);
           if (isChord) {
-            if (t - lastAnyTime < Math.max(0.28, minGapSec * 1.4)) continue;
-            if (t < holdBusyUntil[0] || t < holdBusyUntil[1]) continue;
-            out.push({
-              id: id++, type: "both", lane: 2, timeMs: Math.round(t * 1000), holdMs: 0,
-              hit: false, missed: false, holding: false, holdCompleted: false
-            });
-            lastAnyTime = t; lastLaneTime[0] = t; lastLaneTime[1] = t;
-            continue;
+            if (t - lastAnyTime < Math.max(0.28, minGapSec * 1.4) || t < holdBusyUntil[0] || t < holdBusyUntil[1]) continue;
+            out.push({ id: id++, type: "both", lane: 2, timeMs: Math.round(t * 1000), holdMs: 0, hit: false, missed: false, holding: false, holdCompleted: false });
+            lastAnyTime = t; lastLaneTime[0] = t; lastLaneTime[1] = t; continue;
           }
-
           const preferredLane = ev.lane === 0 || ev.lane === 1 ? ev.lane : (ev.lowRatio >= ev.highRatio ? 0 : 1);
           const altLane = preferredLane === 0 ? 1 : 0;
           let lane = preferredLane;
-
           if (t - lastLaneTime[lane] < minGapSec || t < holdBusyUntil[lane]) {
             if (t - lastLaneTime[altLane] >= minGapSec && t >= holdBusyUntil[altLane]) lane = altLane;
             else continue;
           }
-
           const nextSameLane = sorted.find((x, j) => j > i && x.timeSec > t + 0.45 && (x.lane === lane || x.kind === "both"));
           const roomSec = nextSameLane ? (nextSameLane.timeSec - t) : 1.5;
           const canHold = roomSec >= 0.96 && t > holdBusyUntil[lane] + 0.34 && (energy > 0.72 || (ev.sustain > 0.62 && rng() < 0.32));
           const holdMs = canHold ? Math.min(860, Math.max(440, Math.round((roomSec - 0.38) * 680))) : 0;
-
-          out.push({
-            id: id++, type: holdMs > 0 ? "hold" : "tap", lane, timeMs: Math.round(t * 1000), holdMs,
-            hit: false, missed: false, holding: false, holdCompleted: false
-          });
-
+          out.push({ id: id++, type: holdMs > 0 ? "hold" : "tap", lane, timeMs: Math.round(t * 1000), holdMs, hit: false, missed: false, holding: false, holdCompleted: false });
           lastLaneTime[lane] = t; lastAnyTime = t;
           if (holdMs > 0) holdBusyUntil[lane] = t + holdMs / 1000 + cfg.holdTailBufferMs / 1000;
         }
@@ -1976,12 +2017,10 @@
           const stepSec = cfg.stepMs / 1000;
           for (let t = 1.2; t < totalSec - 1; t += stepSec) {
             const idx = Math.round(t / stepSec);
-            if (idx % 8 === 0) out.push({ id: id++, type: "both", lane: 2, timeMs: Math.round(t * 1000), holdMs: 0, hit: false, missed: false, holding: false, holdCompleted: false });
-            else out.push({ id: id++, type: "tap", lane: idx % 2, timeMs: Math.round(t * 1000), holdMs: 0, hit: false, missed: false, holding: false, holdCompleted: false });
+            out.push({ id: id++, type: idx % 8 === 0 ? "both" : "tap", lane: idx % 8 === 0 ? 2 : idx % 2, timeMs: Math.round(t * 1000), holdMs: 0, hit: false, missed: false, holding: false, holdCompleted: false });
           }
           out.sort((a, b) => a.timeMs - b.timeMs);
         }
-
         return out;
       }
 
@@ -2000,67 +2039,40 @@
           const ch0 = decoded.getChannelData(0);
           const ch1 = decoded.numberOfChannels > 1 ? decoded.getChannelData(1) : ch0;
           const totalSec = decoded.duration || fallbackSec;
-
-          const buckets = 280;
-          const block = Math.max(1, Math.floor(ch0.length / buckets));
-          const peaks = [];
+          const buckets = 280, block = Math.max(1, Math.floor(ch0.length / buckets)), peaks = [];
           let maxP = 0.001;
           for (let i = 0; i < buckets; i++) {
-            let sum = 0;
-            const start = i * block;
+            let sum = 0; const start = i * block;
             for (let j = 0; j < block; j += 8) sum += Math.abs((ch0[start + j] || 0) + (ch1[start + j] || 0)) * 0.5;
-            const avg = sum / Math.ceil(block / 8);
-            peaks.push(avg);
-            if (avg > maxP) maxP = avg;
+            const avg = sum / Math.ceil(block / 8); peaks.push(avg); if (avg > maxP) maxP = avg;
           }
           const normPeaks = peaks.map((p) => p / maxP);
-
-          const frameSize = Math.max(256, Math.floor(sr * 0.02));
-          const hop = Math.max(128, Math.floor(frameSize * 0.5));
+          const frameSize = Math.max(256, Math.floor(sr * 0.02)), hop = Math.max(128, Math.floor(frameSize * 0.5));
           const lowEnv = [], highEnv = [];
-          let lp = 0;
-          const alphaLp = Math.min(0.92, (2 * Math.PI * 190) / sr);
+          let lp = 0; const alphaLp = Math.min(0.92, (2 * Math.PI * 190) / sr);
           let maxLow = 1e-6, maxHigh = 1e-6;
-
           for (let pos = 0; pos + frameSize < ch0.length; pos += hop) {
             let sumLp = 0, sumHp = 0;
             for (let k = 0; k < frameSize; k += 2) {
               const s = ((ch0[pos + k] || 0) + (ch1[pos + k] || 0)) * 0.5;
-              lp = lp + alphaLp * (s - lp);
-              const hp = s - lp;
+              lp = lp + alphaLp * (s - lp); const hp = s - lp;
               sumLp += lp * lp; sumHp += hp * hp;
             }
-            const rLow = Math.sqrt(sumLp / (frameSize / 2));
-            const rHigh = Math.sqrt(sumHp / (frameSize / 2));
-            lowEnv.push(rLow); highEnv.push(rHigh);
-            if (rLow > maxLow) maxLow = rLow;
-            if (rHigh > maxHigh) maxHigh = rHigh;
+            const rLow = Math.sqrt(sumLp / (frameSize / 2)), rHigh = Math.sqrt(sumHp / (frameSize / 2));
+            lowEnv.push(rLow); highEnv.push(rHigh); if (rLow > maxLow) maxLow = rLow; if (rHigh > maxHigh) maxHigh = rHigh;
           }
-
-          const events = [];
-          const minSepFrames = Math.max(3, Math.floor((cfg.minGapMs / 1000) * (sr / hop)));
+          const events = [], minSepFrames = Math.max(3, Math.floor((cfg.minGapMs / 1000) * (sr / hop)));
           let lastEventFrame = -minSepFrames;
-
           for (let i = 2; i < lowEnv.length - 2; i++) {
             const lCur = lowEnv[i] / maxLow, hCur = highEnv[i] / maxHigh;
-            const lFlux = Math.max(0, lCur - lowEnv[i - 1] / maxLow);
-            const hFlux = Math.max(0, hCur - highEnv[i - 1] / maxHigh);
+            const lFlux = Math.max(0, lCur - lowEnv[i - 1] / maxLow), hFlux = Math.max(0, hCur - highEnv[i - 1] / maxHigh);
             let lAvg = 0, hAvg = 0;
-            for (let j = i - 6; j <= i + 6; j++) {
-              if (j >= 0 && j < lowEnv.length) { lAvg += lowEnv[j] / maxLow; hAvg += highEnv[j] / maxHigh; }
-            }
+            for (let j = i - 6; j <= i + 6; j++) if (j >= 0 && j < lowEnv.length) { lAvg += lowEnv[j] / maxLow; hAvg += highEnv[j] / maxHigh; }
             lAvg /= 13; hAvg /= 13;
             const threshL = diffKey === "hard" ? 0.032 : diffKey === "easy" ? 0.075 : 0.05;
             const threshH = diffKey === "hard" ? 0.030 : diffKey === "easy" ? 0.070 : 0.048;
-            const hitL = lFlux > Math.max(threshL, lAvg * 0.32) && lCur >= lowEnv[i - 1] / maxLow;
-            const hitH = hFlux > Math.max(threshH, hAvg * 0.30) && hCur >= highEnv[i - 1] / maxHigh;
-            if ((hitL || hitH) && i - lastEventFrame >= minSepFrames) {
-              events.push({
-                timeSec: (i * hop) / sr,
-                kind: hitL && hitH && (lCur + hCur) > 0.85 ? "both" : "single",
-                lane: hitL && !hitH ? 0 : hitH && !hitL ? 1 : (lCur >= hCur ? 0 : 1),
-                lowRatio: lCur, highRatio: hCur, strength: Math.max(lCur, hCur), sustain: lCur
-              });
+            if ((lFlux > Math.max(threshL, lAvg * 0.32) || hFlux > Math.max(threshH, hAvg * 0.30)) && i - lastEventFrame >= minSepFrames) {
+              events.push({ timeSec: (i * hop) / sr, kind: lFlux > threshL && hFlux > threshH && (lCur + hCur) > 0.85 ? "both" : "single", lane: lCur >= hCur ? 0 : 1, lowRatio: lCur, highRatio: hCur, strength: Math.max(lCur, hCur), sustain: lCur });
               lastEventFrame = i;
             }
           }
@@ -2068,16 +2080,13 @@
         } catch {
           const rng = mulberry32(hashSeed(`${seedKey}:${diffKey}`));
           const fallbackPeaks = Array.from({ length: 280 }, (_, i) => 0.35 + 0.55 * Math.abs(Math.sin(i * 0.31 + rng())));
-          const stepSec = cfg.stepMs / 1000;
-          const fallbackEvents = [];
+          const stepSec = cfg.stepMs / 1000, fallbackEvents = [];
           for (let t = 1.2; t < fallbackSec - 1; t += stepSec) {
             const isBoth = Math.floor(t / stepSec) % 8 === 0;
             fallbackEvents.push({ timeSec: t, kind: isBoth ? "both" : "single", lane: rng() < 0.5 ? 0 : 1, lowRatio: 0.6, highRatio: 0.5, strength: 0.7, sustain: 0.5 });
           }
           return { duration: fallbackSec, notes: buildSongBeatPattern(fallbackEvents, fallbackPeaks, fallbackSec, diffKey, seedKey) };
-        } finally {
-          if (tempCtx && tempCtx.close) tempCtx.close().catch(() => {});
-        }
+        } finally { if (tempCtx && tempCtx.close) tempCtx.close().catch(() => {}); }
       }
 
       function updateHud(elapsedSec = 0) {
@@ -2086,45 +2095,29 @@
         document.getElementById("gTime").textContent = `${formatClock(elapsedSec)}/${formatClock(durationSec)}`;
         const total = hits + misses;
         document.getElementById("gAcc").textContent = `${total > 0 ? Math.round((hits / total) * 100) : 100}%`;
+        const ratio = durationSec > 0 ? Math.max(0, Math.min(1, elapsedSec / durationSec)) : 0;
+        waveBar.style.setProperty("--song-prog", `${(ratio * 100).toFixed(2)}%`);
+        if (state === "playing") setTopProgress(0.2 + ratio * 0.8);
       }
 
       function spawnParticles(x, y, color, count = 12) {
         for (let i = 0; i < count; i++) {
-          const ang = -Math.PI * Math.random() * 1.15 - 0.1;
-          const spd = 2.0 + Math.random() * 4.0;
-          particles.push({
-            x: x + (Math.random() - 0.5) * 20, y: y + (Math.random() - 0.5) * 14,
-            vx: Math.cos(ang) * spd + (Math.random() - 0.5) * 2.0,
-            vy: Math.sin(ang) * spd - 1.2,
-            size: 5 + Math.floor(Math.random() * 4) * 2, life: 1,
-            color: i % 3 === 0 ? "#ffffff" : color
-          });
+          const ang = -Math.PI * Math.random() * 1.15 - 0.1, spd = 2.0 + Math.random() * 4.0;
+          particles.push({ x: x + (Math.random() - 0.5) * 20, y: y + (Math.random() - 0.5) * 14, vx: Math.cos(ang) * spd + (Math.random() - 0.5) * 2.0, vy: Math.sin(ang) * spd - 1.2, size: 5 + Math.floor(Math.random() * 4) * 2, life: 1, color: i % 3 === 0 ? "#ffffff" : color });
         }
       }
 
-      function getRoadMetrics() {
-        const w = canvas.width, h = canvas.height, horizonY = 185, targetY = h - 195;
-        return { w, h, horizonY, targetY, roadTopHalf: w * 0.064, roadBotHalf: w * 0.43 };
-      }
-
+      function getRoadMetrics() { const w = canvas.width, h = canvas.height, horizonY = 185, targetY = h - 195; return { w, h, horizonY, targetY, roadTopHalf: w * 0.064, roadBotHalf: w * 0.43 }; }
       function getLaneAtP(lane, p) {
         const { w, horizonY, targetY, roadTopHalf, roadBotHalf } = getRoadMetrics();
-        const clampedP = Math.max(0, Math.min(1.18, p));
-        const y = horizonY + (targetY - horizonY) * (clampedP * clampedP);
-        const halfW = roadTopHalf + (roadBotHalf - roadTopHalf) * clampedP;
-        const centerGap = 4 + clampedP * 8;
-        const isLeft = lane === 0;
-        const innerX = isLeft ? (w * 0.5 - centerGap) : (w * 0.5 + centerGap);
-        const outerX = isLeft ? (w * 0.5 - halfW) : (w * 0.5 + halfW);
-        const centerX = (innerX + outerX) * 0.5;
-        const boxSize = Math.max(16, Math.round(18 + clampedP * 64));
-        return { centerX, y, boxSize };
+        const cp = Math.max(0, Math.min(1.18, p)), y = horizonY + (targetY - horizonY) * (cp * cp);
+        const halfW = roadTopHalf + (roadBotHalf - roadTopHalf) * cp, centerGap = 4 + cp * 8, isLeft = lane === 0;
+        const innerX = isLeft ? (w * 0.5 - centerGap) : (w * 0.5 + centerGap), outerX = isLeft ? (w * 0.5 - halfW) : (w * 0.5 + halfW);
+        return { centerX: (innerX + outerX) * 0.5, y, boxSize: Math.max(16, Math.round(18 + cp * 64)) };
       }
-
       function getLaneBoxGeometry(lane) {
-        const center = getLaneAtP(lane, HIT_P);
-        const half = center.boxSize * 0.5;
-        return { left: center.centerX - half, right: center.centerX + half, top: center.y - half, bottom: center.y + half, size: center.boxSize, centerX: center.centerX, centerY: center.y };
+        const c = getLaneAtP(lane, HIT_P), half = c.boxSize * 0.5;
+        return { left: c.centerX - half, right: c.centerX + half, top: c.y - half, bottom: c.y + half, size: c.boxSize, centerX: c.centerX, centerY: c.y };
       }
 
       function setLaneHoldState(lane, isDown) {
@@ -2132,8 +2125,7 @@
         else { rightHolding = isDown; padRight.classList.toggle("is-down", isDown); }
         if (!isDown) activePadPointer[lane] = null;
         if (!isDown && activeHoldNote[lane]) {
-          const hn = activeHoldNote[lane];
-          const nowSongMs = getCurrentSongMs(performance.now());
+          const hn = activeHoldNote[lane], nowSongMs = getCurrentSongMs(performance.now());
           if (!hn.holdCompleted && nowSongMs < hn.timeMs + hn.holdMs - 180) {
             hn.holding = false; combo = 0; misses++; faceMood = "miss"; faceMoodMs = 360;
             const geo = getLaneBoxGeometry(lane);
@@ -2159,12 +2151,8 @@
         score += Math.round((isPerfect ? 120 : 80) * (1 + Math.min(3, Math.floor(combo / 10) * 0.25)) * cfg.mult);
         spawnParticles(geo.centerX, geo.centerY, lane === 0 ? "#f472b6" : "#38bdf8", isPerfect ? 16 : 10);
         popups.push({ x: geo.centerX, y: geo.centerY - 36, text: isPerfect ? "PERFECT!" : "GOOD!", color: isPerfect ? "#fde047" : "#f8fafc", life: 1 });
-        faceMood = "hype"; faceMoodMs = 360;
-        playPopSound(isPerfect ? 840 : 660);
-        if (bestNote.holdMs > 0) {
-          bestNote.holding = true; activeHoldNote[lane] = bestNote; holdScoreAccumMs[lane] = 0;
-          faceMood = "hold"; faceMoodMs = 460;
-        }
+        faceMood = "hype"; faceMoodMs = 360; playPopSound(isPerfect ? 840 : 660);
+        if (bestNote.holdMs > 0) { bestNote.holding = true; activeHoldNote[lane] = bestNote; holdScoreAccumMs[lane] = 0; faceMood = "hold"; faceMoodMs = 460; }
         return true;
       }
 
@@ -2176,17 +2164,14 @@
           if (diff <= cfg.windowMs * 1.45 && diff < bestDiff) { bestDiff = diff; bestNote = n; }
         }
         const gL = getLaneBoxGeometry(0), gR = getLaneBoxGeometry(1);
-        const midX = (gL.centerX + gR.centerX) * 0.5, midY = (gL.centerY + gR.centerY) * 0.5;
         if (!bestNote) return false;
         bestNote.hit = true;
         const isPerfect = bestDiff <= cfg.windowMs * 0.65;
         combo++; maxCombo = Math.max(maxCombo, combo); hits++;
         score += Math.round((isPerfect ? 220 : 150) * (1 + Math.min(3, Math.floor(combo / 10) * 0.25)) * cfg.mult);
-        spawnParticles(gL.centerX, gL.centerY, "#fde047", 14);
-        spawnParticles(gR.centerX, gR.centerY, "#fde047", 14);
-        popups.push({ x: midX, y: midY - 42, text: isPerfect ? "BOTH PERFECT!" : "BOTH HIT!", color: "#fde047", life: 1.05 });
-        faceMood = "hype"; faceMoodMs = 420;
-        playPopSound(isPerfect ? 960 : 780);
+        spawnParticles(gL.centerX, gL.centerY, "#fde047", 14); spawnParticles(gR.centerX, gR.centerY, "#fde047", 14);
+        popups.push({ x: (gL.centerX + gR.centerX) * 0.5, y: (gL.centerY + gR.centerY) * 0.5 - 42, text: isPerfect ? "BOTH PERFECT!" : "BOTH HIT!", color: "#fde047", life: 1.05 });
+        faceMood = "hype"; faceMoodMs = 420; playPopSound(isPerfect ? 960 : 780);
         return true;
       }
 
@@ -2197,10 +2182,7 @@
       function finalizeSingleLanePress(lane, songMsAtPress) {
         if (state !== "playing") return;
         const cfg = DIFF_CFG[selectedDiff] || DIFF_CFG.normal;
-        if (judgeSingleLane(lane, songMsAtPress, cfg)) {
-          updateHud(getCurrentSongMs(performance.now()) / 1000);
-          return;
-        }
+        if (judgeSingleLane(lane, songMsAtPress, cfg)) { updateHud(getCurrentSongMs(performance.now()) / 1000); return; }
         if (hasUpcomingBothNote(songMsAtPress, cfg)) return;
         combo = 0; shakeMs = 90; faceMood = "miss"; faceMoodMs = 340;
         const geo = getLaneBoxGeometry(lane);
@@ -2209,311 +2191,183 @@
       }
 
       function triggerLanePress(lane) {
-        const nowPerf = performance.now();
-        const other = lane === 0 ? 1 : 0;
-        const otherHeld = other === 0 ? leftHolding : rightHolding;
-        const otherPending = pendingPressTimer[other] !== null;
+        const nowPerf = performance.now(), other = lane === 0 ? 1 : 0;
+        const otherHeld = other === 0 ? leftHolding : rightHolding, otherPending = pendingPressTimer[other] !== null;
         const nearSimultaneous = otherHeld || otherPending || (nowPerf - lastLanePressMs[other] <= CHORD_PAIR_WINDOW_MS);
-
-        setLaneHoldState(lane, true);
-        lastLanePressMs[lane] = nowPerf;
-
+        setLaneHoldState(lane, true); lastLanePressMs[lane] = nowPerf;
         if (state !== "playing") return;
-        const cfg = DIFF_CFG[selectedDiff] || DIFF_CFG.normal;
-        const nowSongMs = getCurrentSongMs(nowPerf);
-        if (lane === 0) { leftFlash = 1; leftSwing = 1; }
-        else { rightFlash = 1; rightSwing = 1; }
-
+        const cfg = DIFF_CFG[selectedDiff] || DIFF_CFG.normal, nowSongMs = getCurrentSongMs(nowPerf);
+        if (lane === 0) { leftFlash = 1; leftSwing = 1; } else { rightFlash = 1; rightSwing = 1; }
         if (nearSimultaneous) {
           bothFlash = 1;
           if (pendingPressTimer[other]) { clearTimeout(pendingPressTimer[other]); pendingPressTimer[other] = null; }
           if (pendingPressTimer[lane]) { clearTimeout(pendingPressTimer[lane]); pendingPressTimer[lane] = null; }
-
           const chordSongMs = otherPending ? Math.round((pendingPressSongMs[other] + nowSongMs) * 0.5) : nowSongMs;
-          if (judgeBothTap(chordSongMs, cfg)) {
-            updateHud(nowSongMs / 1000);
-            return;
+          if (!judgeBothTap(chordSongMs, cfg)) {
+            const h0 = judgeSingleLane(0, chordSongMs, cfg), h1 = judgeSingleLane(1, chordSongMs, cfg);
+            if (!h0 && !h1) {
+              combo = 0; shakeMs = 90; faceMood = "miss"; faceMoodMs = 340;
+              const gL = getLaneBoxGeometry(0), gR = getLaneBoxGeometry(1);
+              popups.push({ x: (gL.centerX + gR.centerX) * 0.5, y: gL.top - 36, text: "MISS", color: "#fb7185", life: 0.8 });
+            }
           }
-          const h0 = judgeSingleLane(0, chordSongMs, cfg);
-          const h1 = judgeSingleLane(1, chordSongMs, cfg);
-          if (!h0 && !h1) {
-            combo = 0; shakeMs = 90; faceMood = "miss"; faceMoodMs = 340;
-            const gL = getLaneBoxGeometry(0), gR = getLaneBoxGeometry(1);
-            popups.push({ x: (gL.centerX + gR.centerX) * 0.5, y: gL.top - 36, text: "MISS", color: "#fb7185", life: 0.8 });
-          }
-          updateHud(nowSongMs / 1000);
-          return;
+          updateHud(nowSongMs / 1000); return;
         }
-
         pendingPressSongMs[lane] = nowSongMs;
         if (pendingPressTimer[lane]) clearTimeout(pendingPressTimer[lane]);
-        pendingPressTimer[lane] = setTimeout(() => {
-          pendingPressTimer[lane] = null;
-          finalizeSingleLanePress(lane, pendingPressSongMs[lane] || nowSongMs);
-        }, CHORD_BUFFER_MS);
+        pendingPressTimer[lane] = setTimeout(() => { pendingPressTimer[lane] = null; finalizeSingleLanePress(lane, pendingPressSongMs[lane] || nowSongMs); }, CHORD_BUFFER_MS);
       }
 
       function drawPixelHeart(x, y, size, color) {
-        ctx.fillStyle = color;
-        const s = size / 5;
+        ctx.fillStyle = color; const s = size / 5;
         [[1,0],[3,0],[0,1],[1,1],[2,1],[3,1],[4,1],[0,2],[1,2],[2,2],[3,2],[4,2],[1,3],[2,3],[3,3],[2,4]]
           .forEach(([px, py]) => ctx.fillRect(x + (px - 2) * s, y + (py - 2) * s, Math.ceil(s), Math.ceil(s)));
       }
 
       function drawPic2Character(w, h, nowMs) {
-        const cx = w * 0.5;
-        const bob = Math.sin(nowMs * 0.011) * ((leftHolding || rightHolding) ? 4 : 2);
-        const baseY = h - 76 + bob;
-        const lLift = leftSwing * 24 + (leftHolding ? 16 : 0);
-        const rLift = rightSwing * 24 + (rightHolding ? 16 : 0);
-
+        const cx = w * 0.5, bob = Math.sin(nowMs * 0.011) * ((leftHolding || rightHolding) ? 4 : 2), baseY = h - 76 + bob;
+        const lLift = leftSwing * 24 + (leftHolding ? 16 : 0), rLift = rightSwing * 24 + (rightHolding ? 16 : 0);
         const drawGlove = (gx, gy, mainColor, darkColor) => {
-          ctx.save();
-          ctx.fillStyle = darkColor; ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 3.5;
+          ctx.save(); ctx.fillStyle = darkColor; ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 3.5;
           ctx.beginPath(); ctx.roundRect(gx - 38, gy - 30, 76, 64, 18); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = mainColor;
-          ctx.beginPath(); ctx.roundRect(gx - 35, gy - 33, 70, 56, 16); ctx.fill(); ctx.stroke();
-          drawPixelHeart(gx, gy - 6, 15, "#fff1f2");
-          ctx.restore();
+          ctx.fillStyle = mainColor; ctx.beginPath(); ctx.roundRect(gx - 35, gy - 33, 70, 56, 16); ctx.fill(); ctx.stroke();
+          drawPixelHeart(gx, gy - 6, 15, "#fff1f2"); ctx.restore();
         };
-
-        drawGlove(cx - 92, baseY - 8 - lLift, "#f472b6", "#9d174d");
-        drawGlove(cx + 92, baseY - 8 - rLift, "#38bdf8", "#0369a1");
-
-        const hy = baseY - 38;
-        ctx.fillStyle = "#f8fafc"; ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 3.5;
+        drawGlove(cx - 92, baseY - 8 - lLift, "#f472b6", "#9d174d"); drawGlove(cx + 92, baseY - 8 - rLift, "#38bdf8", "#0369a1");
+        const hy = baseY - 38; ctx.fillStyle = "#f8fafc"; ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 3.5;
         ctx.beginPath(); ctx.roundRect(cx - 46, hy - 34, 92, 66, 15); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = "#f472b6";
-        ctx.fillRect(cx - 36, hy - 48, 17, 17); ctx.strokeRect(cx - 36, hy - 48, 17, 17);
+        ctx.fillStyle = "#f472b6"; ctx.fillRect(cx - 36, hy - 48, 17, 17); ctx.strokeRect(cx - 36, hy - 48, 17, 17);
         ctx.fillRect(cx + 19, hy - 48, 17, 17); ctx.strokeRect(cx + 19, hy - 48, 17, 17);
-        ctx.fillStyle = "#ec4899";
-        ctx.fillRect(cx - 38, hy - 12, 34, 20); ctx.strokeRect(cx - 38, hy - 12, 34, 20);
-        ctx.fillRect(cx + 4, hy - 12, 34, 20); ctx.strokeRect(cx + 4, hy - 12, 34, 20);
-        ctx.fillRect(cx - 5, hy - 7, 10, 7);
-
+        ctx.fillStyle = "#ec4899"; ctx.fillRect(cx - 38, hy - 12, 34, 20); ctx.strokeRect(cx - 38, hy - 12, 34, 20);
+        ctx.fillRect(cx + 4, hy - 12, 34, 20); ctx.strokeRect(cx + 4, hy - 12, 34, 20); ctx.fillRect(cx - 5, hy - 7, 10, 7);
         ctx.fillStyle = "#0f172a";
         if (faceMood === "miss") {
           ctx.lineWidth = 3; ctx.beginPath();
           ctx.moveTo(cx - 26, hy - 8); ctx.lineTo(cx - 13, hy + 3); ctx.moveTo(cx - 13, hy - 8); ctx.lineTo(cx - 26, hy + 3);
-          ctx.moveTo(cx + 13, hy - 8); ctx.lineTo(cx + 26, hy + 3); ctx.moveTo(cx + 26, hy - 8); ctx.lineTo(cx + 13, hy + 3);
-          ctx.stroke();
-        } else {
-          ctx.fillRect(cx - 25, hy - 5, 9, 6); ctx.fillRect(cx + 16, hy - 5, 9, 6);
-        }
+          ctx.moveTo(cx + 13, hy - 8); ctx.lineTo(cx + 26, hy + 3); ctx.moveTo(cx + 26, hy - 8); ctx.lineTo(cx + 13, hy + 3); ctx.stroke();
+        } else { ctx.fillRect(cx - 25, hy - 5, 9, 6); ctx.fillRect(cx + 16, hy - 5, 9, 6); }
       }
 
       function drawMultiGameBackground(w, h, horizonY, roadTopHalf, roadBotHalf, nowMs) {
         if (bgMode === "custom" && customBgImg) {
-          const imgRatio = customBgImg.width / Math.max(1, customBgImg.height);
-          const canvasRatio = w / Math.max(1, h);
+          const imgRatio = customBgImg.width / Math.max(1, customBgImg.height), canvasRatio = w / Math.max(1, h);
           let dw = w, dh = h, dx = 0, dy = 0;
-          if (imgRatio > canvasRatio) { dw = h * imgRatio; dx = (w - dw) * 0.5; }
-          else { dh = w / imgRatio; dy = (h - dh) * 0.5; }
-          ctx.drawImage(customBgImg, dx, dy, dw, dh);
-          ctx.fillStyle = "rgba(8, 12, 22, 0.34)";
-          ctx.fillRect(0, 0, w, h);
+          if (imgRatio > canvasRatio) { dw = h * imgRatio; dx = (w - dw) * 0.5; } else { dh = w / imgRatio; dy = (h - dh) * 0.5; }
+          ctx.drawImage(customBgImg, dx, dy, dw, dh); ctx.fillStyle = "rgba(8, 12, 22, 0.34)"; ctx.fillRect(0, 0, w, h);
         } else {
-          const theme = bgMode === "auto" ? activeAutoTheme : bgMode;
-          const sky = ctx.createLinearGradient(0, 0, 0, horizonY + 28);
-          if (theme === "sakura") {
-            sky.addColorStop(0, "#60a5fa"); sky.addColorStop(0.65, "#fbcfe8"); sky.addColorStop(1, "#fef3c7");
-          } else if (theme === "candy") {
-            sky.addColorStop(0, "#93c5fd"); sky.addColorStop(0.55, "#f9a8d4"); sky.addColorStop(1, "#fef9c3");
-          } else if (theme === "voxel") {
-            sky.addColorStop(0, "#7c3aed"); sky.addColorStop(0.55, "#f472b6"); sky.addColorStop(1, "#fde68a");
-          } else {
-            sky.addColorStop(0, "#3b244c"); sky.addColorStop(0.55, "#c06c84"); sky.addColorStop(1, "#f6d365");
-          }
-          ctx.fillStyle = sky;
-          ctx.fillRect(0, 0, w, horizonY + 28);
-
+          const theme = bgMode === "auto" ? activeAutoTheme : bgMode, sky = ctx.createLinearGradient(0, 0, 0, horizonY + 28);
+          if (theme === "sakura") { sky.addColorStop(0, "#60a5fa"); sky.addColorStop(0.65, "#fbcfe8"); sky.addColorStop(1, "#fef3c7"); }
+          else if (theme === "candy") { sky.addColorStop(0, "#93c5fd"); sky.addColorStop(0.55, "#f9a8d4"); sky.addColorStop(1, "#fef9c3"); }
+          else if (theme === "voxel") { sky.addColorStop(0, "#7c3aed"); sky.addColorStop(0.55, "#f472b6"); sky.addColorStop(1, "#fde68a"); }
+          else { sky.addColorStop(0, "#3b244c"); sky.addColorStop(0.55, "#c06c84"); sky.addColorStop(1, "#f6d365"); }
+          ctx.fillStyle = sky; ctx.fillRect(0, 0, w, horizonY + 28);
           if (theme === "sakura") {
             ctx.fillStyle = "#f8fafc"; ctx.fillRect(w * 0.24, horizonY - 78, w * 0.52, 78);
             ctx.fillStyle = "#e2e8f0"; ctx.fillRect(w * 0.43, horizonY - 104, w * 0.14, 26);
             ctx.fillStyle = "#0f172a"; ctx.beginPath(); ctx.arc(w * 0.5, horizonY - 88, 9, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = "#f472b6";
-            [0.14, 0.27, 0.73, 0.86].forEach((tx) => { ctx.beginPath(); ctx.arc(w * tx, horizonY - 22, 34, 0, Math.PI * 2); ctx.fill(); });
+            ctx.fillStyle = "#f472b6"; [0.14, 0.27, 0.73, 0.86].forEach((tx) => { ctx.beginPath(); ctx.arc(w * tx, horizonY - 22, 34, 0, Math.PI * 2); ctx.fill(); });
           } else if (theme === "candy") {
-            ["#fda4af", "#fde047", "#86efac", "#93c5fd"].forEach((col, i) => {
-              ctx.strokeStyle = col; ctx.lineWidth = 7; ctx.beginPath();
-              ctx.arc(w * 0.5, horizonY + 12, 155 - i * 8, Math.PI, 0); ctx.stroke();
-            });
+            ["#fda4af", "#fde047", "#86efac", "#93c5fd"].forEach((col, i) => { ctx.strokeStyle = col; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(w * 0.5, horizonY + 12, 155 - i * 8, Math.PI, 0); ctx.stroke(); });
             ctx.fillStyle = "#f5d0fe"; ctx.fillRect(w * 0.41, horizonY - 68, w * 0.18, 68);
           } else if (theme === "voxel") {
-            ctx.fillStyle = "#4d7c0f";
-            ctx.fillRect(0, horizonY - 30, w * 0.34, 34); ctx.fillRect(w * 0.66, horizonY - 36, w * 0.34, 40);
-            ctx.fillStyle = "#fde047";
-            ctx.fillRect(w * 0.22, horizonY - 52, 10, 10); ctx.fillRect(w * 0.78, horizonY - 52, 10, 10);
+            ctx.fillStyle = "#4d7c0f"; ctx.fillRect(0, horizonY - 30, w * 0.34, 34); ctx.fillRect(w * 0.66, horizonY - 36, w * 0.34, 40);
+            ctx.fillStyle = "#fde047"; ctx.fillRect(w * 0.22, horizonY - 52, 10, 10); ctx.fillRect(w * 0.78, horizonY - 52, 10, 10);
           }
-
-          ctx.fillStyle = theme === "voxel" ? "#3f6212" : theme === "candy" ? "#a7f3d0" : "#4b5563";
-          ctx.fillRect(0, horizonY - 4, w, h - horizonY + 4);
+          ctx.fillStyle = theme === "voxel" ? "#3f6212" : theme === "candy" ? "#a7f3d0" : "#4b5563"; ctx.fillRect(0, horizonY - 4, w, h - horizonY + 4);
         }
-
-        ctx.fillStyle = "rgba(148, 163, 184, 0.84)";
-        ctx.beginPath();
+        ctx.fillStyle = "rgba(148, 163, 184, 0.84)"; ctx.beginPath();
         ctx.moveTo(w * 0.5 - roadTopHalf, horizonY); ctx.lineTo(w * 0.5 + roadTopHalf, horizonY);
-        ctx.lineTo(w * 0.5 + roadBotHalf, h); ctx.lineTo(w * 0.5 - roadBotHalf, h);
-        ctx.closePath(); ctx.fill();
-
-        const scroll = (nowMs * 0.0018) % 1;
-        ctx.strokeStyle = "rgba(15, 23, 42, 0.24)";
-        ctx.lineWidth = 2;
+        ctx.lineTo(w * 0.5 + roadBotHalf, h); ctx.lineTo(w * 0.5 - roadBotHalf, h); ctx.closePath(); ctx.fill();
+        const scroll = (nowMs * 0.0018) % 1; ctx.strokeStyle = "rgba(15, 23, 42, 0.24)"; ctx.lineWidth = 2;
         for (let i = 0; i < 7; i++) {
-          const p = ((i + scroll) / 7) ** 1.7;
-          const y = horizonY + (h - horizonY) * p;
-          const hw = roadTopHalf + (roadBotHalf - roadTopHalf) * ((i + scroll) / 7);
+          const p = ((i + scroll) / 7) ** 1.7, y = horizonY + (h - horizonY) * p, hw = roadTopHalf + (roadBotHalf - roadTopHalf) * ((i + scroll) / 7);
           ctx.beginPath(); ctx.moveTo(w * 0.5 - hw, y); ctx.lineTo(w * 0.5 + hw, y); ctx.stroke();
         }
       }
 
       function drawFlatBlackBlockTrail(lane, p, noteType) {
-        const pos = getLaneAtP(lane, p);
-        const w = pos.boxSize * 0.92;
-        const h = Math.max(4, Math.round(pos.boxSize * 0.14));
-        const y = pos.y + pos.boxSize * 0.44;
-        ctx.save();
-        ctx.fillStyle = "rgba(9, 12, 20, 0.9)";
-        ctx.beginPath(); ctx.roundRect(pos.centerX - w * 0.5, y, w, h, 3); ctx.fill();
+        const pos = getLaneAtP(lane, p), w = pos.boxSize * 0.92, h = Math.max(4, Math.round(pos.boxSize * 0.14)), y = pos.y + pos.boxSize * 0.44;
+        ctx.save(); ctx.fillStyle = "rgba(9, 12, 20, 0.9)"; ctx.beginPath(); ctx.roundRect(pos.centerX - w * 0.5, y, w, h, 3); ctx.fill();
         if (noteType === "both") { ctx.strokeStyle = "rgba(253, 224, 71, 0.75)"; ctx.lineWidth = 1.5; ctx.stroke(); }
         ctx.restore();
       }
 
       function drawHighlightedHoldTrail(lane, headPos, tailPos, isHolding, nowMs) {
-        const baseColor = lane === 0 ? "#f472b6" : "#38bdf8";
-        const glowColor = isHolding ? "#fde047" : baseColor;
-        const outerW = Math.max(12, headPos.boxSize * 0.44);
-        const innerW = Math.max(5, outerW * 0.44);
-
-        ctx.save();
-        ctx.lineCap = "round";
-
-        ctx.strokeStyle = "#090d16";
-        ctx.lineWidth = outerW + 6;
-        ctx.beginPath(); ctx.moveTo(headPos.centerX, headPos.y); ctx.lineTo(tailPos.centerX, tailPos.y); ctx.stroke();
-
-        ctx.strokeStyle = glowColor;
-        ctx.lineWidth = outerW;
-        ctx.beginPath(); ctx.moveTo(headPos.centerX, headPos.y); ctx.lineTo(tailPos.centerX, tailPos.y); ctx.stroke();
-
-        ctx.strokeStyle = isHolding ? "#ffffff" : "rgba(255, 255, 255, 0.78)";
-        ctx.lineWidth = innerW;
-        ctx.setLineDash([12, 10]);
-        ctx.lineDashOffset = -(nowMs * 0.06);
-        ctx.beginPath(); ctx.moveTo(headPos.centerX, headPos.y); ctx.lineTo(tailPos.centerX, tailPos.y); ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.restore();
+        const baseColor = lane === 0 ? "#f472b6" : "#38bdf8", glowColor = isHolding ? "#fde047" : baseColor;
+        const outerW = Math.max(12, headPos.boxSize * 0.44), innerW = Math.max(5, outerW * 0.44);
+        ctx.save(); ctx.lineCap = "round";
+        ctx.strokeStyle = "#090d16"; ctx.lineWidth = outerW + 6; ctx.beginPath(); ctx.moveTo(headPos.centerX, headPos.y); ctx.lineTo(tailPos.centerX, tailPos.y); ctx.stroke();
+        ctx.strokeStyle = glowColor; ctx.lineWidth = outerW; ctx.beginPath(); ctx.moveTo(headPos.centerX, headPos.y); ctx.lineTo(tailPos.centerX, tailPos.y); ctx.stroke();
+        ctx.strokeStyle = isHolding ? "#ffffff" : "rgba(255, 255, 255, 0.78)"; ctx.lineWidth = innerW;
+        ctx.setLineDash([12, 10]); ctx.lineDashOffset = -(nowMs * 0.06); ctx.beginPath(); ctx.moveTo(headPos.centerX, headPos.y); ctx.lineTo(tailPos.centerX, tailPos.y); ctx.stroke();
+        ctx.setLineDash([]); ctx.restore();
       }
 
       function drawLaneBlockNote(lane, p, noteType = "tap", isTailCap = false) {
-        const isBoth = noteType === "both", isHold = noteType === "hold";
-        const pos = getLaneAtP(lane, p);
-        const s = isTailCap ? Math.max(12, Math.round(pos.boxSize * 0.62)) : pos.boxSize;
-        const x = pos.centerX - s * 0.5, y = pos.y - s * 0.5;
-        const depth = Math.max(4, Math.round(s * 0.16));
-        const topColor = isTailCap || isBoth ? "#fde047" : (lane === 0 ? "#f472b6" : "#38bdf8");
-        const faceColor = isTailCap || isBoth ? "#b45309" : (lane === 0 ? "#be185d" : "#0369a1");
-
-        ctx.save();
-        ctx.fillStyle = faceColor; ctx.strokeStyle = "#0f172a"; ctx.lineWidth = Math.max(2, s * 0.055);
+        const isBoth = noteType === "both", isHold = noteType === "hold", pos = getLaneAtP(lane, p);
+        const s = isTailCap ? Math.max(12, Math.round(pos.boxSize * 0.62)) : pos.boxSize, x = pos.centerX - s * 0.5, y = pos.y - s * 0.5, depth = Math.max(4, Math.round(s * 0.16));
+        const topColor = isTailCap || isBoth ? "#fde047" : (lane === 0 ? "#f472b6" : "#38bdf8"), faceColor = isTailCap || isBoth ? "#b45309" : (lane === 0 ? "#be185d" : "#0369a1");
+        ctx.save(); ctx.fillStyle = faceColor; ctx.strokeStyle = "#0f172a"; ctx.lineWidth = Math.max(2, s * 0.055);
         ctx.beginPath(); ctx.roundRect(x, y + depth, s, s, 7); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = topColor;
-        ctx.beginPath(); ctx.roundRect(x, y, s, s, 7); ctx.fill(); ctx.stroke();
-
+        ctx.fillStyle = topColor; ctx.beginPath(); ctx.roundRect(x, y, s, s, 7); ctx.fill(); ctx.stroke();
         if (isTailCap) { ctx.fillStyle = "#0f172a"; ctx.beginPath(); ctx.arc(pos.centerX, pos.y, Math.max(3, s * 0.2), 0, Math.PI * 2); ctx.fill(); ctx.restore(); return; }
-        if (isBoth) {
-          ctx.fillStyle = "#0f172a"; ctx.font = `900 ${Math.max(10, Math.round(s * 0.25))}px monospace, system-ui`;
-          ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("L+R", pos.centerX, pos.y); ctx.restore(); return;
-        }
-        const aw = s * 0.28, ah = s * 0.26;
-        ctx.fillStyle = "#ffffff"; ctx.beginPath();
-        ctx.moveTo(pos.centerX, pos.y - ah); ctx.lineTo(pos.centerX + aw, pos.y + ah * 0.15);
-        ctx.lineTo(pos.centerX + aw * 0.44, pos.y + ah * 0.15); ctx.lineTo(pos.centerX + aw * 0.44, pos.y + ah);
-        ctx.lineTo(pos.centerX - aw * 0.44, pos.y + ah); ctx.lineTo(pos.centerX - aw * 0.44, pos.y + ah * 0.15);
+        if (isBoth) { ctx.fillStyle = "#0f172a"; ctx.font = `900 ${Math.max(10, Math.round(s * 0.25))}px monospace, system-ui`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("L+R", pos.centerX, pos.y); ctx.restore(); return; }
+        const aw = s * 0.28, ah = s * 0.26; ctx.fillStyle = "#ffffff"; ctx.beginPath();
+        ctx.moveTo(pos.centerX, pos.y - ah); ctx.lineTo(pos.centerX + aw, pos.y + ah * 0.15); ctx.lineTo(pos.centerX + aw * 0.44, pos.y + ah * 0.15);
+        ctx.lineTo(pos.centerX + aw * 0.44, pos.y + ah); ctx.lineTo(pos.centerX - aw * 0.44, pos.y + ah); ctx.lineTo(pos.centerX - aw * 0.44, pos.y + ah * 0.15);
         ctx.lineTo(pos.centerX - aw, pos.y + ah * 0.15); ctx.closePath(); ctx.fill();
         if (isHold && s >= 34) {
           ctx.fillStyle = "#0f172a"; ctx.fillRect(x + 5, y + s - 15, s - 10, 12);
-          ctx.fillStyle = "#fde047"; ctx.font = `900 ${Math.max(8, Math.round(s * 0.14))}px monospace, system-ui`;
-          ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("HOLD", pos.centerX, y + s - 9);
+          ctx.fillStyle = "#fde047"; ctx.font = `900 ${Math.max(8, Math.round(s * 0.14))}px monospace, system-ui`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("HOLD", pos.centerX, y + s - 9);
         }
         ctx.restore();
       }
 
       function drawHitZoneBox(lane, flash, holding) {
         const isLeft = lane === 0, geo = getLaneBoxGeometry(lane);
-        ctx.save();
-        ctx.beginPath(); ctx.roundRect(geo.left, geo.top, geo.size, geo.size, 9);
-        ctx.fillStyle = (holding || flash > 0)
-          ? (isLeft ? `rgba(251, 207, 232, ${0.24 + (holding ? 0.45 : flash * 0.55)})` : `rgba(186, 230, 253, ${0.24 + (holding ? 0.45 : flash * 0.55)})`)
-          : "rgba(15, 23, 42, 0.36)";
-        ctx.fill();
-        ctx.lineWidth = 6.5; ctx.strokeStyle = "#0f172a"; ctx.stroke();
-        ctx.lineWidth = 3.8;
+        ctx.save(); ctx.beginPath(); ctx.roundRect(geo.left, geo.top, geo.size, geo.size, 9);
+        ctx.fillStyle = (holding || flash > 0) ? (isLeft ? `rgba(251, 207, 232, ${0.24 + (holding ? 0.45 : flash * 0.55)})` : `rgba(186, 230, 253, ${0.24 + (holding ? 0.45 : flash * 0.55)})`) : "rgba(15, 23, 42, 0.36)";
+        ctx.fill(); ctx.lineWidth = 6.5; ctx.strokeStyle = "#0f172a"; ctx.stroke(); ctx.lineWidth = 3.8;
         ctx.strokeStyle = bothFlash > 0.2 ? "#fde047" : (isLeft ? (holding || flash > 0.2 ? "#fdf2f8" : "#ec4899") : (holding || flash > 0.2 ? "#f0f9ff" : "#38bdf8"));
         ctx.stroke(); ctx.restore();
       }
 
       function drawGame(nowMs) {
-        const { w, h, horizonY, roadTopHalf, roadBotHalf } = getRoadMetrics();
-        const nowSongMs = getCurrentSongMs(nowMs);
-        ctx.save();
-        if (shakeMs > 0) ctx.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
-
+        const { w, h, horizonY, roadTopHalf, roadBotHalf } = getRoadMetrics(), nowSongMs = getCurrentSongMs(nowMs);
+        ctx.save(); if (shakeMs > 0) ctx.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
         drawMultiGameBackground(w, h, horizonY, roadTopHalf, roadBotHalf, nowMs);
-
-        drawHitZoneBox(0, leftFlash, leftHolding);
-        drawHitZoneBox(1, rightFlash, rightHolding);
-
-        const cfg = DIFF_CFG[selectedDiff] || DIFF_CFG.normal;
-        const lookaheadMs = 1750 / cfg.speed;
-        const visible = [], tailCaps = [];
-
+        drawHitZoneBox(0, leftFlash, leftHolding); drawHitZoneBox(1, rightFlash, rightHolding);
+        const cfg = DIFF_CFG[selectedDiff] || DIFF_CFG.normal, lookaheadMs = 1750 / cfg.speed, visible = [], tailCaps = [];
         for (const n of notes) {
           if (n.missed) continue;
           const dt = n.timeMs - nowSongMs, endDt = (n.timeMs + n.holdMs) - nowSongMs;
           if (n.holdMs > 0 && (!n.hit || n.holding)) {
-            const pHead = Math.max(0, Math.min(HIT_P, HIT_P * (1 - dt / lookaheadMs)));
-            const pTail = Math.max(0, Math.min(HIT_P, HIT_P * (1 - endDt / lookaheadMs)));
+            const pHead = Math.max(0, Math.min(HIT_P, HIT_P * (1 - dt / lookaheadMs))), pTail = Math.max(0, Math.min(HIT_P, HIT_P * (1 - endDt / lookaheadMs)));
             if (pHead > 0.02 && endDt > -60) {
-              const headPos = getLaneAtP(n.lane, n.holding ? HIT_P : pHead);
-              const tailPos = getLaneAtP(n.lane, pTail);
-              drawHighlightedHoldTrail(n.lane, headPos, tailPos, n.holding, nowMs);
+              drawHighlightedHoldTrail(n.lane, getLaneAtP(n.lane, n.holding ? HIT_P : pHead), getLaneAtP(n.lane, pTail), n.holding, nowMs);
               if (pTail > 0.06) tailCaps.push({ lane: n.lane, p: pTail });
             }
           }
           if (n.hit) continue;
           if (dt < -cfg.windowMs * (n.type === "both" ? 1.35 : 1)) {
             n.missed = true; combo = 0; misses++; faceMood = "miss"; faceMoodMs = 340;
-            if (n.type === "both") {
-              const gL = getLaneBoxGeometry(0), gR = getLaneBoxGeometry(1);
-              popups.push({ x: (gL.centerX + gR.centerX) * 0.5, y: gL.top - 18, text: "BOTH MISS", color: "#fb7185", life: 0.9 });
-            } else {
-              const geo = getLaneBoxGeometry(n.lane);
-              popups.push({ x: geo.centerX, y: geo.top - 14, text: "MISS", color: "#fb7185", life: 0.9 });
-            }
+            if (n.type === "both") { const gL = getLaneBoxGeometry(0), gR = getLaneBoxGeometry(1); popups.push({ x: (gL.centerX + gR.centerX) * 0.5, y: gL.top - 18, text: "BOTH MISS", color: "#fb7185", life: 0.9 }); }
+            else { const geo = getLaneBoxGeometry(n.lane); popups.push({ x: geo.centerX, y: geo.top - 14, text: "MISS", color: "#fb7185", life: 0.9 }); }
             updateHud(nowSongMs / 1000); continue;
           }
           if (dt > lookaheadMs) continue;
           visible.push({ n, p: Math.max(0, Math.min(1.06, HIT_P * (1 - dt / lookaheadMs))) });
         }
-
         tailCaps.sort((a, b) => a.p - b.p).forEach((tc) => drawLaneBlockNote(tc.lane, tc.p, "hold", true));
         visible.sort((a, b) => a.p - b.p).forEach(({ n, p }) => {
           if (n.type === "both") {
             const pL = getLaneAtP(0, p), pR = getLaneAtP(1, p);
-            drawFlatBlackBlockTrail(0, p, "both");
-            drawFlatBlackBlockTrail(1, p, "both");
-            ctx.save(); ctx.strokeStyle = "#fde047"; ctx.lineWidth = Math.max(4, pL.boxSize * 0.14);
-            ctx.beginPath(); ctx.moveTo(pL.centerX, pL.y); ctx.lineTo(pR.centerX, pR.y); ctx.stroke(); ctx.restore();
+            drawFlatBlackBlockTrail(0, p, "both"); drawFlatBlackBlockTrail(1, p, "both");
+            ctx.save(); ctx.strokeStyle = "#fde047"; ctx.lineWidth = Math.max(4, pL.boxSize * 0.14); ctx.beginPath(); ctx.moveTo(pL.centerX, pL.y); ctx.lineTo(pR.centerX, pR.y); ctx.stroke(); ctx.restore();
             drawLaneBlockNote(0, p, "both", false); drawLaneBlockNote(1, p, "both", false);
-          } else {
-            drawFlatBlackBlockTrail(n.lane, p, n.type);
-            drawLaneBlockNote(n.lane, p, n.type, false);
-          }
+          } else { drawFlatBlackBlockTrail(n.lane, p, n.type); drawLaneBlockNote(n.lane, p, n.type, false); }
         });
-
         drawPic2Character(w, h, nowMs);
-
         for (let i = particles.length - 1; i >= 0; i--) {
           const pt = particles[i]; pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.16; pt.life -= 0.04;
           if (pt.life <= 0) { particles.splice(i, 1); continue; }
@@ -2522,48 +2376,36 @@
         for (let i = popups.length - 1; i >= 0; i--) {
           const pop = popups[i]; pop.y -= 1.6; pop.life -= 0.035;
           if (pop.life <= 0) { popups.splice(i, 1); continue; }
-          ctx.globalAlpha = Math.max(0, pop.life); ctx.font = "900 20px monospace, system-ui"; ctx.textAlign = "center";
-          ctx.fillStyle = pop.color; ctx.fillText(pop.text, pop.x, pop.y);
+          ctx.globalAlpha = Math.max(0, pop.life); ctx.font = "900 20px monospace, system-ui"; ctx.textAlign = "center"; ctx.fillStyle = pop.color; ctx.fillText(pop.text, pop.x, pop.y);
         }
         ctx.globalAlpha = 1; ctx.restore();
       }
 
       async function saveGameScore(finalScore, finalMaxCombo = maxCombo) {
-        const playerName = (playerInput.value || "").trim().slice(0, 20);
-        if (!playerName) return;
-        try {
-          await fetch("/api/score/end", {
-            method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
-            body: JSON.stringify({ playerName, score: finalScore, maxCombo: Math.max(0, Math.floor(Number(finalMaxCombo) || 0)), isFinal: true })
-          });
-        } catch {}
+        const playerName = (playerInput.value || "").trim().slice(0, 20); if (!playerName) return;
+        try { await fetch("/api/score/end", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ playerName, score: finalScore, maxCombo: Math.max(0, Math.floor(Number(finalMaxCombo) || 0)), isFinal: true }) }); } catch {}
       }
 
       function hideCountdown() { countdownToken++; countdownEl.classList.remove("show"); }
 
       function exitToMenu() {
-        hideCountdown(); clearPendingPressTimers();
-        document.body.classList.remove("game-playing");
-        state = "menu"; inGameSession = false;
-        leftHolding = false; rightHolding = false; activePadPointer = [null, null]; activeHoldNote = [null, null];
+        hideCountdown(); clearPendingPressTimers(); document.body.classList.remove("game-playing");
+        state = "menu"; inGameSession = false; leftHolding = false; rightHolding = false; activePadPointer = [null, null]; activeHoldNote = [null, null];
         padLeft.classList.remove("is-down"); padRight.classList.remove("is-down");
         cancelAnimationFrame(rafId); rafId = null; syncAudioRouting(); vinyl.classList.remove("spin");
-        pauseBtn.disabled = true; pauseBtn.textContent = "Pause"; overlay.classList.remove("hidden");
-        drawGame(performance.now());
+        pauseBtn.disabled = true; pauseBtn.textContent = "Pause"; overlay.classList.remove("hidden"); drawGame(performance.now());
       }
 
       function finishGame() {
-        hideCountdown(); clearPendingPressTimers();
-        document.body.classList.remove("game-playing");
-        state = "gameover"; inGameSession = false;
-        leftHolding = false; rightHolding = false; activePadPointer = [null, null]; activeHoldNote = [null, null];
+        hideCountdown(); clearPendingPressTimers(); document.body.classList.remove("game-playing");
+        state = "gameover"; inGameSession = false; leftHolding = false; rightHolding = false; activePadPointer = [null, null]; activeHoldNote = [null, null];
         padLeft.classList.remove("is-down"); padRight.classList.remove("is-down");
         cancelAnimationFrame(rafId); rafId = null; syncAudioRouting(); vinyl.classList.remove("spin"); pauseBtn.disabled = true;
         const total = hits + misses, acc = total > 0 ? Math.round((hits / total) * 100) : 100;
         saveGameScore(score, maxCombo);
-        resultSummary.style.display = "block";
-        resultSummary.textContent = `Finished! Score ${score.toLocaleString("en-US")} · Acc ${acc}% · Max Combo ${maxCombo}x`;
+        resultSummary.style.display = "block"; resultSummary.textContent = `Finished! Score ${score.toLocaleString("en-US")} · Acc ${acc}% · Max Combo ${maxCombo}x`;
         startBtn.textContent = "Play Again"; overlay.classList.remove("hidden");
+        showTopLoader("Song complete", "loaded", 1800, 1);
         if (currentBoardType === "game") loadLeaderboard(currentLbRange, "game");
       }
 
@@ -2575,7 +2417,6 @@
           bothFlash = Math.max(0, bothFlash - dtMs / 180); leftSwing = Math.max(0, leftSwing - dtMs / 210);
           rightSwing = Math.max(0, rightSwing - dtMs / 210); shakeMs = Math.max(0, shakeMs - dtMs);
           if (faceMoodMs > 0) { faceMoodMs -= dtMs; if (faceMoodMs <= 0) faceMood = "idle"; }
-
           const nowSongMs = getCurrentSongMs(nowMs), cfg = DIFF_CFG[selectedDiff] || DIFF_CFG.normal;
           for (let lane = 0; lane < 2; lane++) {
             const hn = activeHoldNote[lane], isDown = lane === 0 ? leftHolding : rightHolding;
@@ -2583,10 +2424,7 @@
               if (isDown) {
                 holdScoreAccumMs[lane] += dtMs;
                 if (holdScoreAccumMs[lane] >= 120) { holdScoreAccumMs[lane] -= 120; score += Math.round(25 * cfg.mult); }
-                if (nowSongMs >= hn.timeMs + hn.holdMs) {
-                  hn.holding = false; hn.holdCompleted = true; activeHoldNote[lane] = null;
-                  combo++; maxCombo = Math.max(maxCombo, combo); score += Math.round(180 * cfg.mult);
-                }
+                if (nowSongMs >= hn.timeMs + hn.holdMs) { hn.holding = false; hn.holdCompleted = true; activeHoldNote[lane] = null; combo++; maxCombo = Math.max(maxCombo, combo); score += Math.round(180 * cfg.mult); }
               } else { hn.holding = false; activeHoldNote[lane] = null; combo = 0; misses++; }
             }
           }
@@ -2601,12 +2439,10 @@
 
       function runCountdown321(token) {
         return new Promise((resolve) => {
-          const steps = ["3", "2", "1"]; let idx = 0;
-          countdownEl.classList.add("show");
+          const steps = ["3", "2", "1"]; let idx = 0; countdownEl.classList.add("show");
           const showStep = () => {
             if (token !== countdownToken || state !== "countdown") { countdownEl.classList.remove("show"); resolve(false); return; }
-            countdownNumEl.textContent = steps[idx++];
-            countdownNumEl.style.animation = "none"; void countdownNumEl.offsetWidth; countdownNumEl.style.animation = "";
+            countdownNumEl.textContent = steps[idx++]; countdownNumEl.style.animation = "none"; void countdownNumEl.offsetWidth; countdownNumEl.style.animation = "";
             playPopSound(480 + idx * 110);
             setTimeout(idx < steps.length ? showStep : () => { countdownEl.classList.remove("show"); resolve(token === countdownToken && state === "countdown"); }, 680);
           };
@@ -2617,25 +2453,22 @@
       async function startGame() {
         if (!canRunAction()) return;
         const track = playlist.find((t) => t.id === selectedTrackId) || playlist[0];
-        if (!track || !track.url) { showTopLoader("Load a song from gamemusic or local file first", "error", 2000); return; }
-        pickThemeForSong(track.id || track.title);
+        if (!track || !track.url) { showTopLoader("Load a song from gamemusic or local file first", "error", 2000, 1); return; }
+        pickThemeForSong(track.id || track.title); syncDiffBadge();
         const token = ++countdownToken; state = "loading"; startBtn.disabled = true; resultSummary.style.display = "none";
-        loadBar.style.width = "35%"; statusLine.textContent = `Analyzing beats: ${track.title}...`;
+        loadBar.style.width = "35%"; showTopLoader(`Analyzing ${track.title}`, "loading", 0, 0.88);
+        statusLine.textContent = `Analyzing beats: ${track.title}...`;
         score = 0; combo = 0; maxCombo = 0; hits = 0; misses = 0; shakeMs = 0; popups = []; particles = [];
         activeHoldNote = [null, null]; holdScoreAccumMs = [0, 0]; clearPendingPressTimers();
-
         if (!bgm.paused) bgm.pause(); bgm.muted = true; inGameSession = false;
         gameAudio.pause(); gameAudio.src = track.url; gameAudio.currentTime = 0;
-
         const analyzed = await analyzeAudioFile(track.url, selectedDiff, track.url || track.title);
         if (token !== countdownToken) return;
         durationSec = analyzed.duration; notes = analyzed.notes; loadBar.style.width = "100%";
         updateHud(0); overlay.classList.add("hidden"); document.body.classList.add("game-playing");
         pauseBtn.disabled = true; state = "countdown"; cancelAnimationFrame(rafId); rafId = requestAnimationFrame(gameLoop);
-
         const ok = await runCountdown321(token);
         if (!ok || token !== countdownToken) { startBtn.disabled = false; return; }
-
         revokeLocalObjectUrls(track.kind === "local" ? track.url : "");
         inGameSession = true; syncAudioRouting(); vinyl.classList.add("spin");
         pauseBtn.disabled = false; startBtn.disabled = false; state = "playing";
@@ -2667,8 +2500,7 @@
       bindHoldPad(padLeft, 0); bindHoldPad(padRight, 1);
 
       canvas.addEventListener("pointerdown", (e) => {
-        const rect = canvas.getBoundingClientRect();
-        const lane = (e.clientX - rect.left) / rect.width < 0.5 ? 0 : 1;
+        const rect = canvas.getBoundingClientRect(), lane = (e.clientX - rect.left) / rect.width < 0.5 ? 0 : 1;
         activePadPointer[lane] = e.pointerId; try { canvas.setPointerCapture(e.pointerId); } catch {} triggerLanePress(lane);
       });
       const releaseCanvas = (e) => { for (let lane = 0; lane < 2; lane++) if (activePadPointer[lane] === e.pointerId) setLaneHoldState(lane, false); };
@@ -2692,28 +2524,18 @@
 
       window.addEventListener("blur", () => { clearPendingPressTimers(); setLaneHoldState(0, false); setLaneHoldState(1, false); });
       window.addEventListener("reachdawg:gamepause", () => { if (state === "playing" || state === "paused" || state === "countdown") exitToMenu(); });
-      window.addEventListener("reachdawg:gameenter", () => { applyGameZoom(); drawGame(performance.now()); });
+      window.addEventListener("reachdawg:gameenter", () => { applyGameZoom(); syncDiffBadge(); drawGame(performance.now()); });
 
       applyGameZoom(); drawGame(performance.now());
     })();
 
     // Discord tab live poller
-    let latestBotStatus = null;
-    let activeRenderedActivities = [];
-    let lastBotSyncAt = null;
+    let latestBotStatus = null, activeRenderedActivities = [], lastBotSyncAt = null;
     function formatTotalHms(ms) {
-      const totalSec = Math.max(0, Math.floor(ms / 1000));
-      const h = Math.floor(totalSec / 3600), m = Math.floor((totalSec % 3600) / 60), s = totalSec % 60;
-      return h > 0
-        ? `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
-        : `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+      const totalSec = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(totalSec / 3600), m = Math.floor((totalSec % 3600) / 60), s = totalSec % 60;
+      return h > 0 ? `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
     }
-    function formatAgo(ms) {
-      const sec = Math.max(0, Math.floor(ms / 1000));
-      if (sec < 5) return "just now";
-      if (sec < 60) return `${sec}s ago`;
-      return `${Math.floor(sec / 60)}m ago`;
-    }
+    function formatAgo(ms) { const sec = Math.max(0, Math.floor(ms / 1000)); return sec < 5 ? "just now" : sec < 60 ? `${sec}s ago` : `${Math.floor(sec / 60)}m ago`; }
     function formatActivityTimer(act, nowMs) {
       if (!act) return "";
       if (act.endTimestamp && act.endTimestamp > nowMs) return `-${formatTotalHms(act.endTimestamp - nowMs)}`;
@@ -2725,45 +2547,28 @@
       const spotifyItem = raw.find((a) => a && a.kind === "spotify");
       const others = raw.filter((a) => a && a.kind !== "spotify" && !(spotifyItem && (a.type === 2 || /^spotify$/i.test(String(a.name || "")))));
       const merged = [];
-      if (spotifyItem) merged.push(spotifyItem);
-      else if (others[0]) merged.push(others[0]);
+      if (spotifyItem) merged.push(spotifyItem); else if (others[0]) merged.push(others[0]);
       const extra = others.find((a) => a !== merged[0]);
       if (extra) merged.push(extra);
       return merged.slice(0, 2);
     }
     function renderActivitiesCards(data) {
-      const container = document.getElementById("discordActivitiesList");
-      const list = deduplicateActivities(data);
+      const container = document.getElementById("discordActivitiesList"), list = deduplicateActivities(data);
       activeRenderedActivities = list;
       if (!list.length) { container.innerHTML = ""; return; }
       const nowMs = Date.now();
       container.innerHTML = list.map((act, idx) => {
-        const prefix = act.kind === "spotify" ? "Spotify" : (act.prefix || "Activity");
-        const title = act.kind === "spotify" ? (act.title || "Listening") : (act.name || "Activity");
+        const prefix = act.kind === "spotify" ? "Spotify" : (act.prefix || "Activity"), title = act.kind === "spotify" ? (act.title || "Listening") : (act.name || "Activity");
         const sub = act.kind === "spotify" ? [act.state, act.album].filter(Boolean).join(" · ") : [act.details, act.state].filter(Boolean).join(" · ");
-        const timerText = formatActivityTimer(act, nowMs);
-        const isCountdown = Boolean(act.endTimestamp && act.endTimestamp > nowMs);
-        const safeIcon = safeHttpUrl(act.iconUrl);
+        const timerText = formatActivityTimer(act, nowMs), isCountdown = Boolean(act.endTimestamp && act.endTimestamp > nowMs), safeIcon = safeHttpUrl(act.iconUrl);
         const iconHtml = safeIcon ? `<img src="${escapeHtml(safeIcon)}" alt="${escapeHtml(title)}" onerror="this.remove();" />` : "LIVE";
-        return `
-          <div class="discord-activity-card" data-act-idx="${idx}">
-            <div class="discord-act-icon-wrap">${iconHtml}</div>
-            <div class="discord-act-body">
-              <div class="discord-act-prefix">${escapeHtml(prefix)}</div>
-              <div class="discord-act-title">${escapeHtml(title)}</div>
-              ${sub ? `<div class="discord-act-sub">${escapeHtml(sub)}</div>` : ""}
-            </div>
-            ${timerText ? `<span class="discord-act-timer${isCountdown ? " countdown" : ""}" data-act-timer="${idx}">${escapeHtml(timerText)}</span>` : ""}
-          </div>
-        `;
+        return `<div class="discord-activity-card" data-act-idx="${idx}"><div class="discord-act-icon-wrap">${iconHtml}</div><div class="discord-act-body"><div class="discord-act-prefix">${escapeHtml(prefix)}</div><div class="discord-act-title">${escapeHtml(title)}</div>${sub ? `<div class="discord-act-sub">${escapeHtml(sub)}</div>` : ""}</div>${timerText ? `<span class="discord-act-timer${isCountdown ? " countdown" : ""}" data-act-timer="${idx}">${escapeHtml(timerText)}</span>` : ""}</div>`;
       }).join("");
     }
     function renderCustomStatus(data) {
-      const el = document.getElementById("discordCustomStatus");
-      const cs = data?.customStatus;
+      const el = document.getElementById("discordCustomStatus"), cs = data?.customStatus;
       if (!cs || !cs.text) { el.style.display = "none"; el.textContent = ""; return; }
-      el.textContent = `${cs.emoji ? `${cs.emoji} ` : ""}${cs.text}`;
-      el.style.display = "flex";
+      el.textContent = `${cs.emoji ? `${cs.emoji} ` : ""}${cs.text}`; el.style.display = "flex";
     }
     async function pollBotStatus() {
       if (document.hidden) return;
@@ -2775,9 +2580,7 @@
         const dot = document.getElementById("discordStatusDot");
         dot.classList.remove("online", "dnd", "idle");
         const status = data.status || (data.online ? "dnd" : "offline");
-        if (status === "online") dot.classList.add("online");
-        else if (status === "idle") dot.classList.add("idle");
-        else if (status === "dnd") dot.classList.add("dnd");
+        if (status === "online") dot.classList.add("online"); else if (status === "idle") dot.classList.add("idle"); else if (status === "dnd") dot.classList.add("dnd");
         document.getElementById("discordBotState").textContent = data.online ? `Online · ${status.toUpperCase()}` : "Offline";
         document.getElementById("botPing").textContent = typeof data.pingMs === "number" && data.pingMs >= 0 ? `${data.pingMs} ms` : "—";
         const safePfp = safeHttpUrl(data.owner?.avatarUrl);
@@ -2791,68 +2594,40 @@
     }
     document.getElementById("copyDiscordTagBtn").addEventListener("click", async () => {
       playPopSound(660);
-      try { await navigator.clipboard.writeText(DISCORD_HANDLE); showTopLoader(`Copied @${DISCORD_HANDLE}`, "loaded", 1600); }
-      catch { showTopLoader(`Tag: @${DISCORD_HANDLE}`, "loaded", 1800); }
+      try { await navigator.clipboard.writeText(DISCORD_HANDLE); showTopLoader(`Copied @${DISCORD_HANDLE}`, "loaded", 1600, 1); }
+      catch { showTopLoader(`Tag: @${DISCORD_HANDLE}`, "loaded", 1800, 1); }
     });
     function tickClockAndTimers() {
       const now = new Date(), nowMs = now.getTime();
       document.getElementById("liveHour").textContent = now.toLocaleTimeString([], { hour12: true });
       document.getElementById("botLastUpdated").textContent = lastBotSyncAt ? formatAgo(nowMs - lastBotSyncAt) : "Syncing...";
       if (!latestBotStatus) return;
-      activeRenderedActivities.forEach((act, idx) => {
-        const badge = document.querySelector(`[data-act-timer="${idx}"]`);
-        if (!badge) return;
-        const t = formatActivityTimer(act, nowMs);
-        if (t) badge.textContent = t;
-      });
+      activeRenderedActivities.forEach((act, idx) => { const badge = document.querySelector(`[data-act-timer="${idx}"]`); if (!badge) return; const t = formatActivityTimer(act, nowMs); if (t) badge.textContent = t; });
       if (latestBotStatus.startedAt) document.getElementById("botUptime").textContent = formatTotalHms(nowMs - latestBotStatus.startedAt);
       const vc = latestBotStatus.vc, vcEl = document.getElementById("botVcTimer");
-      if (vc?.connected) {
-        const liveTotalMs = (vc.totalMs || 0) + (vc.syncedAt ? Math.max(0, nowMs - vc.syncedAt) : 0);
-        vcEl.style.color = "#4ade80";
-        vcEl.textContent = `${formatTotalHms(liveTotalMs)} · ${VC_LABEL_OVERRIDES[vc.channelId] || vc.channelName || "VC"}`;
-      } else { vcEl.style.color = ""; vcEl.textContent = "Not in VC"; }
+      if (vc?.connected) { const liveTotalMs = (vc.totalMs || 0) + (vc.syncedAt ? Math.max(0, nowMs - vc.syncedAt) : 0); vcEl.style.color = "#4ade80"; vcEl.textContent = `${formatTotalHms(liveTotalMs)} · ${VC_LABEL_OVERRIDES[vc.channelId] || vc.channelName || "VC"}`; }
+      else { vcEl.style.color = ""; vcEl.textContent = "Not in VC"; }
     }
-    tickClockAndTimers();
-    setInterval(tickClockAndTimers, 1000);
-    pollBotStatus();
-    setInterval(pollBotStatus, 10000);
+    tickClockAndTimers(); setInterval(tickClockAndTimers, 1000); pollBotStatus(); setInterval(pollBotStatus, 10000);
 
     // Som Luy KHQR + non-OK Bakong check notification
-    const thanksAudio = new Audio("/thanks.mp3");
-    thanksAudio.preload = "metadata";
+    const thanksAudio = new Audio("/thanks.mp3"); thanksAudio.preload = "metadata";
     function playThanksSound() { unlockPopCtx(); thanksAudio.currentTime = 0; thanksAudio.play().catch(() => {}); }
 
     let currentMd5 = null, currentDonation = null, pollTimer = null, pollStartedAt = 0, countdownTimer = null, cooldownTimer = null, thanked = false, noteAutoSent = false, noteSaveTimer = null, bakongServiceDown = false;
     const POLL_INTERVAL_MS = 25_000, MAX_AUTO_POLL_MS = 5 * 60 * 1000, KHQR_COOLDOWN_MS = 30_000;
     const COOLDOWN_STORAGE_KEY = "reachdawg_khqr_cooldown_until", LAST_QR_STORAGE_KEY = "reachdawg_last_khqr";
 
-    const amountInput = document.getElementById("amountInput");
-    const donorNameInput = document.getElementById("donorNameInput");
-    const anonToggle = document.getElementById("anonToggle");
-    const donorNameWarning = document.getElementById("donorNameWarning");
-    const noteInput = document.getElementById("noteInput");
-    const preNoteStatus = document.getElementById("preNoteStatus");
-    const khqrStatusNotice = document.getElementById("khqrStatusNotice");
+    const amountInput = document.getElementById("amountInput"), donorNameInput = document.getElementById("donorNameInput"), anonToggle = document.getElementById("anonToggle"), donorNameWarning = document.getElementById("donorNameWarning"), noteInput = document.getElementById("noteInput"), preNoteStatus = document.getElementById("preNoteStatus"), khqrStatusNotice = document.getElementById("khqrStatusNotice");
 
     function updateKhqrNotice(isNonOk = bakongServiceDown) {
       bakongServiceDown = Boolean(isNonOk);
-      if (!bakongServiceDown) {
-        khqrStatusNotice.classList.remove("show");
-        khqrStatusNotice.textContent = "";
-        return;
-      }
-      const cleanedName = cleanDonorInput();
-      const hasName = !anonToggle.checked && Boolean(cleanedName) && cleanedName !== "anonymous";
-      const hasNote = Boolean(noteInput.value.replace(/\s+/g, " ").trim());
-
-      const parts = [
-        "Bakong check service is unavailable right now (non-OK). You can still pay with KHQR."
-      ];
+      if (!bakongServiceDown) { khqrStatusNotice.classList.remove("show"); khqrStatusNotice.textContent = ""; return; }
+      const cleanedName = cleanDonorInput(), hasName = !anonToggle.checked && Boolean(cleanedName) && cleanedName !== "anonymous", hasNote = Boolean(noteInput.value.replace(/\s+/g, " ").trim());
+      const parts = ["Bakong check service is unavailable right now (non-OK). You can still pay with KHQR."];
       if (hasName) parts.push("Your name won't be added to the leaderboard.");
       if (hasNote) parts.push("Your note won't be sent automatically.");
-      khqrStatusNotice.textContent = parts.join(" ");
-      khqrStatusNotice.classList.add("show");
+      khqrStatusNotice.textContent = parts.join(" "); khqrStatusNotice.classList.add("show");
     }
 
     let selectedCurrency = "USD";
@@ -2863,21 +2638,14 @@
 
     function bindPresetButtons() {
       document.querySelectorAll(".preset").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          playPopSound(540);
-          document.querySelectorAll(".preset").forEach((b) => b.classList.remove("active"));
-          btn.classList.add("active");
-          amountInput.value = btn.dataset.amt;
-        });
+        btn.addEventListener("click", () => { playPopSound(540); document.querySelectorAll(".preset").forEach((b) => b.classList.remove("active")); btn.classList.add("active"); amountInput.value = btn.dataset.amt; });
       });
     }
 
     function setCurrency(curr) {
-      selectedCurrency = curr === "KHR" ? "KHR" : "USD";
-      const cfg = CURRENCY_CONFIG[selectedCurrency];
+      selectedCurrency = curr === "KHR" ? "KHR" : "USD"; const cfg = CURRENCY_CONFIG[selectedCurrency];
       document.querySelectorAll(".curr-btn").forEach((b) => b.classList.toggle("active", b.dataset.curr === selectedCurrency));
-      document.getElementById("amountLabel").textContent = cfg.label;
-      document.getElementById("currencyPrefix").textContent = cfg.prefix;
+      document.getElementById("amountLabel").textContent = cfg.label; document.getElementById("currencyPrefix").textContent = cfg.prefix;
       amountInput.min = cfg.min; amountInput.step = cfg.step; amountInput.placeholder = cfg.placeholder; amountInput.value = cfg.defaultVal;
       amountInput.inputMode = selectedCurrency === "KHR" ? "numeric" : "decimal";
       document.getElementById("presetsWrap").innerHTML = cfg.presets.map((p, i) => `<button class="preset${i === 2 ? " active" : ""}" data-amt="${p.amt}" type="button">${p.text}</button>`).join("");
@@ -2885,14 +2653,12 @@
     }
 
     document.querySelectorAll(".curr-btn").forEach((btn) => btn.addEventListener("click", () => { playPopSound(560); setCurrency(btn.dataset.curr); }));
-    bindPresetButtons();
-    amountInput.addEventListener("input", () => document.querySelectorAll(".preset").forEach((b) => b.classList.remove("active")));
+    bindPresetButtons(); amountInput.addEventListener("input", () => document.querySelectorAll(".preset").forEach((b) => b.classList.remove("active")));
 
     let nameCheckTimer = null, matchedExistingName = "";
     function cleanDonorInput() { return String(donorNameInput.value || "").replace(/\s+/g, " ").trim().slice(0, 24).toLowerCase(); }
     async function checkExistingDonorName() {
-      const cleaned = cleanDonorInput(), isAnon = Boolean(anonToggle.checked);
-      matchedExistingName = "";
+      const cleaned = cleanDonorInput(), isAnon = Boolean(anonToggle.checked); matchedExistingName = "";
       if (isAnon || !cleaned || cleaned === "anonymous") { donorNameWarning.style.display = "none"; donorNameWarning.textContent = ""; return; }
       try {
         const res = await fetch(`/api/leaderboard/check?name=${encodeURIComponent(cleaned)}`, { cache: "no-store" });
@@ -2912,10 +2678,9 @@
     noteInput.addEventListener("input", () => {
       if (bakongServiceDown) updateKhqrNotice(true);
       if (noteAutoSent) return;
-      const trimmed = noteInput.value.replace(/\s+/g, " ").trim();
-      preNoteStatus.textContent = trimmed ? "Typing..." : "";
+      const trimmed = noteInput.value.replace(/\s+/g, " ").trim(); preNoteStatus.textContent = trimmed ? "Typing..." : "";
       clearTimeout(noteSaveTimer);
-      noteSaveTimer = setTimeout(() => { if (!trimmed) { preNoteStatus.textContent = ""; return; } preNoteStatus.textContent = "Saved · sends after payment"; showTopLoader("Note saved", "loaded", 1100); }, 380);
+      noteSaveTimer = setTimeout(() => { if (!trimmed) { preNoteStatus.textContent = ""; return; } preNoteStatus.textContent = "Saved · sends after payment"; showTopLoader("Note saved", "loaded", 1100, 1); }, 380);
     });
     async function flushPendingNote(md5) {
       const thanksStatus = document.getElementById("noteStatus"), note = noteInput.value.replace(/\s+/g, " ").trim().slice(0, 140);
@@ -2931,19 +2696,11 @@
     function formatTimeLeft(ms) { const totalSec = Math.max(0, Math.floor(ms / 1000)); return `${String(Math.floor(totalSec / 60)).padStart(2, "0")}:${String(totalSec % 60).padStart(2, "0")}`; }
     function startCountdown(expiresAt) {
       clearInterval(countdownTimer);
-      const timerEl = document.getElementById("qrTimer"), qrBox = document.getElementById("qrBox");
-      qrBox.classList.remove("is-expired");
+      const timerEl = document.getElementById("qrTimer"), qrBox = document.getElementById("qrBox"); qrBox.classList.remove("is-expired");
       const tick = () => {
-        const left = expiresAt - Date.now();
-        timerEl.classList.remove("expiring", "expired");
-        if (left <= 0) {
-          timerEl.textContent = "Expired"; timerEl.classList.add("expired"); qrBox.classList.add("is-expired");
-          document.getElementById("qrMeta").textContent = "QR expired · generate a new one";
-          showTopLoader("KHQR expired", "error", 2000);
-          stopPolling(); clearInterval(countdownTimer); return;
-        }
-        timerEl.textContent = `${formatTimeLeft(left)} left`;
-        if (left <= 60_000) timerEl.classList.add("expiring");
+        const left = expiresAt - Date.now(); timerEl.classList.remove("expiring", "expired");
+        if (left <= 0) { timerEl.textContent = "Expired"; timerEl.classList.add("expired"); qrBox.classList.add("is-expired"); document.getElementById("qrMeta").textContent = "QR expired · generate a new one"; showTopLoader("KHQR expired", "error", 2000, 1); stopPolling(); clearInterval(countdownTimer); return; }
+        timerEl.textContent = `${formatTimeLeft(left)} left`; if (left <= 60_000) timerEl.classList.add("expiring");
       };
       tick(); countdownTimer = setInterval(tick, 1000);
     }
@@ -2955,18 +2712,12 @@
       try { sessionStorage.removeItem(LAST_QR_STORAGE_KEY); } catch {}
       const qrBox = document.getElementById("qrBox"); qrBox.style.display = "none"; qrBox.classList.remove("is-expired", "is-popping"); document.getElementById("qrImg").removeAttribute("src");
       const merged = { ...(currentDonation || {}), ...info, amount: amount ?? info.amount ?? currentDonation?.amount ?? amountInput.value, currency: info.currency ?? currentDonation?.currency ?? "USD", merchantName: info.merchantName ?? currentDonation?.merchantName ?? "ReachDawg", md5: info.md5 ?? currentDonation?.md5 ?? currentMd5 ?? "-", paidAt: info.paidAt || Date.now() };
-      currentDonation = merged;
-      const pair = formatPairFromAmount(merged.amount, merged.currency);
+      currentDonation = merged; const pair = formatPairFromAmount(merged.amount, merged.currency);
       document.getElementById("thanksDetail").textContent = `Received ${pair} · Som Luy complete.`;
-      document.getElementById("rcptMerchant").textContent = merged.merchantName;
-      document.getElementById("rcptDonor").textContent = merged.anonymous ? "Anonymous" : (merged.donorName || "supporter");
-      document.getElementById("rcptAmount").textContent = pair;
-      document.getElementById("rcptStatus").textContent = "PAID";
-      document.getElementById("rcptRef").textContent = merged.md5;
-      document.getElementById("rcptTime").textContent = new Date(merged.paidAt).toLocaleString();
-      document.getElementById("noteStatus").textContent = "";
-      document.getElementById("thanksBox").classList.add("active");
-      showTopLoader("Payment confirmed", "loaded", 2400);
+      document.getElementById("rcptMerchant").textContent = merged.merchantName; document.getElementById("rcptDonor").textContent = merged.anonymous ? "Anonymous" : (merged.donorName || "supporter");
+      document.getElementById("rcptAmount").textContent = pair; document.getElementById("rcptStatus").textContent = "PAID"; document.getElementById("rcptRef").textContent = merged.md5;
+      document.getElementById("rcptTime").textContent = new Date(merged.paidAt).toLocaleString(); document.getElementById("noteStatus").textContent = "";
+      document.getElementById("thanksBox").classList.add("active"); showTopLoader("Payment confirmed", "loaded", 2400, 1);
       playThanksSound(); flushPendingNote(merged.md5); loadLeaderboard(currentLbRange, currentBoardType);
     }
     async function checkPaymentStatusOnce(md5) {
@@ -2975,20 +2726,13 @@
       try {
         const st = await fetch(`/api/donate/status/${encodeURIComponent(cleanMd5)}`, { cache: "no-store" });
         const info = await st.json().catch(() => ({}));
-        if (!st.ok || info.bakongOk === false || info.serviceUnavailable || st.status === 503) {
-          updateKhqrNotice(true);
-          if (metaEl) metaEl.textContent = `Bakong unavailable (${st.status || 503}) · ref ${cleanMd5.slice(0, 8)}`;
-          return;
-        }
+        if (!st.ok || info.bakongOk === false || info.serviceUnavailable || st.status === 503) { updateKhqrNotice(true); if (metaEl) metaEl.textContent = `Bakong unavailable (${st.status || 503}) · ref ${cleanMd5.slice(0, 8)}`; return; }
         updateKhqrNotice(false);
         if (info.status === "paid" || info.paid === true) { stopPolling(); showThanks(info.amount ?? currentDonation?.amount, { ...info, md5: cleanMd5 }); return; }
-        if (info.quotaExceeded) { stopPolling(); updateKhqrNotice(true); if (metaEl) metaEl.textContent = "Daily Bakong limit hit · resets at 00:00 UTC"; showTopLoader("Bakong quota hit", "error", 2400); return; }
+        if (info.quotaExceeded) { stopPolling(); updateKhqrNotice(true); if (metaEl) metaEl.textContent = "Daily Bakong limit hit · resets at 00:00 UTC"; showTopLoader("Bakong quota hit", "error", 2400, 1); return; }
         if (info.debug === "missing_token") { updateKhqrNotice(true); if (metaEl) metaEl.textContent = "Bakong token missing on server"; return; }
         if (metaEl) { const t = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }); metaEl.textContent = `Auto-checking Bakong · ${t} · ref ${cleanMd5.slice(0, 8)}`; }
-      } catch {
-        updateKhqrNotice(true);
-        if (metaEl) metaEl.textContent = `Auto-check network error · ref ${cleanMd5.slice(0, 8)}`;
-      }
+      } catch { updateKhqrNotice(true); if (metaEl) metaEl.textContent = `Auto-check network error · ref ${cleanMd5.slice(0, 8)}`; }
     }
     function startAutoPolling(md5, expiresAt) {
       stopPolling(); pollStartedAt = Date.now();
@@ -2998,10 +2742,7 @@
     document.addEventListener("visibilitychange", () => {
       syncAudioRouting();
       if (document.hidden) stopPolling();
-      else {
-        pollBotStatus();
-        if (currentMd5 && !thanked && currentDonation && Date.now() < currentDonation.expiresAt) { checkPaymentStatusOnce(currentMd5); startAutoPolling(currentMd5, currentDonation.expiresAt); }
-      }
+      else { pollBotStatus(); if (currentMd5 && !thanked && currentDonation && Date.now() < currentDonation.expiresAt) { checkPaymentStatusOnce(currentMd5); startAutoPolling(currentMd5, currentDonation.expiresAt); } }
     });
     async function renderKhqrSlipBlob(qrSrc) {
       const qrImgEl = document.getElementById("qrImg"), merchant = (currentDonation?.merchantName || "REACHDAWG").toUpperCase(), amountText = formatPairFromAmount(currentDonation?.amount || amountInput.value || 0, currentDonation?.currency || selectedCurrency);
@@ -3020,37 +2761,33 @@
       return await new Promise((resolve, reject) => { canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("toBlob failed"))), "image/png"); });
     }
     document.getElementById("downloadQrBtn").addEventListener("click", async () => {
-      const src = document.getElementById("qrImg").getAttribute("src");
-      if (!src) return showTopLoader("No QR to save", "error", 1300);
-      playPopSound(640);
-      const refShort = String(currentDonation?.md5 || "reachdawg").slice(0, 8), slipFileName = `Khqr-${refShort}.png`, rawFileName = `khqr-${refShort}.png`;
+      const src = document.getElementById("qrImg").getAttribute("src"); if (!src) return showTopLoader("No QR to save", "error", 1300, 1);
+      playPopSound(640); const refShort = String(currentDonation?.md5 || "reachdawg").slice(0, 8), slipFileName = `Khqr-${refShort}.png`, rawFileName = `khqr-${refShort}.png`;
       try {
         let blob, fileName = slipFileName;
         try { blob = await renderKhqrSlipBlob(src); } catch { blob = await (await fetch(src)).blob(); fileName = rawFileName; }
         const file = new File([blob], fileName, { type: "image/png" });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: "ReachDawg KHQR" }); showTopLoader("KHQR shared / saved", "loaded", 1600); return; }
+        if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: "ReachDawg KHQR" }); showTopLoader("KHQR shared / saved", "loaded", 1600, 1); return; }
         const url = URL.createObjectURL(blob), a = document.createElement("a"); a.href = url; a.download = fileName; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1500);
-        showTopLoader(`Saved ${fileName}`, "loaded", 1600);
-      } catch { window.open(src, "_blank", "noopener,noreferrer"); showTopLoader("Opened QR — long press to save", "loaded", 2000); }
+        showTopLoader(`Saved ${fileName}`, "loaded", 1600, 1);
+      } catch { window.open(src, "_blank", "noopener,noreferrer"); showTopLoader("Opened QR — long press to save", "loaded", 2000, 1); }
     });
     document.getElementById("downloadReceiptBtn").addEventListener("click", () => {
       if (!currentDonation) return; playPopSound(660);
       const blob = new Blob([buildReceiptText(currentDonation)], { type: "text/plain;charset=utf-8" }), url = URL.createObjectURL(blob), a = document.createElement("a");
       a.href = url; a.download = `som-luy-receipt-${String(currentDonation.md5 || "receipt").slice(0, 8)}.txt`; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
-      showTopLoader("Receipt saved", "loaded", 1500);
+      showTopLoader("Receipt saved", "loaded", 1500, 1);
     });
     document.getElementById("copyRefBtn").addEventListener("click", async () => {
       const ref = currentDonation?.md5; if (!ref) return; playPopSound(660);
-      try { await navigator.clipboard.writeText(ref); showTopLoader("Ref copied", "loaded", 1500); } catch { showTopLoader(ref.slice(0, 12), "loaded", 1800); }
+      try { await navigator.clipboard.writeText(ref); showTopLoader("Ref copied", "loaded", 1500, 1); } catch { showTopLoader(ref.slice(0, 12), "loaded", 1800, 1); }
     });
     function renderActiveQr(data) {
       currentMd5 = String(data.md5 || "").trim(); if (!currentMd5) return;
       const expiresAt = data.expiresAt || (Date.now() + 15 * 60 * 1000), merchantName = data.merchantName || "ReachDawg";
       currentDonation = { md5: currentMd5, amount: data.amount, currency: data.currency || "USD", merchantName, expiresAt, donorName: data.donorName || cleanDonorInput() || "Anonymous", anonymous: Boolean(data.anonymous) };
-      document.getElementById("khqrName").textContent = merchantName.toUpperCase();
-      document.getElementById("khqrAmount").textContent = formatPairFromAmount(data.amount, currentDonation.currency);
-      document.getElementById("qrImg").src = data.qrDataUrl;
-      document.getElementById("qrMeta").textContent = `Auto-checking Bakong · ref ${currentMd5.slice(0, 8)}`;
+      document.getElementById("khqrName").textContent = merchantName.toUpperCase(); document.getElementById("khqrAmount").textContent = formatPairFromAmount(data.amount, currentDonation.currency);
+      document.getElementById("qrImg").src = data.qrDataUrl; document.getElementById("qrMeta").textContent = `Auto-checking Bakong · ref ${currentMd5.slice(0, 8)}`;
       const qrBox = document.getElementById("qrBox"); qrBox.style.display = "block"; qrBox.classList.remove("is-popping"); void qrBox.offsetWidth; qrBox.classList.add("is-popping");
       startCountdown(expiresAt); startAutoPolling(currentMd5, expiresAt);
     }
@@ -3066,27 +2803,28 @@
       if (updateGenCooldownUi()) { try { const cached = JSON.parse(sessionStorage.getItem(LAST_QR_STORAGE_KEY) || "null"); if (cached && cached.expiresAt > Date.now() && !thanked) renderActiveQr(cached); } catch {} return; }
       unlockPopCtx(); thanksAudio.load(); playPopSound(580);
       const rawAmount = Number(amountInput.value), amount = selectedCurrency === "KHR" ? Math.round(rawAmount) : rawAmount;
-      if (selectedCurrency === "KHR") { if (!Number.isFinite(amount) || amount < 100) { showTopLoader("Min 100៛ (cancelled)", "error", 1700); return alert("Minimum amount is 100 ៛"); } }
-      else if (!Number.isFinite(amount) || amount < 0.01) { showTopLoader("Min $0.01 (cancelled)", "error", 1700); return alert("Minimum amount is $0.01"); }
+      if (selectedCurrency === "KHR") { if (!Number.isFinite(amount) || amount < 100) { showTopLoader("Min 100៛ (cancelled)", "error", 1700, 1); return alert("Minimum amount is 100 ៛"); } }
+      else if (!Number.isFinite(amount) || amount < 0.01) { showTopLoader("Min $0.01 (cancelled)", "error", 1700, 1); return alert("Minimum amount is $0.01"); }
       const anonymous = Boolean(anonToggle.checked), donorName = cleanDonorInput();
       if (!anonymous && donorName && donorName !== "anonymous") {
         await checkExistingDonorName();
-        if (matchedExistingName) { const ok = confirm(`"${matchedExistingName}" is already on the leaderboard. Click OK to add to their total, or Cancel to change your name.`); if (!ok) { showTopLoader("Cancelled", "error", 1500); return; } }
+        if (matchedExistingName) { const ok = confirm(`"${matchedExistingName}" is already on the leaderboard. Click OK to add to their total, or Cancel to change your name.`); if (!ok) { showTopLoader("Cancelled", "error", 1500, 1); return; } }
       }
-      const btn = document.getElementById("genBtn"); btn.textContent = "Generating..."; btn.disabled = true; showTopLoader("Generating KHQR...", "loading", 0);
+      const btn = document.getElementById("genBtn"); btn.textContent = "Generating..."; btn.disabled = true; showTopLoader("Generating KHQR...", "loading", 0, 0.9);
       thanked = false; noteAutoSent = false; noteInput.disabled = false; updateKhqrNotice(false); stopPolling(); clearInterval(countdownTimer); document.getElementById("thanksBox").classList.remove("active");
       try {
         const res = await fetch("/api/donate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ amount, currency: selectedCurrency, donorName, anonymous }) });
         const data = await res.json();
-        if (res.status === 429) { startGenCooldown((data.retryAfterSec || 30) * 1000); showTopLoader("Reusing active KHQR", "loaded", 1500); if (data.reused && data.md5) { const payload = { ...data, expiresAt: data.expiresAt || (Date.now() + 15 * 60 * 1000) }; try { sessionStorage.setItem(LAST_QR_STORAGE_KEY, JSON.stringify(payload)); } catch {} renderActiveQr(payload); } else alert(data.error || "Please wait before generating another KHQR."); return; }
-        if (!res.ok) { updateKhqrNotice(true); showTopLoader("KHQR failed", "error", 1800); return alert(data.error || "Error generating KHQR"); }
+        if (res.status === 429) { startGenCooldown((data.retryAfterSec || 30) * 1000); showTopLoader("Reusing active KHQR", "loaded", 1500, 1); if (data.reused && data.md5) { const payload = { ...data, expiresAt: data.expiresAt || (Date.now() + 15 * 60 * 1000) }; try { sessionStorage.setItem(LAST_QR_STORAGE_KEY, JSON.stringify(payload)); } catch {} renderActiveQr(payload); } else alert(data.error || "Please wait before generating another KHQR."); return; }
+        if (!res.ok) { updateKhqrNotice(true); showTopLoader("KHQR failed", "error", 1800, 1); return alert(data.error || "Error generating KHQR"); }
         const payload = { ...data, expiresAt: data.expiresAt || (Date.now() + 15 * 60 * 1000) };
         try { sessionStorage.setItem(LAST_QR_STORAGE_KEY, JSON.stringify(payload)); } catch {}
-        renderActiveQr(payload); startGenCooldown(KHQR_COOLDOWN_MS); showTopLoader("KHQR Ready", "loaded", 1600);
+        renderActiveQr(payload); startGenCooldown(KHQR_COOLDOWN_MS); showTopLoader("KHQR Ready", "loaded", 1600, 1);
         if (data.bakongOk === false || data.serviceUnavailable) updateKhqrNotice(true);
-      } catch { updateKhqrNotice(true); showTopLoader("Network error", "error", 2000); alert("Network error. Check if Railway is running."); }
+      } catch { updateKhqrNotice(true); showTopLoader("Network error", "error", 2000, 1); alert("Network error. Check if Railway is running."); }
       finally { if (!updateGenCooldownUi()) { btn.textContent = "Generate KHQR"; btn.disabled = false; } }
     });
   </script>
 </body>
 </html>
+
