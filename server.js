@@ -584,12 +584,14 @@ function ensureLeaderboardEntry(key, name, anonymous = false, meta = {}) {
       note: "",
       currentScore: 0,
       bestScore: 0,
+      maxCombo: 0,
       totalScore: 0,
       gamesPlayed: 0,
       lastScoreAt: null
     };
     leaderboardState.entries.push(entry);
   }
+  if (entry.maxCombo === undefined) entry.maxCombo = 0;
   if (meta.bankName) entry.bankName = meta.bankName;
   if (meta.country && meta.country !== "Unknown") entry.country = meta.country;
   if (meta.countryFlag && meta.countryFlag !== "🌐") entry.countryFlag = meta.countryFlag;
@@ -629,6 +631,7 @@ function recordPaidLeaderboard(donation, txData) {
     amountUsd: currency === "KHR" ? 0 : amountNum,
     amountKhr: currency === "KHR" ? amountNum : 0,
     score: 0,
+    maxCombo: 0,
     paidAt
   });
   if (leaderboardState.txHistory.length > MAX_TX_HISTORY) {
@@ -692,6 +695,7 @@ function buildBoard(boardType, range, now = Date.now()) {
       const totalKhr = Math.round(Number(e.totalKhr) || 0);
       const points = Number(computePoints(totalUsd, totalKhr).toFixed(4));
       const bestScore = Number(e.bestScore) || 0;
+      const maxCombo = Number(e.maxCombo) || 0;
       const country = e.country || "Unknown";
       return {
         key: e.key,
@@ -708,6 +712,7 @@ function buildBoard(boardType, range, now = Date.now()) {
         note: e.note || "",
         currentScore: Number(e.currentScore) || 0,
         bestScore,
+        maxCombo,
         totalScore: Number(e.totalScore) || bestScore,
         gamesPlayed: Number(e.gamesPlayed) || 0,
         lastScoreAt: e.lastScoreAt || null
@@ -716,7 +721,7 @@ function buildBoard(boardType, range, now = Date.now()) {
 
     mapped.sort((a, b) =>
       isGame
-        ? b.bestScore - a.bestScore || b.points - a.points
+        ? b.bestScore - a.bestScore || b.maxCombo - a.maxCombo || b.points - a.points
         : b.points - a.points || b.bestScore - a.bestScore
     );
 
@@ -742,6 +747,7 @@ function buildBoard(boardType, range, now = Date.now()) {
     if ((tx.paidAt || 0) < cutoff) continue;
     const isTip = tx.type !== "score" && ((Number(tx.amountUsd) || 0) > 0 || (Number(tx.amountKhr) || 0) > 0);
     const scoreVal = Number(tx.score) || 0;
+    const comboVal = Number(tx.maxCombo ?? tx.combo) || 0;
     if (isGame && scoreVal <= 0) continue;
     if (!isGame && !isTip) continue;
     if (isTip) txCount += 1;
@@ -763,6 +769,7 @@ function buildBoard(boardType, range, now = Date.now()) {
       note: base?.note || "",
       currentScore: Number(base?.currentScore) || 0,
       bestScore: 0,
+      maxCombo: 0,
       totalScore: Number(base?.totalScore) || 0,
       gamesPlayed: Number(base?.gamesPlayed) || 0,
       lastScoreAt: base?.lastScoreAt || null
@@ -775,6 +782,7 @@ function buildBoard(boardType, range, now = Date.now()) {
       cur.lastPaidAt = Math.max(cur.lastPaidAt, tx.paidAt || 0);
     }
     if (scoreVal > cur.bestScore) cur.bestScore = scoreVal;
+    if (comboVal > cur.maxCombo) cur.maxCombo = comboVal;
     grouped.set(key, cur);
   }
 
@@ -786,12 +794,13 @@ function buildBoard(boardType, range, now = Date.now()) {
         ...e,
         totalUsd,
         totalKhr,
+        maxCombo: Number(e.maxCombo) || 0,
         points: Number(computePoints(totalUsd, totalKhr).toFixed(4))
       };
     })
     .sort((a, b) =>
       isGame
-        ? b.bestScore - a.bestScore || b.points - a.points
+        ? b.bestScore - a.bestScore || b.maxCombo - a.maxCombo || b.points - a.points
         : b.points - a.points || b.bestScore - a.bestScore
     );
 
@@ -825,6 +834,7 @@ function getHighestPointsSummary() {
       totalUsd: top.totalUsd,
       totalKhr: top.totalKhr,
       bestScore: top.bestScore,
+      maxCombo: Number(top.maxCombo) || 0,
       donationsCount: top.donationsCount,
       lastPaidAt: top.lastPaidAt
     };
@@ -1142,6 +1152,11 @@ function handleScoreSave(req, res, isFinalOverride = false) {
     return res.status(400).json({ error: "Invalid score." });
   }
 
+  const rawCombo = Number(req.body?.maxCombo ?? req.body?.combo);
+  const maxCombo = Number.isFinite(rawCombo) && rawCombo > 0
+    ? Math.min(Math.floor(rawCombo), 1_000_000)
+    : 0;
+
   const score = Math.min(Math.floor(rawScore), 1_000_000_000);
   const isFinal = Boolean(isFinalOverride || req.body?.isFinal);
   const confirmOverwrite = Boolean(req.body?.confirmOverwrite);
@@ -1157,6 +1172,7 @@ function handleScoreSave(req, res, isFinalOverride = false) {
       conflict: true,
       name: existing.name,
       bestScore: Number(existing.bestScore) || 0,
+      maxCombo: Number(existing.maxCombo) || 0,
       country: existing.country || "Unknown",
       countryFlag: existing.countryFlag || "🌐",
       warning: `Name "${existing.name}" already exists on the leaderboard. Confirm it's you to save under this name.`
@@ -1180,6 +1196,7 @@ function handleScoreSave(req, res, isFinalOverride = false) {
   const prevBest = Number(entry.bestScore) || 0;
   const savedHigher = score > prevBest;
   entry.bestScore = Math.max(prevBest, score);
+  entry.maxCombo = Math.max(Number(entry.maxCombo) || 0, maxCombo);
   entry.currentScore = Math.max(Number(entry.currentScore) || 0, score);
   entry.totalScore = Math.max(Number(entry.totalScore) || 0, entry.bestScore);
   if (isFinal) {
@@ -1196,6 +1213,7 @@ function handleScoreSave(req, res, isFinalOverride = false) {
     country,
     countryFlag,
     score,
+    maxCombo,
     amountUsd: 0,
     amountKhr: 0,
     paidAt: now
@@ -1226,6 +1244,7 @@ function handleScoreSave(req, res, isFinalOverride = false) {
       countryFlag: entry.countryFlag,
       currentScore: entry.currentScore,
       bestScore: entry.bestScore,
+      maxCombo: Number(entry.maxCombo) || 0,
       totalScore: entry.totalScore,
       gamesPlayed: entry.gamesPlayed,
       totalUsd: Number((entry.totalUsd || 0).toFixed(2)),
@@ -1262,6 +1281,7 @@ app.get("/api/leaderboard/check", (req, res) => {
     totalKhr: Math.round(entry.totalKhr || 0),
     donationsCount: entry.donationsCount || 0,
     bestScore: Number(entry.bestScore) || 0,
+    maxCombo: Number(entry.maxCombo) || 0,
     currentScore: Number(entry.currentScore) || 0,
     bankName: entry.bankName || "Bakong",
     country: entry.country || "Unknown",
@@ -1306,6 +1326,7 @@ app.get("/api/leaderboard", (req, res) => {
       lastPaidAt: e.lastPaidAt,
       currentScore: e.currentScore,
       bestScore: e.bestScore,
+      maxCombo: Number(e.maxCombo) || 0,
       totalScore: e.totalScore,
       gamesPlayed: e.gamesPlayed,
       lastScoreAt: e.lastScoreAt
