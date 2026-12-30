@@ -9,10 +9,14 @@ const app = express();
 app.set("trust proxy", 1);
 app.disable("x-powered-by");
 
-// Basic security headers
+// Basic security headers (allow Discord Activity iframe framing)
 app.use((_req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
-  res.setHeader("X-Frame-Options", "SAMEORIGIN");
+  res.removeHeader("X-Frame-Options");
+  res.setHeader(
+    "Content-Security-Policy",
+    "frame-ancestors 'self' https://discord.com https://*.discord.com https://*.discordsays.com"
+  );
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   next();
 });
@@ -1746,3 +1750,5 @@ app.listen(PORT, () => {
   console.log(`ReachDawg server running on port ${PORT} (data dir: ${DATA_DIR})`);
   sendRailwayLog("info", "Service Started", { port: PORT, merchant: BAKONG_MERCHANT_NAME, tokenLoaded: Boolean(BAKONG_API_TOKEN), dataDir: DATA_DIR });
 });
+
+
