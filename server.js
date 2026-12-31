@@ -573,7 +573,7 @@ function sendBakongQuotaReport(reason, extra = {}) {
       fields: [
         { name: "📉 Est. Left", value: `**${remaining} / ${BAKONG_DAILY_LIMIT}**`, inline: true },
         { name: "🔢 Used (est.)", value: `\`${used}\``, inline: true },
-        ...(extra.md5 ? [{ name: "🔑 MD5", value: `\`${String(extra.md5).slice(0, 8)}\``, inline: true }] : [])
+        ...(extra.md5 ? [{ name: "🔑 MD5 (Full)", value: `\`${String(extra.md5).trim()}\``, inline: false }] : [])
       ],
       timestamp: new Date().toISOString()
     }]
@@ -953,7 +953,7 @@ function sendPaidAlert(donation, txData) {
     { name: "🏦 Bank", value: `\`${bankName}\``, inline: true },
     { name: "💵 Amount", value: `**${formattedAmount}**`, inline: true },
     { name: "🧾 Tx ID", value: `\`${txId}\``, inline: false },
-    { name: "🔑 MD5 Ref", value: `\`${donation.md5.slice(0, 12)}…\``, inline: true },
+    { name: "🔑 MD5 (Full)", value: `\`${donation.md5}\``, inline: false },
     { name: "🕒 Date", value: `<t:${paidUnix}:F> (<t:${paidUnix}:R>)`, inline: true }
   ];
   if (!donation.anonymous && fromId) {
@@ -1575,6 +1575,26 @@ async function handleDonateKhqr(req, res) {
     persistDonations();
     donateCooldownByIp.set(ip, { lastAt: now, md5, amount, currency, expiresAt });
 
+    const formattedAmt = currency === "KHR"
+      ? `${amount.toLocaleString("en-US")} ៛`
+      : `$${Number(amount).toFixed(2)} USD`;
+
+    enqueueWebhook(DISCORD_LOG_WEBHOOK_URL, {
+      username: "Railway Telemetry",
+      embeds: [{
+        title: "🧾 KHQR Created (Pending)",
+        color: 0xf59e0b,
+        fields: [
+          { name: "💵 Amount", value: formattedAmt, inline: true },
+          { name: "👤 Donor", value: `\`${donor.anonymous ? "Anonymous" : donor.name}\``, inline: true },
+          { name: "🌍 Country", value: `\`${formatCountryWithFlag(country)}\``, inline: true },
+          { name: "🔑 MD5 (Full)", value: `\`${md5}\``, inline: false }
+        ],
+        timestamp: new Date(now).toISOString(),
+        footer: { text: "reachdawg.devs.surf • Pending KHQR" }
+      }]
+    });
+
     return res.json({
       md5, amount, currency, merchantName: BAKONG_MERCHANT_NAME, expiresAt, qrDataUrl,
       donorName: donor.name, anonymous: donor.anonymous, country, countryFlag
@@ -1684,7 +1704,7 @@ app.get("/api/donate/status/:md5", async (req, res) => {
       if (shouldSendWebhook) {
         if (resp.status === 503) last503WebhookAt = Date.now();
         sendRailwayLog("warn", "Bakong Check Non-OK", {
-          md5: md5.slice(0, 12),
+          md5,
           status: resp.status,
           msg: data?.responseMessage || compactBody.slice(0, 110) || ""
         });
@@ -1716,7 +1736,7 @@ app.get("/api/donate/status/:md5", async (req, res) => {
   })()
     .catch((err) => {
       console.error(`[BAKONG CHECK ERROR] url=${BAKONG_CHECK_URL} md5=${md5}`, err?.message || err);
-      sendRailwayLog("error", "Bakong Check Error", { md5: md5.slice(0, 12), err: err?.message || err });
+      sendRailwayLog("error", "Bakong Check Error", { md5, err: err?.message || err });
       return { status: "pending", amount: donation.amount, currency: donation.currency, merchantName: donation.merchantName, debug: "fetch_error", checkedAt: Date.now() };
     })
     .finally(() => inflightChecks.delete(md5));
@@ -1779,7 +1799,7 @@ app.post("/api/donate/note", (req, res) => {
       fields: [
         { name: "👤 From", value: `\`${donation.anonymous ? "Anonymous" : (donation.donorName || "supporter")}\``, inline: true },
         { name: "💵 Amount", value: formattedAmt, inline: true },
-        { name: "🔑 Ref", value: `\`${md5.slice(0, 12)}\``, inline: true }
+        { name: "🔑 MD5 (Full)", value: `\`${md5}\``, inline: false }
       ],
       timestamp: new Date().toISOString()
     }]
