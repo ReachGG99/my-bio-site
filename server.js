@@ -66,6 +66,10 @@ const BAKONG_ACCOUNT_ID = (process.env.BAKONG_ACCOUNT_ID || "").trim();
 const BAKONG_MERCHANT_NAME = (process.env.BAKONG_MERCHANT_NAME || "ReachDawg").trim();
 const BAKONG_API_TOKEN = (process.env.BAKONG_API_TOKEN || process.env.BAKONG_AIP || "").trim();
 const BAKONG_API_URL = (process.env.BAKONG_API_URL || "https://api-bakong.nbc.gov.kh").replace(/\/+$/, "");
+// Optional: route ONLY MD5 checks through a proxy/relay if Railway's IP gets 503 from Bakong
+const BAKONG_CHECK_URL = (
+  process.env.BAKONG_CHECK_URL || `${BAKONG_API_URL}/v1/check_transaction_by_md5`
+).trim();
 const ADMIN_CONFIRM_SECRET = (process.env.ADMIN_CONFIRM_SECRET || "").trim();
 
 const DISCORD_USER_ID = (process.env.DISCORD_USER_ID || "1058688233782902846").trim();
@@ -291,11 +295,14 @@ const apiRateHits = new Map();
 const BAKONG_DAILY_LIMIT = 100;
 const MAX_DAILY_BAKONG_CHECKS = 95;
 const CHECK_CACHE_MS = 20_000;
+const BAKONG_503_BACKOFF_MS = Number(process.env.BAKONG_503_BACKOFF_MS || 90_000);
+const BAKONG_503_LOG_COOLDOWN_MS = Number(process.env.BAKONG_503_LOG_COOLDOWN_MS || 10 * 60 * 1000);
 
 let dailyCheckCount = 0;
 let dailyCheckDay = new Date().toISOString().slice(0, 10);
 let bakongQuotaBlockedUntil = 0;
 let lastQuotaWebhookAt = 0;
+let last503WebhookAt = 0;
 const inflightChecks = new Map();
 
 let cachedBotStatus = null;
@@ -523,13 +530,18 @@ function enqueueWebhook(url, payload) {
     .catch(() => {});
 }
 
-function sendRailwayLog(level, title, details = {}) {
-  const colorMap = { info: 0x38bdf8, warn: 0xf59e0b, error: 0xef4444 };
-  const iconMap = { info: "🛰️", warn: "⚠️", error: "🛑" };
+function sendRailwayLog(level, title, details = {}, options = {}) {
   const formatted = Object.entries(details)
     .filter(([, v]) => v !== undefined && v !== null && v !== "")
     .map(([k, v]) => `• **${k}:** \`${String(v).slice(0, 120)}\``)
     .join("\n");
+
+  console.log(`[${level.toUpperCase()}] ${title}`, details);
+
+  if (options.skipWebhook) return;
+
+  const colorMap = { info: 0x38bdf8, warn: 0xf59e0b, error: 0xef4444 };
+  const iconMap = { info: "🛰️", warn: "⚠️", error: "🛑" };
 
   enqueueWebhook(DISCORD_LOG_WEBHOOK_URL, {
     username: "Railway Telemetry",
@@ -1148,6 +1160,7 @@ app.get("/api/health", (_req, res) => {
   res.json({
     ok: true,
     bakongConfigured: Boolean(BAKONG_ACCOUNT_ID && BAKONG_API_TOKEN),
+    checkUrl: BAKONG_CHECK_URL,
     quotaUsedEst: dailyCheckCount,
     quotaBlocked: Date.now() < bakongQuotaBlockedUntil,
     pendingDonations: donations.size
@@ -1613,20 +1626,30 @@ app.get("/api/donate/status/:md5", async (req, res) => {
   }
 
   const checkPromise = (async () => {
-    donation.lastCheckedAt = Date.now();
+    const reqStartedAt = Date.now();
+    donation.lastCheckedAt = reqStartedAt;
     dailyCheckCount += 1;
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
-    let resp, data;
+    let resp, rawText, data;
     try {
-      resp = await fetch(`${BAKONG_API_URL}/v1/check_transaction_by_md5`, {
+      resp = await fetch(BAKONG_CHECK_URL, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${BAKONG_API_TOKEN}` },
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          Authorization: `Bearer ${BAKONG_API_TOKEN}`
+        },
         body: JSON.stringify({ md5 }),
         signal: controller.signal
       });
-      data = await resp.json().catch(() => ({}));
+      rawText = await resp.text().catch(() => "");
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        data = {};
+      }
     } finally {
       clearTimeout(timer);
     }
@@ -1649,7 +1672,36 @@ app.get("/api/donate/status/:md5", async (req, res) => {
     }
 
     if (!resp.ok) {
-      sendRailwayLog("warn", "Bakong Check Non-OK", { md5: md5.slice(0, 12), status: resp.status, msg: data?.responseMessage || "" });
+      const compactBody = rawText.replace(/\s+/g, " ").trim().slice(0, 220);
+      console.warn(
+        `[BAKONG CHECK NON-OK] url=${BAKONG_CHECK_URL} md5=${md5} status=${resp.status} body=${compactBody}`
+      );
+      if (resp.status === 503) {
+        // Back off extra time on 503 so we don't hammer a failing edge
+        donation.lastCheckedAt = reqStartedAt + BAKONG_503_BACKOFF_MS;
+      }
+      const shouldSendWebhook = resp.status !== 503 || (Date.now() - last503WebhookAt >= BAKONG_503_LOG_COOLDOWN_MS);
+      if (shouldSendWebhook) {
+        if (resp.status === 503) last503WebhookAt = Date.now();
+        sendRailwayLog("warn", "Bakong Check Non-OK", {
+          md5: md5.slice(0, 12),
+          status: resp.status,
+          msg: data?.responseMessage || compactBody.slice(0, 110) || ""
+        });
+      }
+      if (resp.status === 503) {
+        return {
+          status: "pending",
+          bakongOk: false,
+          serviceUnavailable: true,
+          amount: donation.amount,
+          currency: donation.currency,
+          merchantName: donation.merchantName,
+          bakongCode: data?.responseCode ?? null,
+          bakongHttpStatus: resp.status,
+          checkedAt: Date.now()
+        };
+      }
     }
 
     return {
@@ -1663,6 +1715,7 @@ app.get("/api/donate/status/:md5", async (req, res) => {
     };
   })()
     .catch((err) => {
+      console.error(`[BAKONG CHECK ERROR] url=${BAKONG_CHECK_URL} md5=${md5}`, err?.message || err);
       sendRailwayLog("error", "Bakong Check Error", { md5: md5.slice(0, 12), err: err?.message || err });
       return { status: "pending", amount: donation.amount, currency: donation.currency, merchantName: donation.merchantName, debug: "fetch_error", checkedAt: Date.now() };
     })
