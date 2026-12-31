@@ -972,6 +972,26 @@ function generateKhqrPayload(info) {
   return null;
 }
 
+function buildIndividualKhqrInfo(accountId, merchantName, currency, amount, expiresAt) {
+  const currencyCode = currency === "KHR"
+    ? khqrData?.currency?.khr || "KHR"
+    : khqrData?.currency?.usd || "USD";
+  const numericAmount = currency === "KHR" ? Math.round(amount) : Number(amount.toFixed(2));
+  const opts = {
+    currency: currencyCode,
+    amount: numericAmount,
+    expirationTimestamp: expiresAt
+  };
+  try {
+    return new IndividualInfo(accountId, merchantName, "Phnom Penh", opts);
+  } catch {
+    return new IndividualInfo(accountId, merchantName, "Phnom Penh", {
+      currency: currencyCode,
+      amount: numericAmount
+    });
+  }
+}
+
 function buildActivityIconUrl(activity) {
   if (!activity || typeof activity !== "object") return null;
   const appId = activity.application_id;
@@ -1470,7 +1490,7 @@ app.get("/api/bot-status", async (_req, res) => {
   }
 });
 
-app.post("/api/donate", async (req, res) => {
+async function handleDonateKhqr(req, res) {
   try {
     cleanupDonations();
     const rawAmount = Number(req.body?.amount);
@@ -1520,14 +1540,13 @@ app.post("/api/donate", async (req, res) => {
     }
 
     const expiresAt = now + 15 * 60 * 1000;
-    const currencyCode = currency === "KHR" ? khqrData?.currency?.khr || "KHR" : khqrData?.currency?.usd || "USD";
-    const info = new IndividualInfo(BAKONG_ACCOUNT_ID, BAKONG_MERCHANT_NAME, "Phnom Penh", {
-      currency: currencyCode, amount, expirationTimestamp: expiresAt
-    });
+    const info = buildIndividualKhqrInfo(BAKONG_ACCOUNT_ID, BAKONG_MERCHANT_NAME, currency, amount, expiresAt);
 
     const khqr = generateKhqrPayload(info);
     const qrString = khqr?.data?.qr || khqr?.qr;
-    if (!qrString) return res.status(500).json({ error: khqr?.status?.message || "Failed to generate KHQR." });
+    if (!qrString) {
+      return res.status(500).json({ error: khqr?.status?.message || khqr?.responseMessage || "Failed to generate KHQR." });
+    }
 
     const md5 = String(khqr?.data?.md5 || khqr?.md5 || crypto.createHash("md5").update(qrString).digest("hex")).toLowerCase();
     const qrDataUrl = await QRCode.toDataURL(qrString, { margin: 2, width: 320 });
@@ -1551,7 +1570,10 @@ app.post("/api/donate", async (req, res) => {
     sendRailwayLog("error", "KHQR Generation Failed", { message: err?.message || err });
     return res.status(500).json({ error: err?.message || "KHQR generation error." });
   }
-});
+}
+
+app.post("/api/donate", handleDonateKhqr);
+app.post("/api/donate/khqr", handleDonateKhqr);
 
 app.get("/api/donate/status/", (_req, res) => {
   return res.status(400).json({ error: "Missing md5 parameter." });
@@ -1750,5 +1772,3 @@ app.listen(PORT, () => {
   console.log(`ReachDawg server running on port ${PORT} (data dir: ${DATA_DIR})`);
   sendRailwayLog("info", "Service Started", { port: PORT, merchant: BAKONG_MERCHANT_NAME, tokenLoaded: Boolean(BAKONG_API_TOKEN), dataDir: DATA_DIR });
 });
-
-
